@@ -3,6 +3,16 @@ import Tooltip from "@/components/ui/Tooltip";
 import Icon from "@/components/ui/Icon";
 
 const TableAction = ({ action, row }) => {
+  const isDisabled =
+    typeof action.disabled === "function"
+      ? action.disabled(row)
+      : action.disabled;
+  const isLoading =
+    typeof action.isLoading === "function"
+      ? action.isLoading(row)
+      : action.isLoading;
+  const resolvedIcon =
+    typeof action.icon === "function" ? action.icon(row) : action.icon;
   const getClassName = (action) =>
     action.className
       ? action.className
@@ -13,10 +23,10 @@ const TableAction = ({ action, row }) => {
       <button
         type="button"
         aria-label={action.name}
-        disabled={action.disabled}
+        disabled={isDisabled}
         onClick={(event) => {
           event.stopPropagation();
-          if (action.disabled) return;
+          if (isDisabled) return;
           action.onClick?.(row);
         }}
         className={`group inline-flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200/70 bg-white/80 text-slate-600 shadow-sm transition
@@ -26,11 +36,11 @@ const TableAction = ({ action, row }) => {
           ${getClassName(action)}`}
       >
         <Icon
-          icon={action.icon}
+          icon={resolvedIcon}
           width={18}
           height={18}
           className={`transition-transform duration-200 group-hover:scale-105 ${
-            action.isLoading ? "animate-spin" : ""
+            isLoading ? "animate-spin" : ""
           }`}
         />
       </button>

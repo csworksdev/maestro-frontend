@@ -61,6 +61,7 @@ const EditModal = ({ defaultOrder, onClose = null, isEdit = () => {} }) => {
   // const [selectedHari, setSelectedHari] = useState(null);
   // const [selectedJam, setSelectedJam] = useState(null);
   const [selectedDate, setSelectedDate] = useState(null);
+  const [updatingField, setUpdatingField] = useState(null);
 
   useEffect(() => {
     getTrainerAll(params).then((res) => {
@@ -108,27 +109,75 @@ const EditModal = ({ defaultOrder, onClose = null, isEdit = () => {} }) => {
       ),
     );
 
-  const updateOrder = async (fieldName, fieldValue) => {
+  const updateOrder = async (fieldName, fieldValue, displayValue) => {
+    if (!fieldValue || updatingField) return;
+
+    const fieldLabels = {
+      pool: "kolam",
+      date: "tanggal order",
+      product: "produk",
+      trainer: "pelatih",
+    };
+    const confirmation = await Swal.fire({
+      icon: "warning",
+      title: `Ganti ${fieldLabels[fieldName] || fieldName}?`,
+      html: `Nilai baru: <b>${displayValue || fieldValue}</b><br/><small>Perubahan ini akan memengaruhi data order.</small>`,
+      showCancelButton: true,
+      confirmButtonText: "Ya, ganti",
+      cancelButtonText: "Batal",
+      reverseButtons: true,
+    });
+    if (!confirmation.isConfirmed) return;
+
     try {
+      setUpdatingField(fieldName);
       const res = await migrasiOrderById(
         currentOrder.order_id,
         fieldName,
         fieldValue,
       );
 
-      if (res.status) {
+      if (res?.status) {
         isEdit(true);
-        // onClose();
-        Swal.fire({
-          title: "Edited!",
-          text: "Your order has been updated.",
-          icon: "success",
-          timer: 1000,
-          position: "center",
+        setCurrentOrder((previous) => {
+          if (fieldName === "pool") {
+            return { ...previous, pool: fieldValue, pool_name: displayValue };
+          }
+          if (fieldName === "product") {
+            return {
+              ...previous,
+              product: fieldValue,
+              product_name: displayValue,
+            };
+          }
+          if (fieldName === "date") {
+            return { ...previous, order_date: fieldValue };
+          }
+          return { ...previous, [fieldName]: fieldValue };
         });
+        if (fieldName === "pool") setSelectedKolam(null);
+        if (fieldName === "product") setSelectedProduct(null);
+        if (fieldName === "date") setSelectedDate(null);
+        await Swal.fire({
+          title: "Berhasil diperbarui",
+          text: `${fieldLabels[fieldName] || fieldName} order berhasil diganti.`,
+          icon: "success",
+        });
+        return;
       }
+      throw new Error("Server tidak mengembalikan status pembaruan yang valid.");
     } catch (error) {
-      console.log(error);
+      console.error("Error updating order:", error);
+      await Swal.fire({
+        icon: "error",
+        title: "Perubahan gagal",
+        text:
+          error?.response?.data?.message ||
+          error?.message ||
+          "Order gagal diperbarui. Silakan coba kembali.",
+      });
+    } finally {
+      setUpdatingField(null);
     }
   };
 
@@ -174,7 +223,17 @@ const EditModal = ({ defaultOrder, onClose = null, isEdit = () => {} }) => {
 
           {selectedKolam &&
             selectedKolam.label !== toProperCase(currentOrder.pool_name) && (
-              <Button onClick={() => updateOrder("pool", selectedKolam)}>
+              <Button
+                isLoading={updatingField === "pool"}
+                disabled={Boolean(updatingField)}
+                onClick={() =>
+                  updateOrder(
+                    "pool",
+                    selectedKolam,
+                    listKolam.find((item) => item.value === selectedKolam)?.label,
+                  )
+                }
+              >
                 Ganti
               </Button>
             )}
@@ -204,7 +263,11 @@ const EditModal = ({ defaultOrder, onClose = null, isEdit = () => {} }) => {
           />
 
           {selectedDate && selectedDate !== currentOrder.order_date && (
-            <Button onClick={() => updateOrder("date", selectedDate)}>
+            <Button
+              isLoading={updatingField === "date"}
+              disabled={Boolean(updatingField)}
+              onClick={() => updateOrder("date", selectedDate, selectedDate)}
+            >
               Ganti
             </Button>
           )}
@@ -230,7 +293,17 @@ const EditModal = ({ defaultOrder, onClose = null, isEdit = () => {} }) => {
 
           {selectedProduct &&
             selectedProduct !== toProperCase(currentOrder.product) && (
-              <Button onClick={() => updateOrder("product", selectedProduct)}>
+              <Button
+                isLoading={updatingField === "product"}
+                disabled={Boolean(updatingField)}
+                onClick={() =>
+                  updateOrder(
+                    "product",
+                    selectedProduct,
+                    listProduct.find((item) => item.product_id === selectedProduct)?.name,
+                  )
+                }
+              >
                 Ganti
               </Button>
             )}

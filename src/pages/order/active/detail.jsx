@@ -31,6 +31,7 @@ const DetailOrder = ({
 
   const [detailList, setDetailList] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [updatingDetailId, setUpdatingDetailId] = useState(null);
 
   const schema = yup.object().shape({}).required();
 
@@ -93,25 +94,36 @@ const DetailOrder = ({
 
   // Update order detail
   const updateOrderDetail = async (updatedData) => {
-    // updateParentData(updatedData);
     try {
+      setUpdatingDetailId(updatedData.order_detail_id);
       const response = await EditOrderDetail(
         updatedData.order_detail_id,
         updatedData
       );
-      if (response.status) {
-        updateParentData(updatedData);
+      if (response?.status) {
+        updateParentData?.(updatedData);
         updateListData(updatedData);
-        // Swal.fire({
-        //   title: "Edited!",
-        //   text: `${updatedData.order_detail_id} - ${updatedData.schedule_date}`,
-        //   icon: "success",
-        //   timer: 100,
-        //   position: "top-end",
-        // });
+        await Swal.fire({
+          title: "Berhasil diperbarui",
+          text: `Data pertemuan ke-${updatedData.meet} berhasil disimpan.`,
+          icon: "success",
+        });
+        return true;
       }
+      throw new Error("Server tidak mengembalikan status pembaruan yang valid.");
     } catch (error) {
-      Swal.fire("Error", "Failed to update order detail.", "error");
+      console.error("Error updating order detail:", error);
+      await Swal.fire({
+        icon: "error",
+        title: "Update gagal",
+        text:
+          error?.response?.data?.message ||
+          error?.message ||
+          "Data pertemuan gagal diperbarui. Silakan coba lagi.",
+      });
+      return false;
+    } finally {
+      setUpdatingDetailId(null);
     }
   };
 
@@ -170,7 +182,7 @@ const DetailOrder = ({
       setValue("is_paid", params.is_paid); // Initialize checkbox state
     }, [params, setValue]);
 
-    const onSubmit = (formData) => {
+    const onSubmit = async (formData) => {
       let updatedData = {
         order_detail_id: params.order_detail_id,
         schedule_date: DateTime.fromISO(formData.schedule_date).toFormat(
@@ -196,8 +208,26 @@ const DetailOrder = ({
         };
       }
 
-      // console.log(updatedData);
-      updateOrderDetail(updatedData);
+      if (formData.is_presence && !formData.real_date) {
+        await Swal.fire({
+          icon: "warning",
+          title: "Data belum lengkap",
+          text: "Tanggal absensi pelatih wajib diisi ketika status kehadiran aktif.",
+        });
+        return;
+      }
+
+      const confirmation = await Swal.fire({
+        icon: "warning",
+        title: `Update pertemuan ke-${params.meet}?`,
+        html: `Pastikan data sudah benar.<br/><small>Kehadiran: <b>${formData.is_presence ? "Hadir" : "Tidak hadir"}</b> &bull; Pembayaran: <b>${formData.is_paid ? "Sudah dibayar" : "Belum dibayar"}</b></small>`,
+        showCancelButton: true,
+        confirmButtonText: "Ya, update",
+        cancelButtonText: "Batal",
+        reverseButtons: true,
+      });
+
+      if (confirmation.isConfirmed) await updateOrderDetail(updatedData);
     };
 
     return (
@@ -311,7 +341,13 @@ const DetailOrder = ({
             ) : (
               <Button type="submit">Update</Button>
             )} */}
-            <Button type="submit">Update</Button>
+            <Button
+              type="submit"
+              isLoading={updatingDetailId === params.order_detail_id}
+              disabled={Boolean(updatingDetailId)}
+            >
+              Update
+            </Button>
           </div>
         </form>
       </Card>
