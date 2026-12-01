@@ -31,6 +31,7 @@ export const migrasiOrderById = async (orderId, key, value, meet) => {
     return response;
   } catch (error) {
     console.error("Error fetching data:", error);
+    throw error;
   }
 };
 

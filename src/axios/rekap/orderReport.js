@@ -12,8 +12,8 @@ export const getOrderReportList = async (periode) => {
 
 export const payTrainerAll = async (periode, trainer_id) => {
   try {
-    const response = await axiosConfig.post(
-      `api/pay-trainer-all/${periode}/${trainer_id}/`
+    const response = await axiosConfig.put(
+      `api/pay-trainer-all/${periode}/${trainer_id}/`,
     );
     return response;
   } catch (error) {

@@ -1,7 +1,6 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import Card from "@/components/ui/Card";
 import Table from "@/components/globals/table/table";
-import { useNavigate } from "react-router-dom";
 import { getTrainerAll } from "@/axios/masterdata/trainer";
 import TableAction from "@/components/globals/table/tableAction";
 import { getPeriodisasiAll } from "@/axios/referensi/periodisasi";
@@ -12,7 +11,7 @@ import {
   getRekapByTrainer,
 } from "@/axios/rekap/bulanan";
 import Swal from "sweetalert2";
-import { DeleteOrder, getOrderById } from "@/axios/masterdata/order";
+import { getOrderById } from "@/axios/masterdata/order";
 import SkeletionTable from "@/components/skeleton/Table";
 import { Icon } from "@iconify/react";
 import Tooltip from "@/components/ui/Tooltip";
@@ -39,6 +38,132 @@ const parseMutasiStatus = (value) => {
   return false;
 };
 
+const parsePaidStatus = (value) => {
+  if (typeof value === "boolean") return value;
+  if (typeof value === "number") return value === 1;
+  if (typeof value === "string") {
+    const normalized = value.trim().toLowerCase();
+    return ["true", "1", "ya", "yes", "paid", "sudah_dibayar"].includes(
+      normalized,
+    );
+  }
+  return false;
+};
+
+const parseMeetingDate = (value) => {
+  if (!value) return DateTime.invalid("Tanggal pertemuan kosong");
+  const displayDate = DateTime.fromFormat(String(value), "dd/MM/yyyy");
+  if (displayDate.isValid) return displayDate.startOf("day");
+  return DateTime.fromISO(String(value)).startOf("day");
+};
+
+const normalizePaymentStatus = (item) => {
+  const normalizedItem = { ...item };
+  for (let index = 1; index <= 8; index++) {
+    normalizedItem[`p${index}_paid`] = parsePaidStatus(
+      item[`p${index}_paid`],
+    );
+  }
+  return normalizedItem;
+};
+
+const normalizeMutasiDirection = (value) =>
+  typeof value === "string" ? value.trim().toLowerCase() : "";
+
+const getMutationIdentity = (item) => {
+  const studentIdentity =
+    item.student_id ??
+    item.student_detail_id ??
+    item.student_fullname ??
+    item.student_name ??
+    "unknown-student";
+  return `${item.order_id ?? "unknown-order"}::${String(studentIdentity).trim().toLowerCase()}`;
+};
+
+const markPaidOrderDetails = (item, paidOrderDetailIds) => {
+  if (!paidOrderDetailIds?.length) return item;
+  const paidIds = new Set(paidOrderDetailIds.map(String));
+  const updatedItem = { ...item };
+
+  for (let index = 1; index <= 8; index++) {
+    const detailKey = `p${index}_order_detail_id`;
+    if (
+      updatedItem[detailKey] !== null &&
+      updatedItem[detailKey] !== undefined &&
+      paidIds.has(String(updatedItem[detailKey]))
+    ) {
+      updatedItem[`p${index}_paid`] = true;
+    }
+  }
+  return updatedItem;
+};
+
+const reconcileMutationRows = (
+  serverResults,
+  previousResults,
+  paidOrderDetailIds,
+) => {
+  const previousMutationRows = previousResults.filter((item) =>
+    parseMutasiStatus(item.is_mutasi),
+  );
+  if (previousMutationRows.length === 0) return serverResults;
+
+  const reconciledResults = [...serverResults];
+  const usedServerIndexes = new Set();
+
+  previousMutationRows.forEach((previousRow) => {
+    const identity = getMutationIdentity(previousRow);
+    const previousDirection = normalizeMutasiDirection(
+      previousRow.mutasi_direction,
+    );
+    let matchingIndex = reconciledResults.findIndex(
+      (serverRow, index) =>
+        !usedServerIndexes.has(index) &&
+        getMutationIdentity(serverRow) === identity &&
+        parseMutasiStatus(serverRow.is_mutasi) &&
+        normalizeMutasiDirection(serverRow.mutasi_direction) ===
+          previousDirection,
+    );
+    if (matchingIndex === -1) {
+      matchingIndex = reconciledResults.findIndex(
+        (serverRow, index) =>
+          !usedServerIndexes.has(index) &&
+          getMutationIdentity(serverRow) === identity,
+      );
+    }
+    const previousWithPayment = markPaidOrderDetails(
+      previousRow,
+      paidOrderDetailIds,
+    );
+
+    if (matchingIndex === -1) {
+      // Beberapa respons report menghilangkan baris mutasi setelah lunas.
+      // Pertahankan snapshot agar histori siswa tidak lenyap dari tab mutasi.
+      reconciledResults.push(previousWithPayment);
+      return;
+    }
+
+    usedServerIndexes.add(matchingIndex);
+    const serverRow = reconciledResults[matchingIndex];
+    reconciledResults[matchingIndex] = markPaidOrderDetails(
+      {
+        ...previousWithPayment,
+        ...serverRow,
+        // Metadata mutasi tidak boleh hilang hanya karena status pembayaran berubah.
+        is_mutasi: previousRow.is_mutasi,
+        mutasi_direction:
+          normalizeMutasiDirection(serverRow.mutasi_direction) ||
+          previousDirection,
+        mutasi_badge_label:
+          serverRow.mutasi_badge_label || previousRow.mutasi_badge_label,
+      },
+      paidOrderDetailIds,
+    );
+  });
+
+  return reconciledResults;
+};
+
 const RekapBulanan = () => {
   const [isLoading, setIsLoading] = useState(false);
   const [listData, setListData] = useState({ results: [] });
@@ -51,10 +176,14 @@ const RekapBulanan = () => {
   const [isEdited, setisEdited] = useState(false);
   const [modalData, setModalData] = useState(null);
   const [isDownload, setIsDownload] = useState(false);
-  const [unpaidList, setUnpaidList] = useState({});
+  const [isPaying, setIsPaying] = useState(false);
+  const [paymentLoadingKey, setPaymentLoadingKey] = useState(null);
+  const [editingOrderId, setEditingOrderId] = useState(null);
+  const [unpaidList, setUnpaidList] = useState([]);
   const [selectedTrainer, setSelectedTrainer] = useState(null);
   const [selectedPeriode, setSelectedPeriode] = useState(null);
   const [isFilterOpen, setIsFilterOpen] = useState(false);
+  const mutationRowsCacheRef = useRef(new Map());
   const [summary, setSummary] = useState({
     prevCount: 0,
     prevPrice: 0,
@@ -69,20 +198,33 @@ const RekapBulanan = () => {
   const actions = [
     {
       name: "Bayar",
-      icon: "heroicons-outline:banknotes",
+      icon: (row) =>
+        paymentLoadingKey === `order:${row.row.original.order_id}`
+          ? "heroicons-outline:arrow-path"
+          : "heroicons-outline:banknotes",
       onClick: (row) => handleBayarPerOrder(row.row.original),
+      disabled: (row) =>
+        paymentLoadingKey === `order:${row.row.original.order_id}` ||
+        Boolean(editingOrderId),
+      isLoading: (row) =>
+        paymentLoadingKey === `order:${row.row.original.order_id}`,
       className:
         "bg-warning-500 text-warning-500 bg-opacity-30 hover:bg-opacity-100 hover:text-white",
     },
     {
       name: "Edit",
-      icon: "heroicons-outline:pencil-square",
+      icon: editingOrderId
+        ? "heroicons-outline:arrow-path"
+        : "heroicons-outline:pencil-square",
       onClick: (row) => handleEdit(row.row.original),
+      disabled: Boolean(editingOrderId),
+      isLoading: (row) => editingOrderId === row.row.original.order_id,
     },
     {
       name: "Detail",
       icon: "heroicons-outline:eye",
       onClick: (row) => handleDetail(row.row.original),
+      disabled: Boolean(editingOrderId),
       // navigate("detailorderpelatih", { state: { data: row.row.original } }),
       className:
         "bg-success-500 text-success-500 bg-opacity-30 hover:bg-opacity-100 hover:text-white",
@@ -136,7 +278,10 @@ const RekapBulanan = () => {
     }
   }, [listPeriode, selectedPeriode]);
 
-  const fetchRekapData = async () => {
+  const fetchRekapData = async ({
+    preserveMutationRows = false,
+    paidOrderDetailIds = [],
+  } = {}) => {
     try {
       setIsLoading(true);
       setSummary({
@@ -158,15 +303,42 @@ const RekapBulanan = () => {
         selectedTrainer.trainer_id,
       );
       const baseData = response?.data ?? { results: [] };
-      const results = baseData.results ?? [];
+      const serverResults = (baseData.results ?? []).map((item) => ({
+        ...normalizePaymentStatus(item),
+        mutasi_direction: normalizeMutasiDirection(item.mutasi_direction),
+      }));
+      const mutationCacheKey = `${selectedPeriode.name}::${selectedTrainer.trainer_id}`;
+      const cachedMutationRows =
+        mutationRowsCacheRef.current.get(mutationCacheKey) ?? [];
+      const previousMutationRows = preserveMutationRows
+        ? [...listDataBase.results, ...cachedMutationRows]
+        : cachedMutationRows;
+      const uniquePreviousRows = Array.from(
+        new Map(
+          previousMutationRows.map((item) => [
+            `${getMutationIdentity(item)}::${normalizeMutasiDirection(item.mutasi_direction)}`,
+            item,
+          ]),
+        ).values(),
+      );
+      const results = reconcileMutationRows(
+        serverResults,
+        uniquePreviousRows,
+        paidOrderDetailIds,
+      );
+      mutationRowsCacheRef.current.set(
+        mutationCacheKey,
+        results.filter((item) => parseMutasiStatus(item.is_mutasi)),
+      );
+      const normalizedBaseData = { ...baseData, results };
 
-      setListDataBase(baseData);
+      setListDataBase(normalizedBaseData);
       setListData({
-        ...baseData,
+        ...normalizedBaseData,
         results: results.filter((item) => !parseMutasiStatus(item.is_mutasi)),
       });
       setListDataMutasiIn({
-        ...baseData,
+        ...normalizedBaseData,
         results: results.filter(
           (item) =>
             parseMutasiStatus(item.is_mutasi) &&
@@ -174,7 +346,7 @@ const RekapBulanan = () => {
         ),
       });
       setListDataMutasiOut({
-        ...baseData,
+        ...normalizedBaseData,
         results: results.filter(
           (item) =>
             parseMutasiStatus(item.is_mutasi) &&
@@ -218,13 +390,16 @@ const RekapBulanan = () => {
           var objNameOrderID = "p" + index + "_order_detail_id";
 
           if (item[objDate] !== "") {
+            const meetingDate = parseMeetingDate(item[objDate]);
+            const isPaid = parsePaidStatus(item[objNamePaid]);
+            if (!meetingDate.isValid) continue;
             if (
-              DateTime.fromFormat(item[objDate], "dd/MM/yyyy") <
+              meetingDate <
                 DateTime.fromFormat(
                   selectedPeriode?.start_date,
                   "yyyy-MM-dd",
                 ) &&
-              item[objNamePaid] &&
+              isPaid &&
               item[objNameOrderID] !== ""
             ) {
               setSummary((prev) => ({
@@ -233,16 +408,16 @@ const RekapBulanan = () => {
                 prevPrice: prev.prevPrice + item.honor_perpertemuan,
               }));
             } else if (
-              DateTime.fromFormat(item[objDate], "dd/MM/yyyy") >=
+              meetingDate >=
                 DateTime.fromFormat(
                   selectedPeriode?.start_date,
                   "yyyy-MM-dd",
                 ) &&
-              DateTime.fromFormat(item[objDate], "dd/MM/yyyy") <=
+              meetingDate <=
                 DateTime.fromFormat(selectedPeriode?.end_date, "yyyy-MM-dd") &&
               item[objNameOrderID] !== ""
             ) {
-              if (item[objNamePaid]) {
+              if (isPaid) {
                 setSummary((prev) => ({
                   ...prev,
                   currCountPaid: prev.currCountPaid + 1,
@@ -258,9 +433,9 @@ const RekapBulanan = () => {
                 }));
               }
             } else if (
-              DateTime.fromFormat(item[objDate], "dd/MM/yyyy") >
+              meetingDate >
                 DateTime.fromFormat(selectedPeriode?.end_date, "yyyy-MM-dd") &&
-              !item[objNamePaid] &&
+              !isPaid &&
               item[objNameOrderID] !== ""
             ) {
               setSummary((prev) => ({
@@ -273,7 +448,7 @@ const RekapBulanan = () => {
         }
       });
 
-      setUnpaidList(unpaidOrderId);
+      setUnpaidList(getUnpaidOrderDetailIds(listDataBase.results));
     } catch (error) {
       console.error("Error fetching rekap data:", error);
     } finally {
@@ -298,10 +473,22 @@ const RekapBulanan = () => {
   };
 
   const handleEdit = async (e) => {
-    await getOrderById(e.order_id).then((res) => {
+    try {
+      setEditingOrderId(e.order_id);
+      const res = await getOrderById(e.order_id);
+      if (!res?.data?.results) throw new Error("Detail order tidak ditemukan.");
       setEditModalVisible(true); // Open the modal
       setModalData(res.data.results); // Pass data to the modal
-    });
+    } catch (error) {
+      console.error("Error loading order:", error);
+      await Swal.fire({
+        icon: "error",
+        title: "Order gagal dimuat",
+        text: error?.response?.data?.message || error?.message || "Silakan coba kembali.",
+      });
+    } finally {
+      setEditingOrderId(null);
+    }
   };
 
   const updatedListData = (newData) => {
@@ -655,6 +842,9 @@ const RekapBulanan = () => {
   };
 
   const WillPaid = ({ order_detail_id, current_periode }) => {
+    const isThisMeetingLoading =
+      paymentLoadingKey === `meeting:${order_detail_id}`;
+
     return (
       <Tooltip
         placement="top"
@@ -668,9 +858,9 @@ const RekapBulanan = () => {
           // key={p1_order_detail_id}
         >
           <Icon
-            icon="heroicons-outline:banknotes"
+            icon={isThisMeetingLoading ? "heroicons-outline:arrow-path" : "heroicons-outline:banknotes"}
             color="green"
-            className={`h-6 w-6`}
+            className={`h-6 w-6 ${isThisMeetingLoading ? "animate-spin" : ""}`}
             onClick={() => handleBayarPerPertemuan(order_detail_id)}
           />
         </div>
@@ -824,29 +1014,50 @@ const RekapBulanan = () => {
     );
   };
 
-  const handlePayAll = async (params) => {
-    if (params.length > 0) {
-      // params.forEach(async (order_detail_id) => {
-      //   let newParams = checkIfGroupPayment(params);
-      const response = await BayarPelatihByTrainer(params);
-      if (response.status === 200) {
-        setListData((prev) => ({
-          ...prev,
-          results: prev.results.map((item) => {
-            const updatedItem = { ...item };
-            Object.keys(updatedItem).forEach((key) => {
-              if (key.startsWith("p") && key.endsWith("_order_detail_id")) {
-                const paidKey = key.replace("_order_detail_id", "_paid");
-                if (params.includes(updatedItem[key])) {
-                  updatedItem[paidKey] = true;
-                }
-              }
-            });
-            return updatedItem;
-          }),
-        }));
+  const handlePayAll = async (
+    params,
+    { showSuccess = false, loadingKey = "payment" } = {},
+  ) => {
+    const orderDetailIds = [...new Set(params.filter(Boolean))];
+    if (orderDetailIds.length === 0) return false;
+
+    try {
+      setIsPaying(true);
+      setPaymentLoadingKey(loadingKey);
+      const response = await BayarPelatihByTrainer(orderDetailIds);
+      if (response?.status < 200 || response?.status >= 300) {
+        throw new Error("Pembayaran tidak berhasil diproses.");
       }
-      // });
+
+      // Ambil ulang data agar Reguler, Mutasi Masuk, Mutasi Keluar, dan
+      // ringkasan selalu memakai status pembayaran terbaru dari server.
+      await fetchRekapData({
+        preserveMutationRows: true,
+        paidOrderDetailIds: orderDetailIds,
+      });
+
+      if (showSuccess) {
+        await Swal.fire({
+          icon: "success",
+          title: "Pembayaran berhasil",
+          text: `${orderDetailIds.length} pertemuan berhasil ditandai sudah dibayar.`,
+        });
+      }
+      return true;
+    } catch (error) {
+      console.error("Error paying trainer:", error);
+      await Swal.fire({
+        icon: "error",
+        title: "Pembayaran gagal",
+        text:
+          error?.response?.data?.message ||
+          error?.message ||
+          "Terjadi kesalahan saat memproses pembayaran. Silakan coba lagi.",
+      });
+      return false;
+    } finally {
+      setIsPaying(false);
+      setPaymentLoadingKey(null);
     }
   };
 
@@ -888,25 +1099,53 @@ const RekapBulanan = () => {
     return addOrderDetailID.concat(data);
   };
 
-  const handleBayarPerPertemuan = (order_detail_id) => {
-    handlePayAll([order_detail_id]);
+  const handleBayarPerPertemuan = async (order_detail_id) => {
+    if (!order_detail_id) return;
+    if (isPaying) {
+      await Swal.fire({
+        icon: "info",
+        title: "Pembayaran sedang diproses",
+        text: "Tunggu pembayaran sebelumnya selesai sebelum memproses pertemuan lain.",
+      });
+      return;
+    }
+
+    const confirmation = await Swal.fire({
+      icon: "warning",
+      title: "Konfirmasi pembayaran",
+      text: "Tandai pertemuan ini sebagai sudah dibayar?",
+      showCancelButton: true,
+      confirmButtonText: "Ya, bayar",
+      cancelButtonText: "Batal",
+      reverseButtons: true,
+    });
+
+    if (confirmation.isConfirmed) {
+      await handlePayAll([order_detail_id], {
+        showSuccess: true,
+        loadingKey: `meeting:${order_detail_id}`,
+      });
+    }
   };
 
-  const handleBayarPerOrder = (e) => {
+  const handleBayarPerOrder = async (e) => {
     try {
       if (!selectedPeriode) return;
-      console.log(e.order_id);
+      if (isPaying) {
+        await Swal.fire({
+          icon: "info",
+          title: "Pembayaran sedang diproses",
+          text: "Tunggu pembayaran sebelumnya selesai sebelum memproses baris lain.",
+        });
+        return;
+      }
 
-      const periodeStart = DateTime.fromFormat(
-        selectedPeriode.start_date,
-        "yyyy-MM-dd",
-      );
       const periodeEnd = DateTime.fromFormat(
         selectedPeriode.end_date,
         "yyyy-MM-dd",
       );
 
-      const filteredData = listData.results.filter(
+      const filteredData = listDataBase.results.filter(
         (x) => x.order_id === e.order_id,
       );
 
@@ -918,81 +1157,190 @@ const RekapBulanan = () => {
           const objNameOrderID = "p" + index + "_order_detail_id";
 
           if (
-            !element[objNamePaid] &&
-            element[objNameOrderID] !== "" &&
-            element[objDate] !== ""
+            !parsePaidStatus(element[objNamePaid]) &&
+            element[objNameOrderID] &&
+            element[objDate]
           ) {
-            const pertemuanDate = DateTime.fromFormat(
-              element[objDate],
-              "dd/MM/yyyy",
-            );
-            if (pertemuanDate <= periodeEnd && pertemuanDate >= periodeStart) {
+            const pertemuanDate = parseMeetingDate(element[objDate]);
+            // Semua tunggakan sampai akhir periode ikut dibayar, termasuk
+            // pertemuan dari periode sebelumnya yang terlambat/tertunda.
+            if (pertemuanDate.isValid && pertemuanDate <= periodeEnd) {
               unpaidOrderId.push(element[objNameOrderID]);
             }
           }
         }
       });
 
-      handlePayAll(unpaidOrderId);
-      console.log(unpaidOrderId);
+      const uniqueIds = [...new Set(unpaidOrderId.filter(Boolean))];
+      if (uniqueIds.length === 0) {
+        await Swal.fire({
+          icon: "info",
+          title: "Sudah dibayar",
+          text: "Tidak ada pertemuan tertunda pada order ini untuk periode terpilih.",
+        });
+        return;
+      }
+
+      const confirmation = await Swal.fire({
+        icon: "warning",
+        title: "Konfirmasi bayar order",
+        html: `Tandai <b>${uniqueIds.length} pertemuan</b> milik <b>${toProperCase(e.student_fullname || "siswa ini")}</b> sebagai sudah dibayar?`,
+        showCancelButton: true,
+        confirmButtonText: "Ya, bayar",
+        cancelButtonText: "Batal",
+        reverseButtons: true,
+      });
+
+      if (confirmation.isConfirmed) {
+        await handlePayAll(uniqueIds, {
+          showSuccess: true,
+          loadingKey: `order:${e.order_id}`,
+        });
+      }
     } catch (error) {
-      console.log(error);
+      console.error(error);
     }
   };
 
-  const handleBayarSemua = () => {
+  const getUnpaidOrderDetailIds = (items) => {
+    if (!selectedPeriode) return [];
+
+    const periodeEnd = DateTime.fromFormat(
+      selectedPeriode.end_date,
+      "yyyy-MM-dd",
+    );
+    const unpaidOrderIds = [];
+
+    items.forEach((item) => {
+      for (let index = 1; index <= 8; index++) {
+        const objDate = `p${index}`;
+        const objNamePaid = `p${index}_paid`;
+        const objNameOrderID = `p${index}_order_detail_id`;
+        const pertemuanDate = parseMeetingDate(item[objDate]);
+
+        if (
+          !parsePaidStatus(item[objNamePaid]) &&
+          item[objNameOrderID] &&
+          pertemuanDate.isValid &&
+          pertemuanDate <= periodeEnd
+        ) {
+          unpaidOrderIds.push(item[objNameOrderID]);
+        }
+      }
+    });
+
+    return [...new Set(unpaidOrderIds)];
+  };
+
+  const handleBayarSemua = async () => {
     try {
       if (!selectedPeriode) return;
-
+      if (isPaying) {
+        await Swal.fire({
+          icon: "info",
+          title: "Pembayaran sedang diproses",
+          text: "Tunggu pembayaran sebelumnya selesai sebelum menjalankan Bayar Semua.",
+        });
+        return;
+      }
+      const regularIds = getUnpaidOrderDetailIds(listData.results);
+      const mutasiInIds = getUnpaidOrderDetailIds(listDataMutasiIn.results);
+      const mutasiOutIds = getUnpaidOrderDetailIds(listDataMutasiOut.results);
       const periodeStart = DateTime.fromFormat(
         selectedPeriode.start_date,
         "yyyy-MM-dd",
       );
-      const periodeEnd = DateTime.fromFormat(
-        selectedPeriode.end_date,
-        "yyyy-MM-dd",
-      );
-
-      const unpaidOrderId = [];
-      listData.results.forEach((item) => {
-        for (let index = 1; index <= 8; index++) {
-          const objDate = "p" + index;
-          const objNamePaid = "p" + index + "_paid";
-          const objNameOrderID = "p" + index + "_order_detail_id";
-
-          if (
-            !item[objNamePaid] &&
-            item[objNameOrderID] !== "" &&
-            item[objDate] !== ""
-          ) {
-            const pertemuanDate = DateTime.fromFormat(
-              item[objDate],
-              "dd/MM/yyyy",
-            );
-            if (pertemuanDate <= periodeEnd && pertemuanDate >= periodeStart) {
-              unpaidOrderId.push(item[objNameOrderID]);
+      const overdueIds = getUnpaidOrderDetailIds(listDataBase.results.filter(
+        (item) => {
+          for (let index = 1; index <= 8; index++) {
+            const date = parseMeetingDate(item[`p${index}`]);
+            if (
+              date.isValid &&
+              date < periodeStart &&
+              !parsePaidStatus(item[`p${index}_paid`]) &&
+              item[`p${index}_order_detail_id`]
+            ) {
+              return true;
             }
           }
+          return false;
+        },
+      )).filter((id) => {
+        const matchingItem = listDataBase.results.find((item) =>
+          Object.values(item).includes(id),
+        );
+        if (!matchingItem) return false;
+        for (let index = 1; index <= 8; index++) {
+          if (matchingItem[`p${index}_order_detail_id`] === id) {
+            return parseMeetingDate(matchingItem[`p${index}`]) < periodeStart;
+          }
         }
+        return false;
+      });
+      const unpaidOrderIds = [
+        ...new Set([...regularIds, ...mutasiInIds, ...mutasiOutIds]),
+      ].sort();
+
+      if (unpaidOrderIds.length === 0) {
+        await Swal.fire({
+          icon: "info",
+          title: "Semua sudah dibayar",
+          text: `Tidak ada pembayaran tertunda untuk ${selectedTrainer?.nickname || "coach ini"} pada periode ${selectedPeriode.name}.`,
+        });
+        return;
+      }
+
+      const confirmation = await Swal.fire({
+        icon: "warning",
+        title: "Konfirmasi bayar semua",
+        html: `Tandai <b>${unpaidOrderIds.length} pertemuan</b> sebagai sudah dibayar?<br/><small>Tunggakan/telat: ${overdueIds.length} &bull; Reguler: ${regularIds.length} &bull; Mutasi Masuk: ${mutasiInIds.length} &bull; Mutasi Keluar: ${mutasiOutIds.length}</small>`,
+        showCancelButton: true,
+        confirmButtonText: "Ya, bayar semua",
+        cancelButtonText: "Batal",
+        reverseButtons: true,
       });
 
-      handlePayAll(unpaidOrderId.sort());
+      if (confirmation.isConfirmed) {
+        await handlePayAll(unpaidOrderIds, {
+          showSuccess: true,
+          loadingKey: "all",
+        });
+      }
     } catch (error) {
-      console.log(error);
+      console.error(error);
     }
   };
 
   const downloadExcelFile = async () => {
     try {
+      if (isDownload || !selectedPeriode) return;
+      const confirmation = await Swal.fire({
+        icon: "question",
+        title: "Export rekap bulanan?",
+        text: `Download rekap untuk periode ${selectedPeriode.name}?`,
+        showCancelButton: true,
+        confirmButtonText: "Ya, export",
+        cancelButtonText: "Batal",
+        reverseButtons: true,
+      });
+      if (!confirmation.isConfirmed) return;
+
       setIsDownload(true);
-      if (!selectedPeriode) return;
-      let response = await ExportRekapBulanan(selectedPeriode.name);
-      // Create a Blob from the response
-      const blob = new Blob([response], {
-        type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      await ExportRekapBulanan(selectedPeriode.name);
+      await Swal.fire({
+        icon: "success",
+        title: "Export berhasil",
+        text: "File rekap bulanan berhasil diunduh.",
       });
     } catch (error) {
       console.error("Error downloading the file:", error);
+      await Swal.fire({
+        icon: "error",
+        title: "Export gagal",
+        text:
+          error?.response?.data?.message ||
+          "File rekap bulanan gagal diunduh. Silakan coba lagi.",
+      });
     } finally {
       setIsDownload(false);
     }
@@ -1090,8 +1438,9 @@ const RekapBulanan = () => {
               <div className="flex flex-row-reverse content-end pt-3 flex-1">
                 <button
                   type="button"
-                  className="btn text-center border border-black-500 rounded p-4"
+                  className="btn text-center border border-black-500 rounded p-4 disabled:cursor-not-allowed disabled:opacity-60"
                   onClick={() => handleBayarSemua()}
+                  disabled={paymentLoadingKey === "all"}
                 >
                   <div className="flex flex-row gap-3 items-center">
                     <Icon
@@ -1100,10 +1449,14 @@ const RekapBulanan = () => {
                       className={`h-6 w-6`}
                     />
                     <div className="flex flex-col">
-                      <span>Bayar semua</span>
                       <span>
-                        {unpaidList.length > 1 ? (
-                          <span>Rp. {summary.currPriceUnpaid}</span>
+                        {paymentLoadingKey === "all"
+                          ? "Memproses..."
+                          : "Bayar semua"}
+                      </span>
+                      <span>
+                        {unpaidList.length > 0 ? (
+                          <span>{unpaidList.length} belum dibayar</span>
                         ) : (
                           "Sudah Dibayar"
                         )}
