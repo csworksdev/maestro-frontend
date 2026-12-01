@@ -164,6 +164,26 @@ const reconcileMutationRows = (
   return reconciledResults;
 };
 
+const EMPTY_PERIOD_SUMMARY = {
+  prevCount: 0,
+  prevPrice: 0,
+  currCountPaid: 0,
+  currPricePaid: 0,
+  currCountUnpaid: 0,
+  currPriceUnpaid: 0,
+  nextCount: 0,
+  nextPrice: 0,
+};
+
+const parseHonorValue = (value) => {
+  if (typeof value === "number") return Number.isFinite(value) ? value : 0;
+  if (typeof value !== "string") return 0;
+  const directNumber = Number(value);
+  if (Number.isFinite(directNumber)) return directNumber;
+  const normalizedNumber = Number(value.replace(/[^\d-]/g, ""));
+  return Number.isFinite(normalizedNumber) ? normalizedNumber : 0;
+};
+
 const RekapBulanan = () => {
   const [isLoading, setIsLoading] = useState(false);
   const [listData, setListData] = useState({ results: [] });
@@ -184,16 +204,7 @@ const RekapBulanan = () => {
   const [selectedPeriode, setSelectedPeriode] = useState(null);
   const [isFilterOpen, setIsFilterOpen] = useState(false);
   const mutationRowsCacheRef = useRef(new Map());
-  const [summary, setSummary] = useState({
-    prevCount: 0,
-    prevPrice: 0,
-    currCountPaid: 0,
-    currPricePaid: 0,
-    currCountUnpaid: 0,
-    currPriceUnpaid: 0,
-    nextCount: 0,
-    nextPrice: 0,
-  });
+  const [summary, setSummary] = useState(EMPTY_PERIOD_SUMMARY);
 
   const actions = [
     {
@@ -284,16 +295,7 @@ const RekapBulanan = () => {
   } = {}) => {
     try {
       setIsLoading(true);
-      setSummary({
-        prevCount: 0,
-        prevPrice: 0,
-        currCountPaid: 0,
-        currPricePaid: 0,
-        currCountUnpaid: 0,
-        currPriceUnpaid: 0,
-        nextCount: 0,
-        nextPrice: 0,
-      });
+      setSummary({ ...EMPTY_PERIOD_SUMMARY });
 
       if (!selectedPeriode || !selectedTrainer) {
         return;
@@ -303,10 +305,17 @@ const RekapBulanan = () => {
         selectedTrainer.trainer_id,
       );
       const baseData = response?.data ?? { results: [] };
-      const serverResults = (baseData.results ?? []).map((item) => ({
-        ...normalizePaymentStatus(item),
-        mutasi_direction: normalizeMutasiDirection(item.mutasi_direction),
-      }));
+      const serverResults = (baseData.results ?? []).map((item) =>
+        markPaidOrderDetails(
+          {
+            ...normalizePaymentStatus(item),
+            mutasi_direction: normalizeMutasiDirection(
+              item.mutasi_direction,
+            ),
+          },
+          paidOrderDetailIds,
+        ),
+      );
       const mutationCacheKey = `${selectedPeriode.name}::${selectedTrainer.trainer_id}`;
       const cachedMutationRows =
         mutationRowsCacheRef.current.get(mutationCacheKey) ?? [];
@@ -366,93 +375,69 @@ const RekapBulanan = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedTrainer, selectedPeriode]);
 
-  const reSummarize = async () => {
+  const reSummarize = () => {
     try {
-      if (!selectedPeriode) {
-        return;
-      }
-      setSummary({
-        prevCount: 0,
-        prevPrice: 0,
-        currCountPaid: 0,
-        currPricePaid: 0,
-        currCountUnpaid: 0,
-        currPriceUnpaid: 0,
-        nextCount: 0,
-        nextPrice: 0,
-      });
-      let unpaidOrderId = [];
+      if (!selectedPeriode) return;
+
+      const periodeStart = DateTime.fromFormat(
+        selectedPeriode.start_date,
+        "yyyy-MM-dd",
+      ).startOf("day");
+      const periodeEnd = DateTime.fromFormat(
+        selectedPeriode.end_date,
+        "yyyy-MM-dd",
+      ).startOf("day");
+      const nextSummary = { ...EMPTY_PERIOD_SUMMARY };
+      const processedOrderDetailIds = new Set();
+      const unpaidOrderIds = [];
 
       listDataBase.results.forEach((item) => {
         for (let index = 1; index <= 8; index++) {
-          var objDate = "p" + index;
-          var objNamePaid = "p" + index + "_paid";
-          var objNameOrderID = "p" + index + "_order_detail_id";
+          const dateKey = `p${index}`;
+          const paidKey = `p${index}_paid`;
+          const detailKey = `p${index}_order_detail_id`;
+          const orderDetailId = item[detailKey];
+          const meetingDate = parseMeetingDate(item[dateKey]);
+          if (!orderDetailId || !meetingDate.isValid) continue;
 
-          if (item[objDate] !== "") {
-            const meetingDate = parseMeetingDate(item[objDate]);
-            const isPaid = parsePaidStatus(item[objNamePaid]);
-            if (!meetingDate.isValid) continue;
-            if (
-              meetingDate <
-                DateTime.fromFormat(
-                  selectedPeriode?.start_date,
-                  "yyyy-MM-dd",
-                ) &&
-              isPaid &&
-              item[objNameOrderID] !== ""
-            ) {
-              setSummary((prev) => ({
-                ...prev,
-                prevCount: prev.prevCount + 1,
-                prevPrice: prev.prevPrice + item.honor_perpertemuan,
-              }));
-            } else if (
-              meetingDate >=
-                DateTime.fromFormat(
-                  selectedPeriode?.start_date,
-                  "yyyy-MM-dd",
-                ) &&
-              meetingDate <=
-                DateTime.fromFormat(selectedPeriode?.end_date, "yyyy-MM-dd") &&
-              item[objNameOrderID] !== ""
-            ) {
-              if (isPaid) {
-                setSummary((prev) => ({
-                  ...prev,
-                  currCountPaid: prev.currCountPaid + 1,
-                  currPricePaid: prev.currPricePaid + item.honor_perpertemuan,
-                }));
-              } else {
-                unpaidOrderId.push(item[objNameOrderID]);
-                setSummary((prev) => ({
-                  ...prev,
-                  currCountUnpaid: prev.currCountUnpaid + 1,
-                  currPriceUnpaid:
-                    prev.currPriceUnpaid + item.honor_perpertemuan,
-                }));
-              }
-            } else if (
-              meetingDate >
-                DateTime.fromFormat(selectedPeriode?.end_date, "yyyy-MM-dd") &&
-              !isPaid &&
-              item[objNameOrderID] !== ""
-            ) {
-              setSummary((prev) => ({
-                ...prev,
-                nextCount: prev.nextCount + 1,
-                nextPrice: prev.nextPrice + item.honor_perpertemuan,
-              }));
-            }
+          const uniqueId = String(orderDetailId);
+          if (processedOrderDetailIds.has(uniqueId)) continue;
+          processedOrderDetailIds.add(uniqueId);
+
+          const isPaid = parsePaidStatus(item[paidKey]);
+          const honor = parseHonorValue(item.honor_perpertemuan);
+          let periodPrefix = "curr";
+          if (meetingDate < periodeStart) periodPrefix = "prev";
+          if (meetingDate > periodeEnd) periodPrefix = "next";
+          // Empat badge mengikuti arti UI yang sudah ada:
+          // - sebelumnya: pertemuan lama yang sudah dibayar
+          // - selanjutnya: pertemuan masa depan yang belum dibayar
+          if (periodPrefix === "prev" && isPaid) {
+            nextSummary.prevCount += 1;
+            nextSummary.prevPrice += honor;
+          }
+          if (periodPrefix === "curr" && isPaid) {
+            nextSummary.currCountPaid += 1;
+            nextSummary.currPricePaid += honor;
+          }
+          if (periodPrefix === "curr" && !isPaid) {
+            nextSummary.currCountUnpaid += 1;
+            nextSummary.currPriceUnpaid += honor;
+          }
+          if (periodPrefix === "next" && !isPaid) {
+            nextSummary.nextCount += 1;
+            nextSummary.nextPrice += honor;
+          }
+          if (!isPaid && meetingDate <= periodeEnd) {
+            unpaidOrderIds.push(orderDetailId);
           }
         }
       });
 
-      setUnpaidList(getUnpaidOrderDetailIds(listDataBase.results));
+      setSummary(nextSummary);
+      setUnpaidList(unpaidOrderIds);
     } catch (error) {
       console.error("Error fetching rekap data:", error);
-    } finally {
-      setIsLoading(false);
     }
   };
 
