@@ -131,8 +131,6 @@ const AutoFollowUp = () => {
     dataByStatus,
     countsByStatus,
     loadingByStatus,
-    isConnected,
-    error: socketError,
     refresh,
   } = useAutoFollowUpSocket();
   const socketData = dataByStatus[selectedStatus.apiStatus] ?? [];
@@ -405,18 +403,6 @@ const AutoFollowUp = () => {
             </div>
           </div>
         ))}
-      </div>
-
-      <div className={`mb-4 flex items-center gap-2 rounded-lg border px-3 py-2 text-xs ${
-        socketError
-          ? "border-danger-200 bg-danger-50 text-danger-700 dark:border-danger-500/30 dark:bg-danger-500/10 dark:text-danger-200"
-          : isConnected
-            ? "border-success-200 bg-success-50 text-success-700 dark:border-success-500/30 dark:bg-success-500/10 dark:text-success-200"
-            : "border-slate-200 bg-slate-50 text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
-      }`}>
-        <span className={`h-2 w-2 rounded-full ${socketError ? "bg-danger-500" : isConnected ? "bg-success-500" : "animate-pulse bg-amber-500"}`} />
-        <span>{socketError || (isConnected ? "Data realtime terhubung" : "Menghubungkan data realtime...")}</span>
-        {socketError && <button type="button" className="ml-auto font-semibold underline" onClick={refresh}>Coba lagi</button>}
       </div>
 
       <Search searchValue={query} handleSearch={setQuery} placeholder="Pencarian" />
