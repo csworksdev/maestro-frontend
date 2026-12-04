@@ -16,14 +16,16 @@ import { useAutoFollowUpSocket } from "@/hooks/useAutoFollowUpSocket";
 
 const STATUSES = [
   { key: "waiting", label: "Menunggu", apiStatus: "pending", requestId: "tab-pending" },
-  { key: "followup", label: "Sedang Ditindaklanjuti", apiStatus: "in_progress", requestId: "tab-in-progress" },
+  { key: "followup", label: "Sedang di Follow Up", apiStatus: "in_progress", requestId: "tab-in-progress" },
+  { key: "hold", label: "Menunggu Keputusan", apiStatus: null, requestId: null },
   { key: "renewed", label: "Perpanjang", apiStatus: "completed_renewed", requestId: "tab-completed-renewed" },
-  { key: "rejected", label: "Ditolak", apiStatus: "completed_not_renewed", requestId: "tab-completed-not-renewed" },
+  { key: "rejected", label: "Menolak Perpanjangan", apiStatus: "completed_not_renewed", requestId: "tab-completed-not-renewed" },
 ];
 
 const STATUS_ALIASES = {
   waiting: "waiting", pending: "waiting", unclaimed: "waiting", menunggu: "waiting",
   followup: "followup", claimed: "followup", in_progress: "followup", processing: "followup",
+  hold: "hold", held: "hold", on_hold: "hold", ditahan: "hold",
   renewed: "renewed", renew: "renewed", extended: "renewed", perpanjang: "renewed", completed_renewed: "renewed",
   rejected: "rejected", reject: "rejected", declined: "rejected", ditolak: "rejected", completed_not_renewed: "rejected",
 };
@@ -54,12 +56,44 @@ const normalizeRow = (row, fallbackStatus, index) => {
   const admin = row?.admin ?? row?.pic ?? row?.claimed_by ?? row?.claimed_by_user ?? row?.claimer ?? row?.assignee ?? {};
   const order = row?.order ?? {};
   const schedule = row?.schedule ?? row?.jadwal ?? {};
-  const orderId = firstValue(row?.order_id, order?.id, order?.order_id);
+  const orderId = firstValue(
+    row?.order_id,
+    row?.id_order,
+    row?.order_uuid,
+    row?.active_order_id,
+    order?.id,
+    order?.order_id,
+    order?.uuid,
+    typeof order === "string" || typeof order === "number" ? order : null,
+  );
+  const adminId = firstValue(row?.pic_id, admin?.user_id, admin?.id, typeof admin === "string" ? admin : null);
+  const adminName = displayValue(
+    row?.admin_name, row?.pic_name, row?.pic_fullname, row?.pic_username,
+    row?.claimed_by_name, row?.claimed_by_username, admin?.name, admin?.full_name,
+    admin?.fullname, admin?.username, typeof admin === "string" ? admin : null,
+  );
+  const followUpCount = firstValue(row?.follow_up_count, row?.followup_count, row?.attempt_count, row?.attempts_count, Array.isArray(row?.attempts) ? row.attempts.length : null, 0);
+  const followUpDate = formatDate(firstValue(row?.follow_up_date, row?.followup_date, row?.next_follow_up_at, row?.follow_up_at, row?.claimed_at, row?.in_progress_date));
+  const historySource = [row?.follow_up_history, row?.followup_history, row?.history, row?.attempts].find(Array.isArray) ?? [];
+  const followUpHistory = historySource.map((item, historyIndex) => {
+    const historyAdmin = item?.admin ?? item?.pic ?? item?.created_by ?? {};
+    return {
+      id: firstValue(item?.id, item?.followup_id, `${historyIndex + 1}`),
+      number: firstValue(item?.follow_up_number, item?.followup_number, item?.attempt_number, item?.sequence, historyIndex + 1),
+      adminId: firstValue(item?.admin_id, item?.pic_id, item?.created_by_id, historyAdmin?.user_id, historyAdmin?.id),
+      admin: displayValue(item?.admin_name, item?.pic_name, item?.created_by_name, historyAdmin?.name, historyAdmin?.full_name, historyAdmin?.username),
+      date: formatDate(firstValue(item?.follow_up_date, item?.followup_date, item?.created_at, item?.date)),
+    };
+  });
   const studentId = firstValue(
     row?.student_id,
+    row?.id_student,
+    row?.student_uuid,
+    row?.siswa_id,
     student?.id,
     student?.student_id,
-    typeof student === "string" ? student : null,
+    student?.uuid,
+    typeof student === "string" || typeof student === "number" ? student : null,
   );
 
   return {
@@ -67,26 +101,17 @@ const normalizeRow = (row, fallbackStatus, index) => {
     id: firstValue(row?.id, row?.followup_id, `${orderId ?? "order"}-${studentId ?? index}`),
     orderId,
     studentId,
-    adminId: firstValue(row?.pic_id, admin?.user_id, admin?.id, typeof admin === "string" ? admin : null),
-    admin: displayValue(
-      row?.admin_name,
-      row?.pic_name,
-      row?.pic_fullname,
-      row?.pic_username,
-      row?.claimed_by_name,
-      row?.claimed_by_username,
-      admin?.name,
-      admin?.full_name,
-      admin?.fullname,
-      admin?.username,
-      typeof admin === "string" ? admin : null,
-    ),
+    adminId,
+    admin: adminName,
     coach: displayValue(row?.trainer_nickname, row?.trainer_name, row?.coach_name, trainer?.nickname, trainer?.name, trainer?.full_name, typeof trainer === "string" ? trainer : null),
     student: displayValue(row?.student_name, row?.siswa_name, student?.name, student?.full_name, typeof student === "string" ? student : null),
     day: displayValue(row?.day, row?.schedule_day, row?.hari, schedule?.day, schedule?.hari),
     time: String(displayValue(row?.time, row?.schedule_time, row?.jam, schedule?.time, schedule?.jam)).replace(":", ".").slice(0, 5),
-    followUp: firstValue(row?.follow_up_count, row?.followup_count, row?.attempt_count, row?.attempts_count, Array.isArray(row?.attempts) ? row.attempts.length : null, 0),
+    followUp: followUpCount,
+    followUpHistory: followUpHistory.length ? followUpHistory : Number(followUpCount) > 0 ? [{ id: "current", number: followUpCount, adminId, admin: adminName, date: followUpDate }] : [],
     lastMeet: formatDate(firstValue(row?.last_meeting, row?.last_meet, row?.last_session_at, row?.last_schedule_date, row?.in_progress_date, row?.completed_at)),
+    followUpDate,
+    note: firstValue(row?.note, row?.notes, row?.rejection_note, row?.reject_note, row?.catatan) ?? "",
     status: normalizeStatus(row, fallbackStatus),
     phone: displayValue(row?.phone, row?.phone_number, row?.whatsapp, row?.whatsapp_number, student?.phone, student?.phone_number),
     package: displayValue(row?.package_name, row?.product_name, row?.paket_name, order?.package_name, order?.product_name),
@@ -103,6 +128,7 @@ const extractRows = (payload) => {
   const groups = [
     ["waiting", ["waiting", "pending", "unclaimed"]],
     ["followup", ["followup", "claimed", "in_progress", "processing"]],
+    ["hold", ["hold", "held", "on_hold"]],
     ["renewed", ["renewed", "renew", "extended", "completed"]],
     ["rejected", ["rejected", "reject", "declined"]],
   ];
@@ -126,6 +152,9 @@ const AutoFollowUp = () => {
   const [selectedRow, setSelectedRow] = useState(null);
   const [processingIds, setProcessingIds] = useState({});
   const [adminNames, setAdminNames] = useState({});
+  const [holdRows, setHoldRows] = useState([]);
+  const [heldRowIds, setHeldRowIds] = useState(() => new Set());
+  const [localNotes, setLocalNotes] = useState({});
   const selectedStatus = STATUSES[selectedIndex];
   const {
     dataByStatus,
@@ -133,8 +162,8 @@ const AutoFollowUp = () => {
     loadingByStatus,
     refresh,
   } = useAutoFollowUpSocket();
-  const socketData = dataByStatus[selectedStatus.apiStatus] ?? [];
-  const isLoading = Boolean(loadingByStatus[selectedStatus.apiStatus]);
+  const socketData = selectedStatus.key === "hold" ? holdRows : dataByStatus[selectedStatus.apiStatus] ?? [];
+  const isLoading = selectedStatus.apiStatus ? Boolean(loadingByStatus[selectedStatus.apiStatus]) : false;
   useEffect(() => {
     let isMounted = true;
     getUsersAll({ page: 1, page_size: 1000 })
@@ -155,22 +184,29 @@ const AutoFollowUp = () => {
 
   const rows = useMemo(() => extractRows(socketData).map((row) => {
     const adminKey = String(row.adminId ?? row.admin ?? "");
-    if (!UUID_PATTERN.test(adminKey)) return row;
+    const resolvedHistory = row.followUpHistory.map((item) => {
+      const historyAdminKey = String(item.adminId ?? "");
+      return { ...item, admin: UUID_PATTERN.test(historyAdminKey) ? adminNames[historyAdminKey] ?? "Nama admin tidak tersedia" : item.admin };
+    });
+    const rowWithLocalData = { ...row, followUpHistory: resolvedHistory, note: localNotes[row.id] ?? row.note };
+    if (!UUID_PATTERN.test(adminKey)) return rowWithLocalData;
     return {
-      ...row,
+      ...rowWithLocalData,
       admin: adminNames[adminKey] ?? "Nama admin tidak tersedia",
     };
-  }), [adminNames, socketData]);
+  }).filter((row) => row.status === "hold" || !heldRowIds.has(String(row.id))), [adminNames, heldRowIds, localNotes, socketData]);
   const activeStatus = selectedStatus.key;
 
   const counts = useMemo(() => Object.fromEntries(
     STATUSES.map(({ key, apiStatus }) => [
       key,
-      Number(countsByStatus[apiStatus] ?? dataByStatus[apiStatus]?.length ?? 0),
+      key === "hold"
+        ? holdRows.length
+        : Math.max(0, Number(countsByStatus[apiStatus] ?? dataByStatus[apiStatus]?.length ?? 0) - (key === "followup" ? holdRows.length : 0)),
     ]),
-  ), [countsByStatus, dataByStatus]);
+  ), [countsByStatus, dataByStatus, holdRows.length]);
 
-  const totalCount = counts.waiting + counts.followup + counts.renewed + counts.rejected;
+  const totalCount = counts.waiting + counts.followup + counts.hold + counts.renewed + counts.rejected;
 
   const summaryCards = [
     {
@@ -192,7 +228,7 @@ const AutoFollowUp = () => {
       valueClass: "text-amber-800 dark:text-amber-200",
     },
     {
-      label: "Dalam Follow Up",
+      label: "Sedang di Follow Up",
       value: counts.followup,
       helper: "Sedang diproses",
       icon: "heroicons-outline:chat-bubble-left-right",
@@ -210,7 +246,7 @@ const AutoFollowUp = () => {
       valueClass: "text-emerald-800 dark:text-emerald-200",
     },
     {
-      label: "Ditolak",
+      label: "Menolak Perpanjangan",
       value: counts.rejected,
       helper: `${totalCount ? Math.round((counts.rejected / totalCount) * 100) : 0}% dari total data`,
       icon: "heroicons-outline:x-circle",
@@ -229,7 +265,7 @@ const AutoFollowUp = () => {
 
   const runMutation = useCallback(async (row, action, successMessage) => {
     if (!row.orderId || !row.studentId) {
-      await Swal.fire("Data belum lengkap", "API pending belum mengirim order_id atau student_id yang diperlukan untuk proses ini.", "warning");
+      await Swal.fire("Data belum lengkap", "ID order atau siswa tidak ditemukan pada data follow up. Silakan muat ulang halaman atau hubungi tim backend.", "warning");
       return;
     }
 
@@ -280,7 +316,58 @@ const AutoFollowUp = () => {
 
   const handleDetail = useCallback((row) => setSelectedRow(row), []);
 
+  const handleHold = useCallback((row) => {
+    setHoldRows((current) => current.some((item) => item.id === row.id)
+      ? current
+      : [...current, { ...row, status: "hold" }]);
+    setHeldRowIds((current) => new Set(current).add(String(row.id)));
+  }, []);
+
+  const handleResume = useCallback((row) => {
+    setHoldRows((current) => current.filter((item) => item.id !== row.id));
+    setHeldRowIds((current) => {
+      const next = new Set(current);
+      next.delete(String(row.id));
+      return next;
+    });
+  }, []);
+
+  const handleEditNote = useCallback(async (row) => {
+    const result = await Swal.fire({
+      title: row.note ? "Edit catatan" : "Tambah catatan",
+      input: "textarea",
+      inputLabel: "Catatan penolakan",
+      inputPlaceholder: "Tambahkan catatan penolakan...",
+      inputValue: row.note ?? "",
+      inputAttributes: { "aria-label": `Catatan penolakan ${row.student}` },
+      showCancelButton: true,
+      confirmButtonText: "Simpan",
+      cancelButtonText: "Batal",
+      confirmButtonColor: "#0f172a",
+      inputValidator: (value) => !value?.trim() ? "Catatan wajib diisi." : undefined,
+    });
+    if (!result.isConfirmed) return;
+    setLocalNotes((current) => ({ ...current, [row.id]: result.value.trim() }));
+  }, []);
+
   const handleComplete = useCallback(async (row, isRenew) => {
+    let rejectionNote = "";
+    if (!isRenew) {
+      const noteResult = await Swal.fire({
+        icon: "warning",
+        title: "Catatan penolakan",
+        input: "textarea",
+        inputLabel: "Catatan",
+        inputPlaceholder: "Tulis alasan atau catatan penolakan...",
+        inputAttributes: { "aria-label": "Catatan penolakan" },
+        showCancelButton: true,
+        confirmButtonText: "Lanjutkan",
+        cancelButtonText: "Batal",
+        inputValidator: (value) => !value?.trim() ? "Catatan wajib diisi." : undefined,
+      });
+      if (!noteResult.isConfirmed) return;
+      rejectionNote = noteResult.value.trim();
+    }
     const confirmation = await Swal.fire({
       icon: isRenew ? "question" : "warning",
       title: isRenew ? "Konfirmasi perpanjangan" : "Konfirmasi penolakan",
@@ -293,6 +380,8 @@ const AutoFollowUp = () => {
       confirmButtonColor: isRenew ? "#ec4899" : "#ef4444",
     });
     if (!confirmation.isConfirmed) return;
+
+    if (!isRenew) setLocalNotes((current) => ({ ...current, [row.id]: rejectionNote }));
 
     await runMutation(
       row,
@@ -315,18 +404,52 @@ const AutoFollowUp = () => {
     { Header: "Hari", accessor: "day", minWidth: 100 },
     { Header: "Jam", accessor: "time", minWidth: 110, Cell: ({ cell }) => `${cell.value} WIB` },
     {
-      Header: "Follow Up Ke-",
-      accessor: "followUp",
-      minWidth: 130,
-      Cell: ({ cell }) => (
-        <span className="text-slate-700 dark:text-slate-200">
-          Ke-{cell.value}
-        </span>
+      Header: "History Follow Up",
+      accessor: "followUpHistory",
+      minWidth: 300,
+      Cell: ({ cell }) => cell.value.length ? (
+        <div className="min-w-[260px] divide-y divide-slate-100 overflow-hidden rounded-lg border border-slate-200 bg-slate-50/70 dark:divide-slate-700 dark:border-slate-700 dark:bg-slate-800/50">
+          {cell.value.map((item) => (
+            <div key={item.id} className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 px-3 py-2.5">
+              <span className="row-span-2 inline-flex h-7 min-w-[2.25rem] items-center justify-center rounded-md bg-primary-500/10 px-2 text-xs font-bold text-primary-600 dark:text-primary-300">
+                #{item.number}
+              </span>
+              <span className="truncate text-xs font-semibold text-slate-700 dark:text-slate-200">{item.admin}</span>
+              <span className="text-[11px] text-slate-500 dark:text-slate-400">{item.date}</span>
+            </div>
+          ))}
+        </div>
+      ) : (
+        <span className="text-sm italic text-slate-400">Belum ada history</span>
       ),
     },
-    { Header: "Pertemuan Terakhir", accessor: "lastMeet", minWidth: 180 },
+    { Header: "Terakhir Latihan", accessor: "lastMeet", minWidth: 180 },
+    ...(activeStatus === "followup" ? [{ Header: "Tanggal Follow Up", accessor: "followUpDate", minWidth: 170 }] : []),
+    ...(activeStatus === "rejected" ? [{
+      Header: "Catatan",
+      accessor: "note",
+      minWidth: 280,
+      Cell: ({ row }) => (
+        <div className="min-w-[240px] space-y-2">
+          <p className={`line-clamp-3 break-words text-sm leading-5 ${row.original.note ? "text-slate-600 dark:text-slate-300" : "italic text-slate-400"}`}>
+            {row.original.note || "Belum ada catatan"}
+          </p>
+          <button
+            type="button"
+            onClick={(event) => {
+              event.stopPropagation();
+              handleEditNote(row.original);
+            }}
+            className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-600 shadow-sm transition hover:border-primary-300 hover:bg-primary-50 hover:text-primary-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:border-primary-500/50 dark:hover:bg-primary-500/10"
+          >
+            <Icon icon={row.original.note ? "heroicons-outline:pencil-square" : "heroicons-outline:plus"} width={14} />
+            {row.original.note ? "Edit Catatan" : "Tambah Catatan"}
+          </button>
+        </div>
+      ),
+    }] : []),
     {
-      Header: "Action", accessor: "action", id: "action", sticky: "right", minWidth: 160, disableSortBy: true,
+      Header: "Action", accessor: "action", id: "action", sticky: "right", minWidth: 210, disableSortBy: true,
       Cell: ({ row }) => {
         const data = row.original;
         const processingKey = `${data.orderId}-${data.studentId}`;
@@ -349,6 +472,12 @@ const AutoFollowUp = () => {
           followup: [
             detailAction,
             {
+              name: "Tunda Keputusan",
+              icon: "heroicons-outline:clock",
+              onClick: () => handleHold(data),
+              className: "shadow-sm transition-colors bg-amber-500/15 text-amber-600 hover:bg-amber-500 hover:text-white dark:bg-amber-500/20 dark:text-amber-200",
+            },
+            {
               name: "Perpanjang Paket",
               icon: "heroicons:heart",
               onClick: () => handleComplete(data, true),
@@ -367,15 +496,24 @@ const AutoFollowUp = () => {
           ],
           renewed: [detailAction],
           rejected: [detailAction],
+          hold: [
+            detailAction,
+            {
+              name: "Lanjutkan Follow Up",
+              icon: "heroicons-outline:play-circle",
+              onClick: () => handleResume(data),
+              className: "shadow-sm transition-colors bg-info-500/15 text-info-600 hover:bg-info-500 hover:text-white dark:bg-info-500/20 dark:text-info-200",
+            },
+          ],
         };
         const actions = actionsByStatus[data.status] ?? [];
 
-        return <div className={`mx-auto grid w-fit gap-2 ${actions.length === 3 ? "grid-cols-3" : "grid-cols-1"}`}>
+        return <div className={`mx-auto grid w-fit gap-2 ${data.status === "followup" || actions.length === 2 ? "grid-cols-2" : "grid-cols-1"}`}>
           {actions.map((action) => <TableAction key={action.name} action={action} row={row} />)}
         </div>;
       },
     },
-  ], [handleClaim, handleComplete, handleDetail, processingIds]);
+  ], [activeStatus, handleClaim, handleComplete, handleDetail, handleEditNote, handleHold, handleResume, processingIds]);
 
   return <div className="grid grid-cols-1 justify-end">
     <Card title="Auto Follow Up">
@@ -454,7 +592,7 @@ const AutoFollowUp = () => {
           {[
             ["Siswa", selectedRow.student], ["Paket", selectedRow.package], ["Admin", selectedRow.admin], ["Pelatih", selectedRow.coach],
             ["Nomor WhatsApp", selectedRow.phone], ["Jadwal", `${selectedRow.day}, ${selectedRow.time} WIB`],
-            ["Pertemuan Terakhir", selectedRow.lastMeet], ["Follow Up Ke-", selectedRow.followUp],
+            ["Terakhir Latihan", selectedRow.lastMeet], ["History Follow Up", selectedRow.followUp],
           ].map(([label, value]) => <div key={label}>
             <div className="mb-1 text-xs text-slate-400">{label}</div>
             <div className="text-sm font-medium text-slate-800 dark:text-slate-100">{value}</div>
