@@ -7,17 +7,19 @@ const RECONNECT_DELAY = 3000;
 const LIST_REQUESTS = [
   { status: "pending", requestId: "tab-pending" },
   { status: "in_progress", requestId: "tab-in-progress" },
+  { status: "hold", requestId: "tab-hold" },
   { status: "completed_renewed", requestId: "tab-completed-renewed" },
   { status: "completed_not_renewed", requestId: "tab-completed-not-renewed" },
 ];
 const REQUEST_STATUS = Object.fromEntries(LIST_REQUESTS.map(({ requestId, status }) => [requestId, status]));
 const createLoadingState = (value) => Object.fromEntries(LIST_REQUESTS.map(({ status }) => [status, value]));
+const firstValue = (...values) => values.find((value) => value !== undefined && value !== null && value !== "");
 
-const sendAllLists = (socket) => LIST_REQUESTS.forEach(({ status, requestId }) => {
+const sendAllLists = (socket, page, pageSize) => LIST_REQUESTS.forEach(({ status, requestId }) => {
   socket.send(JSON.stringify({
     action: "list",
     request_id: requestId,
-    params: { status_followup: status, page: 1, page_size: 10 },
+    params: { status_followup: status, page, page_size: pageSize },
   }));
 });
 
@@ -35,7 +37,7 @@ const unwrapPayload = (message) => {
 const findRequestId = (message, payload) =>
   message?.request_id ?? message?.payload?.request_id ?? message?.data?.request_id ?? payload?.request_id;
 
-export const useAutoFollowUpSocket = () => {
+export const useAutoFollowUpSocket = ({ page = 1, pageSize = 10 } = {}) => {
   const token = useAuthStore((state) => state.access);
   const [dataByStatus, setDataByStatus] = useState({});
   const [countsByStatus, setCountsByStatus] = useState({});
@@ -45,6 +47,8 @@ export const useAutoFollowUpSocket = () => {
   const socketRef = useRef(null);
   const reconnectRef = useRef(null);
   const shouldReconnectRef = useRef(true);
+  const paginationRef = useRef({ page, pageSize });
+  const previousPaginationRef = useRef({ page, pageSize });
 
   const closeSocket = useCallback(() => {
     const socket = socketRef.current;
@@ -92,7 +96,7 @@ export const useAutoFollowUpSocket = () => {
       setIsConnected(true);
       setLoadingByStatus(createLoadingState(true));
       setError("");
-      sendAllLists(socket);
+      sendAllLists(socket, paginationRef.current.page, paginationRef.current.pageSize);
     };
     socket.onmessage = (event) => {
       try {
@@ -110,11 +114,11 @@ export const useAutoFollowUpSocket = () => {
           setDataByStatus((current) => ({ ...current, [status]: normalizedRows }));
           setCountsByStatus((current) => ({ ...current, [status]: count }));
           setLoadingByStatus((current) => ({ ...current, [status]: false }));
-        } else if (socket.readyState === WebSocket.OPEN) {
-          setLoadingByStatus(createLoadingState(true));
-          sendAllLists(socket);
+        } else if (status) {
+          setLoadingByStatus((current) => ({ ...current, [status]: false }));
+          setError(firstValue(message?.detail, message?.error, payload?.detail, payload?.error, "Data Auto Follow Up tidak dapat dimuat."));
         }
-        setError("");
+        if (status && rows) setError("");
       } catch (parseError) {
         console.error("Failed to parse Auto Follow Up payload:", parseError);
         setLoadingByStatus(createLoadingState(false));
@@ -144,12 +148,25 @@ export const useAutoFollowUpSocket = () => {
     };
   }, [closeSocket, connect]);
 
+  useEffect(() => {
+    paginationRef.current = { page, pageSize };
+    const previous = previousPaginationRef.current;
+    previousPaginationRef.current = { page, pageSize };
+    if (previous.page === page && previous.pageSize === pageSize) return;
+
+    const socket = socketRef.current;
+    if (socket?.readyState !== WebSocket.OPEN) return;
+    setLoadingByStatus(createLoadingState(true));
+    setError("");
+    sendAllLists(socket, page, pageSize);
+  }, [page, pageSize]);
+
   const refresh = useCallback(() => {
     const socket = socketRef.current;
     if (socket?.readyState === WebSocket.OPEN) {
       setLoadingByStatus(createLoadingState(true));
       setError("");
-      sendAllLists(socket);
+      sendAllLists(socket, paginationRef.current.page, paginationRef.current.pageSize);
     } else {
       connect();
     }

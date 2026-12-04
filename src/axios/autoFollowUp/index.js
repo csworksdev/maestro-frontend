@@ -1,28 +1,33 @@
 import { axiosConfig } from "@/axios/config";
 
-const buildAutoFollowUpPath = (orderId, studentId, suffix = "") => {
+const buildAutoFollowUpPath = (orderId, suffix = "") => {
   const order = encodeURIComponent(String(orderId));
-  const student = encodeURIComponent(String(studentId));
-  return `/admin/auto-followup/v2/${order}/${student}/${suffix}`;
+  return `/admin/auto-followup/v2/${order}/${suffix}`;
 };
 
-export const claimAutoFollowUp = (orderId, studentId) =>
-  axiosConfig.post(buildAutoFollowUpPath(orderId, studentId, "claim/"));
+export const claimAutoFollowUp = (orderId) =>
+  axiosConfig.post(buildAutoFollowUpPath(orderId, "claim/"));
+
+export const saveAutoFollowUpNote = (orderId, note) =>
+  axiosConfig.patch(buildAutoFollowUpPath(orderId), { catatan: note });
 
 export const recordAutoFollowUpAttempt = (
   orderId,
-  studentId,
+  note,
   attemptId = crypto.randomUUID(),
 ) => axiosConfig.post(
-  buildAutoFollowUpPath(orderId, studentId, "attempts/"),
-  { attempt_id: attemptId },
+  buildAutoFollowUpPath(orderId, "attempts/"),
+  { attempt_id: attemptId, catatan: note },
 );
 
-export const completeAutoFollowUp = (orderId, studentId, isRenew) =>
-  axiosConfig.post(buildAutoFollowUpPath(orderId, studentId, "complete/"), {
+export const holdAutoFollowUp = (orderId) =>
+  axiosConfig.post(buildAutoFollowUpPath(orderId, "hold/"));
+
+export const completeAutoFollowUp = (orderId, isRenew) =>
+  axiosConfig.post(buildAutoFollowUpPath(orderId, "complete/"), {
     is_renew: Boolean(isRenew),
   });
 
-export const deleteAutoFollowUp = (orderId, studentId) =>
-  axiosConfig.delete(buildAutoFollowUpPath(orderId, studentId));
+export const deleteAutoFollowUp = (orderId) =>
+  axiosConfig.delete(buildAutoFollowUpPath(orderId));
 
