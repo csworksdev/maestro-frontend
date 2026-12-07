@@ -280,9 +280,9 @@ export const menuAdminNew = [
     link: "cek-jadwal",
   },
   {
-    title: "Auto Follow Up",
+    title: "Follow Up",
     icon: "heroicons-outline:chat-bubble-left-right",
-    link: "auto-follow-up",
+    link: "follow-up",
   },
   {
     title: "Pengajuan Izin",

@@ -39,6 +39,13 @@ const firstValue = (...values) => values.find((value) => value !== undefined && 
 const displayValue = (...values) => firstValue(...values) ?? "-";
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
+const getWhatsAppUrl = (phone) => {
+  const digits = String(phone ?? "").replace(/\D/g, "");
+  if (!digits) return null;
+  const internationalNumber = digits.startsWith("0") ? `62${digits.slice(1)}` : digits;
+  return `https://wa.me/${internationalNumber}`;
+};
+
 const formatDate = (value) => {
   if (!value) return "-";
   const date = new Date(value);
@@ -119,6 +126,18 @@ const normalizeRow = (row, fallbackStatus, index) => {
     student?.uuid,
     typeof student === "string" || typeof student === "number" ? student : null,
   );
+  const fallbackStudent = {
+    id: studentId,
+    name: displayValue(row?.student_name, row?.siswa_name, student?.name, student?.full_name, typeof student === "string" ? student : null),
+    phone: displayValue(row?.phone, row?.phone_number, row?.whatsapp, row?.whatsapp_number, student?.phone, student?.phone_number),
+  };
+  const studentDetails = students.length
+    ? students.map((item) => ({
+      id: firstValue(item?.student_id, item?.id),
+      name: displayValue(item?.student_name, item?.name, item?.full_name),
+      phone: displayValue(item?.student_phone, item?.phone, item?.phone_number, item?.whatsapp, item?.whatsapp_number),
+    }))
+    : [fallbackStudent];
 
   return {
     ...row,
@@ -128,14 +147,8 @@ const normalizeRow = (row, fallbackStatus, index) => {
     adminId,
     admin: adminName,
     coach: displayValue(row?.trainer_nickname, row?.trainer_name, row?.coach_name, trainer?.nickname, trainer?.name, trainer?.full_name, typeof trainer === "string" ? trainer : null),
-    students: students.map((item) => ({
-      id: firstValue(item?.student_id, item?.id),
-      name: displayValue(item?.student_name, item?.name, item?.full_name),
-      phone: displayValue(item?.student_phone, item?.phone, item?.phone_number),
-    })),
-    student: students.length
-      ? students.map((item) => displayValue(item?.student_name, item?.name, item?.full_name)).join(", ")
-      : displayValue(row?.student_name, row?.siswa_name, student?.name, student?.full_name, typeof student === "string" ? student : null),
+    students: studentDetails,
+    student: studentDetails.map((item) => item.name).join(", "),
     day: displayValue(row?.day, row?.schedule_day, row?.hari, schedule?.day, schedule?.hari),
     time: String(displayValue(row?.time, row?.schedule_time, row?.jam, schedule?.time, schedule?.jam)).replace(":", ".").slice(0, 5),
     followUp: followUpCount,
@@ -144,9 +157,7 @@ const normalizeRow = (row, fallbackStatus, index) => {
     followUpDate,
     note: firstValue(row?.note, row?.notes, row?.rejection_note, row?.reject_note, row?.catatan) ?? "",
     status: normalizeStatus(row, fallbackStatus),
-    phone: students.length
-      ? students.map((item) => displayValue(item?.student_phone, item?.phone, item?.phone_number)).join(", ")
-      : displayValue(row?.phone, row?.phone_number, row?.whatsapp, row?.whatsapp_number, student?.phone, student?.phone_number),
+    phone: studentDetails.map((item) => item.phone).join(", "),
     package: displayValue(row?.package_name, row?.product_name, row?.paket_name, order?.package_name, order?.product_name),
   };
 };
@@ -176,7 +187,7 @@ const getErrorMessage = (error) => firstValue(
   error?.response?.data?.message,
   error?.response?.data?.error,
   error?.message,
-  "Terjadi kesalahan saat memproses Auto Follow Up.",
+  "Terjadi kesalahan saat memproses Follow Up.",
 );
 
 const AutoFollowUp = () => {
@@ -341,7 +352,7 @@ const AutoFollowUp = () => {
       refresh();
       return true;
     } catch (mutationError) {
-      console.error("Auto Follow Up mutation failed:", mutationError);
+      console.error("Follow Up mutation failed:", mutationError);
       await Swal.fire("Gagal", String(getErrorMessage(mutationError)), "error");
       return false;
     } finally {
@@ -377,10 +388,26 @@ const AutoFollowUp = () => {
   const handleCopyPhone = useCallback(async (phone) => {
     try {
       await navigator.clipboard.writeText(String(phone));
-      await Swal.fire({ icon: "success", title: "Nomor WhatsApp disalin", timer: 1200, showConfirmButton: false });
+      Swal.fire({
+        toast: true,
+        position: "top-end",
+        icon: "success",
+        title: "Nomor WhatsApp disalin",
+        showConfirmButton: false,
+        timer: 1600,
+        timerProgressBar: true,
+      });
     } catch (copyError) {
       console.error("Failed to copy WhatsApp number:", copyError);
-      await Swal.fire("Gagal menyalin", "Nomor WhatsApp tidak dapat disalin secara otomatis.", "error");
+      Swal.fire({
+        toast: true,
+        position: "top-end",
+        icon: "error",
+        title: "Nomor gagal disalin",
+        showConfirmButton: false,
+        timer: 2200,
+        timerProgressBar: true,
+      });
     }
   }, []);
 
@@ -512,7 +539,48 @@ const AutoFollowUp = () => {
         : cell.value,
     },
     { Header: "Pelatih", accessor: "coach", minWidth: 150 },
-    { Header: "Siswa", accessor: "student", minWidth: 170, Cell: ({ cell }) => <span className="font-medium text-slate-900 dark:text-white">{cell.value}</span> },
+    {
+      Header: "Siswa",
+      accessor: "student",
+      minWidth: 250,
+      Cell: ({ row }) => (
+        <div className="mx-auto w-full min-w-[220px] max-w-[300px] divide-y divide-slate-100 overflow-hidden rounded-xl border border-slate-200/80 bg-white text-left shadow-sm dark:divide-slate-700 dark:border-slate-700 dark:bg-slate-800/60">
+          {row.original.students.map((student, studentIndex) => {
+            const whatsappUrl = student.phone !== "-" ? getWhatsAppUrl(student.phone) : null;
+            return <div key={student.id ?? `${student.name}-${studentIndex}`} className="px-3 py-2.5">
+              <div className="truncate text-sm font-semibold text-slate-900 dark:text-white" title={student.name}>
+                {student.name}
+              </div>
+              <div className="mt-1 flex min-w-0 items-center gap-1.5">
+                <Icon icon="logos:whatsapp-icon" width={15} className="shrink-0" />
+                {whatsappUrl ? <a
+                  href={whatsappUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  onClick={(event) => event.stopPropagation()}
+                  className="min-w-0 truncate text-xs font-medium text-emerald-600 transition hover:text-emerald-700 hover:underline dark:text-emerald-400 dark:hover:text-emerald-300"
+                  title={`Hubungi ${student.name} melalui WhatsApp`}
+                >
+                  {student.phone}
+                </a> : <span className="text-xs italic text-slate-400">Nomor belum tersedia</span>}
+                {whatsappUrl && <button
+                  type="button"
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    handleCopyPhone(student.phone);
+                  }}
+                  className="ml-auto inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-slate-400 transition hover:bg-emerald-50 hover:text-emerald-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/50 dark:hover:bg-emerald-500/10 dark:hover:text-emerald-300"
+                  aria-label={`Salin nomor WhatsApp ${student.name}`}
+                  title="Salin nomor"
+                >
+                  <Icon icon="heroicons-outline:clipboard-document" width={14} />
+                </button>}
+              </div>
+            </div>;
+          })}
+        </div>
+      ),
+    },
     {
       Header: "Jadwal",
       accessor: "schedule",
@@ -524,7 +592,7 @@ const AutoFollowUp = () => {
         </div>
       ),
     },
-    {
+    ...(activeStatus !== "waiting" ? [{
       Header: "History Follow Up",
       accessor: "followUpHistory",
       minWidth: 300,
@@ -548,7 +616,7 @@ const AutoFollowUp = () => {
       ) : (
         <span className="text-sm italic text-slate-400">Belum ada history</span>
       ),
-    },
+    }] : []),
     { Header: "Terakhir Latihan", accessor: "lastMeet", minWidth: 180 },
     ...(activeStatus === "followup" ? [{ Header: "Tanggal Follow Up", accessor: "followUpDate", minWidth: 170 }] : []),
     ...(activeStatus === "rejected" ? [{
@@ -682,12 +750,12 @@ const AutoFollowUp = () => {
         </div>;
       },
     },
-  ], [activeStatus, handleClaim, handleComplete, handleDetail, handleEditNote, handleHold, handleRecordFollowUp, handleResume, processingIds]);
+  ], [activeStatus, handleClaim, handleComplete, handleCopyPhone, handleDetail, handleEditNote, handleHold, handleRecordFollowUp, handleResume, processingIds]);
 
   if (isLoading) return <Loading />;
 
   return <div className="grid grid-cols-1 justify-end">
-    <Card title="Auto Follow Up">
+    <Card title="Follow Up">
       <div className="mb-5 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-5">
         {summaryCards.map((item) => (
           <div
@@ -739,7 +807,7 @@ const AutoFollowUp = () => {
         <Tab.Panels>
           {STATUSES.map((status) => <Tab.Panel key={status.key}>
             <Table
-              tableId={`auto-follow-up-${status.key}`}
+              tableId={`follow-up-${status.key}`}
               listData={{ count: visibleRows.length, results: visibleRows }}
               listColumn={columns}
               isAction={false}

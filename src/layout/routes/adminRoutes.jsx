@@ -119,7 +119,7 @@ const routeAliases = [
   { path: "order/expired", element: <OrderExpired /> },
   { path: "order/waitinglist", element: <Waitinglist /> },
   { path: "cek-jadwal", element: <CekJadwal /> },
-  { path: "auto-follow-up", element: <AutoFollowUp /> },
+  { path: "follow-up", element: <AutoFollowUp /> },
   { path: "broadcast", element: <Broadcast /> },
   { path: "xendit/transaction", element: <XenditTransaction /> },
   { path: "xendit/invoice-history", element: <XenditInvoiceHistory /> },
@@ -207,7 +207,7 @@ const AdminRoutes = () => {
         <Route path="cek-jadwal">
           <Route index element={<CekJadwal />} />
         </Route>
-        <Route path="auto-follow-up" element={<AutoFollowUp />} />
+        <Route path="follow-up" element={<AutoFollowUp />} />
         <Route path="broadcast">
           <Route index element={<Broadcast />} />
         </Route>
