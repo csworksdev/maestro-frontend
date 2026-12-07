@@ -17,7 +17,11 @@ it("keeps data columns and actions in one responsive scroll area", () => {
   ];
   const { container } = render(
     <Provider store={store}>
-      <Table listData={{ count: 1, results: [{ name: "Kolam A", branch: "Bandung", status: "Aktif" }] }} listColumn={columns} />
+      <Table
+        isAction={false}
+        listData={{ count: 1, results: [{ name: "Kolam A", branch: "Bandung", status: "Aktif" }] }}
+        listColumn={columns}
+      />
     </Provider>,
   );
 

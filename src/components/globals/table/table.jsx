@@ -61,6 +61,12 @@ const IndeterminateCheckbox = React.forwardRef(
 const toCssSize = (value) =>
   typeof value === "number" ? `${value}px` : value;
 
+const isActionColumn = (column) => {
+  const id = String(column?.id ?? column?.accessor ?? "").toLowerCase();
+  const header = typeof column?.Header === "string" ? column.Header.toLowerCase() : "";
+  return id === "action" || id === "actions" || header === "action" || header === "aksi";
+};
+
 const Table = ({
   tableId,
   listData,
@@ -136,9 +142,14 @@ const Table = ({
       ),
     [columns, hiddenColumnIds, isColumnLocked],
   );
+  const actionColumn = useMemo(
+    () => visibleColumns.find(isActionColumn),
+    [visibleColumns],
+  );
+  const hasActionColumn = Boolean(actionColumn);
   const responsiveMinWidth = Math.max(
     640,
-    visibleColumns.reduce((width, column) => width + Math.max(Number(column.minWidth || column.width) || 120, 150), 0) +
+    visibleColumns.filter((column) => !isActionColumn(column)).reduce((width, column) => width + Math.max(Number(column.minWidth || column.width) || 120, 150), 0) +
       (isCheckbox ? selectionColumnWidth : 0),
   );
 
@@ -220,6 +231,37 @@ const Table = ({
   const scrollableRowsRef = useRef([]);
   const fixedRowsRef = useRef([]);
   const prevRowsRef = useRef([]);
+  const scrollableBodyRef = useRef(null);
+  const [showActionDivider, setShowActionDivider] = useState(false);
+
+  useEffect(() => {
+    const element = scrollableBodyRef.current;
+    if (!element || !hasActionColumn) {
+      setShowActionDivider(false);
+      return undefined;
+    }
+
+    const updateActionDivider = () => {
+      const hasOverflow = element.scrollWidth > element.clientWidth + 1;
+      const hasHiddenContentOnRight = element.scrollLeft + element.clientWidth < element.scrollWidth - 1;
+      setShowActionDivider(hasOverflow && hasHiddenContentOnRight);
+    };
+
+    updateActionDivider();
+    element.addEventListener("scroll", updateActionDivider, { passive: true });
+    const observer = typeof ResizeObserver !== "undefined"
+      ? new ResizeObserver(updateActionDivider)
+      : null;
+    observer?.observe(element);
+    if (element.firstElementChild) observer?.observe(element.firstElementChild);
+    window.addEventListener("resize", updateActionDivider);
+
+    return () => {
+      element.removeEventListener("scroll", updateActionDivider);
+      observer?.disconnect();
+      window.removeEventListener("resize", updateActionDivider);
+    };
+  }, [data.length, density, fitToContainer, hasActionColumn, visibleColumns]);
 
   // 🔄 Sync selection changes
   useEffect(() => {
@@ -335,10 +377,10 @@ const Table = ({
         <th
           className={`table-th text-center text-nowrap bg-slate-50 dark:bg-slate-900 ${headerDensityClass}`}
         >
-          {headerGroup.headers.at(-1).render("Header")}
+          {headerGroup.headers.find(isActionColumn)?.render("Header")}
         </th>
       ) : (
-        (isAction ? headerGroup.headers.slice(0, -1) : headerGroup.headers).map(
+        headerGroup.headers.filter((column) => !isActionColumn(column)).map(
           (col) => {
             const sortIcon = col.isSorted ? (
               <Icon
@@ -401,14 +443,14 @@ const Table = ({
             : "bg-white dark:bg-slate-800"
         } hover:bg-primary-50 dark:hover:bg-slate-700 ${rowClassName}`}
       >
-        {fixed ? (
+      {fixed ? (
           <td
             className={`table-td text-nowrap align-middle ${cellDensityClass} ${bodyCellSpacingClass}`}
           >
-            {row.cells.at(-1).render("Cell")}
+            {row.cells.find((cell) => isActionColumn(cell.column))?.render("Cell")}
           </td>
         ) : (
-          (isAction ? row.cells.slice(0, -1) : row.cells).map((cell) => {
+          row.cells.filter((cell) => !isActionColumn(cell.column)).map((cell) => {
             const { key, ...restCellProps } = cell.getCellProps();
             return (
               <td
@@ -546,12 +588,13 @@ const Table = ({
         className="responsive-table-viewport"
         style={{
           "--responsive-table-min-width": `${responsiveMinWidth}px`,
-          "--responsive-table-total-min-width": `${responsiveMinWidth + (isAction ? 144 : 0)}px`,
+          "--responsive-table-total-min-width": `${responsiveMinWidth + (hasActionColumn ? 144 : 0)}px`,
         }}
       >
         <div className="responsive-table-track flex">
         {/* Main Table */}
         <div
+          ref={scrollableBodyRef}
           className={`responsive-table-main min-w-0 flex-grow scrollable-body ${
             fitToContainer ? "overflow-x-hidden" : "overflow-x-auto"
           }`}
@@ -574,9 +617,13 @@ const Table = ({
         </div>
 
         {/* Fixed Actions */}
-        {isAction && (
+        {hasActionColumn && (
           <div
-            className={`${actionColumnClass} flex-none border-l border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900 fixed-body`}
+            className={`${actionColumnClass} fixed-body relative z-10 flex-none bg-white transition-[border-color,box-shadow] duration-200 dark:bg-slate-900 ${
+              showActionDivider
+                ? "border-l border-slate-200/70 shadow-[-4px_0_8px_-7px_rgba(15,23,42,0.35)] dark:border-slate-700/70 dark:shadow-[-4px_0_8px_-7px_rgba(0,0,0,0.65)]"
+                : "border-l border-transparent shadow-none"
+            }`}
           >
             <table className={`table ${actionColumnClass} table-fixed`}>
               <thead className="border-b border-slate-100 dark:border-slate-800">
