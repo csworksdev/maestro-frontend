@@ -13,59 +13,64 @@ const useLocalProxy = isLocalApiProxy();
 const baseURL = resolveApiBaseUrl();
 const accessMutationBaseURL = resolveAccessApiBaseUrl();
 
-// Helper ambil token
-const getToken = () => {
-  const { access } = useAuthStore.getState();
-  if (access) return access;
-  return getCookie(AUTH_COOKIE_KEYS.access);
-};
+const getToken = () =>
+  useAuthStore.getState().access || getCookie(AUTH_COOKIE_KEYS.access);
 
-const getRefreshToken = () => {
-  const { refresh } = useAuthStore.getState();
-  return refresh || getCookie(AUTH_COOKIE_KEYS.refresh);
-};
+const getRefreshToken = () =>
+  useAuthStore.getState().refresh || getCookie(AUTH_COOKIE_KEYS.refresh);
 
-let refreshPromise = null;
+let pendingRefresh = null;
 
 export const refreshAccessToken = async () => {
-  if (refreshPromise) {
-    return refreshPromise;
-  }
-
   const refresh = getRefreshToken();
-
   if (!refresh) {
-    logOut();
-    return Promise.reject(new Error("Missing refresh token"));
+    throw new Error("Missing refresh token");
   }
 
-  refreshPromise = axios
-    .post(`${baseURL}/auth/token/refresh/`, {
-      refresh,
-    })
-    .then((res) => {
-      const newAccess = res.data.access;
+  if (pendingRefresh?.token === refresh) {
+    return pendingRefresh.promise;
+  }
+
+  const promise = axios
+    .post(`${baseURL}/auth/token/refresh/`, { refresh }, { timeout: 10000 })
+    .then(({ data }) => {
+      if (typeof data?.access !== "string" || !data.access) {
+        throw new Error("Missing access token in refresh response");
+      }
+      if (getRefreshToken() !== refresh) {
+        throw new Error("Session changed during token refresh");
+      }
       const state = useAuthStore.getState();
       setUser({
-        refresh,
-        access: newAccess,
+        refresh: data.refresh || refresh,
+        access: data.access,
         data: state.data,
         rememberMe: state.rememberMe,
       });
-      return newAccess;
+      return data.access;
     })
-    .catch((err) => {
-      logOut();
-      throw err;
+    .catch((error) => {
+      const { status, data } = error.response || {};
+      const tokenRejected =
+        status === 401 &&
+        (data?.code === "token_not_valid" || data?.code === "no_active_account");
+      if (tokenRejected && getRefreshToken() === refresh) {
+        logOut();
+      }
+      throw error;
     })
     .finally(() => {
-      refreshPromise = null;
+      if (pendingRefresh?.promise === promise) {
+        pendingRefresh = null;
+      }
     });
 
-  return refreshPromise;
+  pendingRefresh = { token: refresh, promise };
+  return promise;
 };
 
 const parseNumber = (value) => {
+  if (value == null || String(value).trim() === "") return null;
   const parsed = Number(value);
   return Number.isFinite(parsed) ? parsed : null;
 };
@@ -96,6 +101,7 @@ const REFRESH_BUFFER_MS =
   (refreshBufferSeconds != null ? refreshBufferSeconds : 60) * 1000;
 
 const MIN_REFRESH_DELAY_MS = 5000;
+const REFRESH_RETRY_DELAY_MS = 30000;
 
 const decodeJwtPayload = (token) => {
   try {
@@ -177,14 +183,14 @@ const computeNextRefreshDelay = () => {
   return Math.max(Math.min(...validDelays), MIN_REFRESH_DELAY_MS);
 };
 
-const scheduleAutoRefresh = () => {
+const scheduleAutoRefresh = (retry = false) => {
   clearRefreshTimer();
 
   if (!getRefreshToken()) {
     return;
   }
 
-  const nextDelay = computeNextRefreshDelay();
+  const nextDelay = retry ? REFRESH_RETRY_DELAY_MS : computeNextRefreshDelay();
   if (!nextDelay) {
     return;
   }
@@ -194,11 +200,15 @@ const scheduleAutoRefresh = () => {
       await refreshAccessToken();
     } catch (error) {
       if (import.meta.env.DEV) {
-        console.error("Automatic access token refresh failed", error);
+        console.error(
+          "Automatic access token refresh failed",
+          error.response?.status ?? error.code ?? error.message,
+        );
       }
-    } finally {
-      scheduleAutoRefresh();
+      scheduleAutoRefresh(true);
+      return;
     }
+    scheduleAutoRefresh();
   }, nextDelay);
 };
 
@@ -270,20 +280,16 @@ const applyAuthInterceptors = (client) => {
     async (error) => {
       const originalRequest = error.config;
 
-      if (error.response?.status === 401 && !originalRequest._retry) {
+      if (
+        error.response?.status === 401 &&
+        originalRequest &&
+        !originalRequest._retry &&
+        !originalRequest.skipAuthRefresh &&
+        getRefreshToken()
+      ) {
         originalRequest._retry = true;
-
-        try {
-          const newAccess = await refreshAccessToken();
-
-          // update header request lama
-          originalRequest.headers["Authorization"] = `Bearer ${newAccess}`;
-
-          return client(originalRequest);
-        } catch (err) {
-          logOut();
-          return Promise.reject(err);
-        }
+        await refreshAccessToken();
+        return client(originalRequest);
       }
 
       return Promise.reject(error);
