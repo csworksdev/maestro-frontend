@@ -218,29 +218,30 @@ const JadwalBaru = ({ data }) => {
     );
   };
 
-  const setInitJadwal = () => {
-    const temp = [];
-    initDay.forEach((hari) => {
-      initTime.map((jam) => {
-        temp.push({
-          day: hari,
-          time: jam,
-          is_avail: true,
-          trainer_id: data.trainer_id,
-        });
-      });
-    });
+  // Inisialisasi jadwal tidak lagi dilakukan dari frontend karena data awal sudah disediakan oleh backend.
+  // const setInitJadwal = () => {
+  //   const temp = [];
+  //   initDay.forEach((hari) => {
+  //     initTime.map((jam) => {
+  //       temp.push({
+  //         day: hari,
+  //         time: jam,
+  //         is_avail: true,
+  //         trainer_id: data.trainer_id,
+  //       });
+  //     });
+  //   });
 
-    temp.forEach((item) => {
-      AddTrainerScheduleV2(data.trainer_id, item).then((res) =>
-        updateDataList({
-          hari: item.day,
-          jam: item.time,
-          is_avail: item.is_avail,
-        })
-      );
-    });
-  };
+  //   temp.forEach((item) => {
+  //     AddTrainerScheduleV2(data.trainer_id, item).then(() =>
+  //       updateDataList({
+  //         hari: item.day,
+  //         jam: item.time,
+  //         is_avail: item.is_avail,
+  //       })
+  //     );
+  //   });
+  // };
 
   const mergeJadwal = (params) => {
     params.forEach((i) => {
@@ -284,7 +285,7 @@ const JadwalBaru = ({ data }) => {
       const schedules = getResponseList(trainerScheduleResponse);
       if (schedules.length === 0) {
         setIsNewTrainer(true);
-        setInitJadwal();
+        // setInitJadwal(); // Jadwal awal sudah diinisialisasi oleh backend.
       } else {
         mergeJadwal(schedules);
       }
