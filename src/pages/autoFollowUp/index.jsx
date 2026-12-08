@@ -542,8 +542,10 @@ const AutoFollowUp = () => {
     {
       Header: "Siswa",
       accessor: "student",
-      minWidth: 250,
-      Cell: ({ row }) => (
+      minWidth: activeStatus === "waiting" ? 170 : 250,
+      Cell: ({ row, cell }) => activeStatus === "waiting" ? (
+        <span className="font-medium text-slate-900 dark:text-white">{cell.value}</span>
+      ) : (
         <div className="mx-auto w-full min-w-[220px] max-w-[300px] divide-y divide-slate-100 overflow-hidden rounded-xl border border-slate-200/80 bg-white text-left shadow-sm dark:divide-slate-700 dark:border-slate-700 dark:bg-slate-800/60">
           {row.original.students.map((student, studentIndex) => {
             const whatsappUrl = student.phone !== "-" ? getWhatsAppUrl(student.phone) : null;
@@ -619,7 +621,7 @@ const AutoFollowUp = () => {
     }] : []),
     { Header: "Terakhir Latihan", accessor: "lastMeet", minWidth: 180 },
     ...(activeStatus === "followup" ? [{ Header: "Tanggal Follow Up", accessor: "followUpDate", minWidth: 170 }] : []),
-    ...(activeStatus === "rejected" ? [{
+    ...(["hold", "rejected"].includes(activeStatus) ? [{
       Header: "Catatan",
       accessor: "note",
       minWidth: 280,

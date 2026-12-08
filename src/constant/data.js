@@ -294,6 +294,11 @@ export const menuAdminNew = [
     icon: "heroicons-outline:users",
     link: "siswa",
   },
+  {
+    title: "Kolam",
+    icon: "heroicons-outline:home",
+    link: "kolam",
+  },
   // {
   //   title: "Order Finished",
   //   icon: "heroicons-outline:check",
@@ -406,11 +411,6 @@ export const menuOpx = [
     title: "Cabang",
     icon: "heroicons-outline:globe-asia-australia",
     link: "cabang",
-  },
-  {
-    title: "Kolam",
-    icon: "heroicons-outline:home",
-    link: "kolam",
   },
   {
     title: "Spesialisasi",
