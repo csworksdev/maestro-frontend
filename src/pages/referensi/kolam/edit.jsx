@@ -24,6 +24,8 @@ const Edit = () => {
     .object({
       name: yup.string().required("Nama Kolam is required"),
       is_active: yup.boolean().required(),
+      entry_fee: yup.number().typeError("Biaya masuk harus berupa angka").min(0, "Biaya masuk tidak boleh negatif").required("Biaya masuk wajib diisi"),
+      pengantar_fee: yup.number().typeError("Biaya pengantar harus berupa angka").min(0, "Biaya pengantar tidak boleh negatif").required("Biaya pengantar wajib diisi"),
     })
     .required();
 
@@ -37,7 +39,11 @@ const Edit = () => {
   } = useForm({
     resolver: yupResolver(FormValidationSchema),
     mode: "all",
-    defaultValues: { is_active: data.is_active ?? true },
+    defaultValues: {
+      is_active: data.is_active ?? true,
+      entry_fee: data.entry_fee ?? 0,
+      pengantar_fee: data.pengantar_fee ?? 0,
+    },
   });
 
   const handleCancel = () => {
@@ -96,6 +102,8 @@ const Edit = () => {
       address: data.address,
       phone: data.phone,
       branch: data.branch,
+      entry_fee: Number(data.entry_fee),
+      pengantar_fee: Number(data.pengantar_fee),
     };
 
     if (isUpdate) {
@@ -145,6 +153,26 @@ const Edit = () => {
             numericOnly: true,
           }}
         />
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+          <Textinput
+            name="entry_fee"
+            label="Biaya Masuk Kolam"
+            type="number"
+            placeholder="Masukkan biaya masuk kolam"
+            register={register}
+            error={errors.entry_fee?.message}
+            min="0"
+          />
+          <Textinput
+            name="pengantar_fee"
+            label="Biaya Pengantar"
+            type="number"
+            placeholder="Masukkan biaya pengantar"
+            register={register}
+            error={errors.pengantar_fee?.message}
+            min="0"
+          />
+        </div>
         <Select
           name="branch"
           label="Cabang"

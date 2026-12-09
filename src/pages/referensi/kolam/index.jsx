@@ -1,7 +1,11 @@
 import React, { useRef, useEffect, useState } from "react";
 import Card from "@/components/ui/Card";
 import Table from "@/components/globals/table/table";
-import { DeleteKolam, getKolamAll } from "@/axios/referensi/kolam";
+import {
+  DeleteKolam,
+  getKolamAll,
+  UpdateKolamStatus,
+} from "@/axios/referensi/kolam";
 import Loading from "@/components/Loading";
 import Button from "@/components/ui/Button";
 import { useNavigate } from "react-router-dom";
@@ -15,6 +19,7 @@ const Kolam = () => {
   const navigate = useNavigate();
   const [Data, setData] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [updatingStatusId, setUpdatingStatusId] = useState(null);
 
   const [listData, setListData] = useState({ count: 0, results: [] });
   const [pageIndex, setPageIndex] = useState(0);
@@ -43,7 +48,7 @@ const Kolam = () => {
         page: page + 1,
         page_size: size,
         search: query,
-        include_inactive: false,
+        include_inactive: true,
       };
       getKolamAll(params)
         .then((res) => {
@@ -102,6 +107,54 @@ const Kolam = () => {
     });
   };
 
+  const handleToggleStatus = async (pool) => {
+    const nextStatus = !pool.is_active;
+    const result = await Swal.fire({
+      title: `${nextStatus ? "Aktifkan" : "Nonaktifkan"} kolam?`,
+      text: `${pool.name} akan menjadi ${nextStatus ? "aktif" : "nonaktif"}.`,
+      icon: "question",
+      showCancelButton: true,
+      confirmButtonText: `Ya, ${nextStatus ? "aktifkan" : "nonaktifkan"}`,
+      cancelButtonText: "Batal",
+      confirmButtonColor: nextStatus ? "#22c55e" : "#f59e0b",
+    });
+
+    if (!result.isConfirmed) return;
+
+    try {
+      setUpdatingStatusId(pool.pool_id);
+      await UpdateKolamStatus(pool, nextStatus);
+      await Swal.fire({
+        icon: "success",
+        title: "Berhasil",
+        text: `Kolam berhasil ${nextStatus ? "diaktifkan" : "dinonaktifkan"}.`,
+        timer: 1500,
+        showConfirmButton: false,
+      });
+      await fetchData(pageIndex, pageSize, searchQuery);
+    } catch (error) {
+      Swal.fire(
+        "Gagal",
+        error.response?.data?.message ??
+          error.response?.data?.detail ??
+          "Status kolam gagal diperbarui.",
+        "error",
+      );
+    } finally {
+      setUpdatingStatusId(null);
+    }
+  };
+
+  const formatCurrency = (value) => {
+    const amount = Number(value);
+    if (!Number.isFinite(amount)) return "-";
+    return new Intl.NumberFormat("id-ID", {
+      style: "currency",
+      currency: "IDR",
+      maximumFractionDigits: 0,
+    }).format(amount);
+  };
+
   const COLUMNS = [
     {
       Header: "Kolam",
@@ -114,6 +167,16 @@ const Kolam = () => {
       Header: "Status",
       accessor: "is_active",
       Cell: ({ cell }) => (cell.value ? "Aktif" : "Nonaktif"),
+    },
+    {
+      Header: "Biaya Masuk",
+      accessor: "entry_fee",
+      Cell: ({ cell }) => formatCurrency(cell.value),
+    },
+    {
+      Header: "Biaya Pengantar",
+      accessor: "pengantar_fee",
+      Cell: ({ cell }) => formatCurrency(cell.value),
     },
     {
       Header: "Alamat",
@@ -149,8 +212,24 @@ const Kolam = () => {
       id: "action",
       sticky: "right",
       Cell: (row) => {
+        const pool = row.row.original;
+        const statusAction = {
+          name: pool.is_active ? "Nonaktifkan" : "Aktifkan",
+          icon: updatingStatusId === pool.pool_id
+            ? "heroicons-outline:arrow-path"
+            : pool.is_active
+              ? "heroicons-outline:x-circle"
+              : "heroicons-outline:check-circle",
+          onClick: () => handleToggleStatus(pool),
+          disabled: updatingStatusId !== null,
+          isLoading: updatingStatusId === pool.pool_id,
+          className: pool.is_active
+            ? "bg-warning-500/15 text-warning-600 hover:bg-warning-500 hover:text-white"
+            : "bg-success-500/15 text-success-600 hover:bg-success-500 hover:text-white",
+        };
         return (
           <div className="flex flex-wrap gap-2 justify-center items-center">
+            <TableAction action={statusAction} row={row} />
             {actions.map((action, index) => (
               <TableAction
                 key={action.id || index} // 👈 kasih key DI SINI
