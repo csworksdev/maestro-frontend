@@ -43,7 +43,7 @@ const Kolam = () => {
         page: page + 1,
         page_size: size,
         search: query,
-        include_inactive: true,
+        include_inactive: false,
       };
       getKolamAll(params)
         .then((res) => {
