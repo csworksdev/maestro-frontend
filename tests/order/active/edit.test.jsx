@@ -6,20 +6,6 @@ import { describe, expect, it, vi, beforeEach, afterEach } from "vitest";
 import Edit from "../../../src/pages/order/active/edit";
 
 const mockNavigate = vi.fn();
-const { mockFormValues, mockSetValue } = vi.hoisted(() => ({
-  mockFormValues: {
-    order_date: new Date("2024-02-01"),
-    start_date: new Date("2024-02-02"),
-    trainer: "trainer-1",
-    pool: "pool-1",
-    branch: "b1",
-    day: "Senin",
-    jam: "09.00",
-    promo: "PROMO",
-    is_finish: false,
-  },
-  mockSetValue: vi.fn(),
-}));
 
 const {
   mockEditOrder,
@@ -51,15 +37,6 @@ vi.mock("react-router-dom", async () => {
     useLocation: () => ({ state: null }),
   };
 });
-
-vi.mock("react-hook-form", () => ({
-  useForm: () => ({
-    register: () => ({}),
-    setValue: mockSetValue,
-    handleSubmit: (callback) => () => callback(mockFormValues),
-    formState: { errors: {} },
-  }),
-}));
 
 vi.mock("@/axios/masterdata/order", () => ({
   EditOrder: (...args) => mockEditOrder(...args),
@@ -221,7 +198,6 @@ describe("Edit order page", () => {
     mockGetKolamByBranch.mockReset();
     mockGetCabangAll.mockReset();
     mockSwalFire.mockReset();
-    mockSetValue.mockReset();
   });
 
   afterEach(() => {
@@ -300,7 +276,7 @@ describe("Edit order page", () => {
     await user.selectOptions(screen.getByLabelText("Kolam"), "pool-1");
     await user.selectOptions(screen.getByLabelText("Hari"), "Senin");
     await user.selectOptions(screen.getByLabelText("Jam"), "09.00");
-    await user.click(screen.getByRole("radio", { name: /Produk 1/i }));
+    await user.click(await screen.findByRole("radio", { name: /Produk 1/i }));
     await user.click(
       screen.getByRole("button", { name: "Select Students" })
     );
@@ -312,11 +288,7 @@ describe("Edit order page", () => {
     fireEvent.change(screen.getByLabelText("start_date"), {
       target: { value: "2024-02-02" },
     });
-    const submitButton = screen.getByRole("button", { name: "Update Order" });
-    const form = submitButton.closest("form");
-    if (form) {
-      fireEvent.submit(form);
-    }
+    await user.click(screen.getByRole("button", { name: "Update Order" }));
 
     await waitFor(() => {
       expect(mockEditOrder).toHaveBeenCalledWith(
