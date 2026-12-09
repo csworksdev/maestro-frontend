@@ -2,7 +2,7 @@ import { axiosConfig } from "../config";
 
 export const CJGetPool = async (id, options = {}) => {
   return axiosConfig.get("/api/cekjadwal/getpool/" + id + "/", {
-    params: { summary: true, include_inactive: options.includeInactive || undefined },
+    params: { summary: true },
     signal: options.signal,
     headers: { "Cache-Control": "no-cache" },
   });

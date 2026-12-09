@@ -242,12 +242,13 @@ const CekJadwal = () => {
       if (!selectedBranch) {
         return [];
       }
-      const response = await CJGetPool(selectedBranch, { includeInactive: false });
+      const response = await CJGetPool(selectedBranch);
       return response.data
+        .filter((item) => item.is_active !== false)
         .sort((a, b) => a.name.localeCompare(b.name))
         .map((item) => ({
           value: item.pool_id,
-          label: item.is_active === false ? `${item.name} (Nonaktif)` : item.name,
+          label: item.name,
           slot: 0,
           filled: item.total,
           data: item.days,
@@ -340,9 +341,18 @@ const CekJadwal = () => {
     setPoolOption(pools);
 
     if (pools.length === 0) {
+      cancelPendingScheduleRequests();
+      closeScheduleSocket();
+      closeCompletedScheduleSocket();
       setSelectedPool(-1);
       setTabHari(daysOfWeek.map((day) => ({ ...day })));
+      setJadwal([]);
       setCompletedSchedules([]);
+      setIsScheduleLoading(false);
+      setIsScheduleSyncing(false);
+      setScheduleSyncError(false);
+      setScheduleLastUpdated(null);
+      setIsCompletedScheduleLoading(false);
       return;
     }
 
