@@ -96,7 +96,7 @@ describe("Kolam list page", () => {
     cleanup();
   });
 
-  it("fetches kolam list on load", async () => {
+  it("requests the kolam list without inactive pools on load", async () => {
     mockGetKolamAll.mockResolvedValue({
       data: { count: 0, results: [] },
     });
@@ -108,6 +108,7 @@ describe("Kolam list page", () => {
         page: 1,
         page_size: 10,
         search: "",
+        include_inactive: false,
       });
     });
   });
