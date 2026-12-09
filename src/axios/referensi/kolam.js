@@ -38,6 +38,21 @@ export const EditKolam = async (id, data) => {
   return axiosConfig.put("/api/pool/" + id + "/", data);
 };
 
+export const UpdateKolamStatus = async (pool, isActive) => {
+  const payload = {
+    name: pool.name,
+    address: pool.address ?? "",
+    phone: pool.phone ?? "",
+    branch: pool.branch,
+    notes: pool.notes ?? "",
+    entry_fee: Number(pool.entry_fee) || 0,
+    pengantar_fee: Number(pool.pengantar_fee) || 0,
+    is_active: isActive,
+  };
+
+  return axiosConfig.put("/api/pool/" + pool.pool_id + "/", payload);
+};
+
 export const DeleteKolam = async (id) => {
   try {
     let response = await axiosConfig.delete("/api/pool/" + id + "/");
