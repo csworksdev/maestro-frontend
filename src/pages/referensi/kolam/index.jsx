@@ -43,6 +43,7 @@ const Kolam = () => {
         page: page + 1,
         page_size: size,
         search: query,
+        include_inactive: true,
       };
       getKolamAll(params)
         .then((res) => {
@@ -108,6 +109,11 @@ const Kolam = () => {
       Cell: (row) => {
         return <span>{row?.cell?.value}</span>;
       },
+    },
+    {
+      Header: "Status",
+      accessor: "is_active",
+      Cell: ({ cell }) => (cell.value ? "Aktif" : "Nonaktif"),
     },
     {
       Header: "Alamat",

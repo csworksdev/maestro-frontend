@@ -242,12 +242,12 @@ const CekJadwal = () => {
       if (!selectedBranch) {
         return [];
       }
-      const response = await CJGetPool(selectedBranch);
+      const response = await CJGetPool(selectedBranch, { includeInactive: true });
       return response.data
         .sort((a, b) => a.name.localeCompare(b.name))
         .map((item) => ({
           value: item.pool_id,
-          label: item.name,
+          label: item.is_active === false ? `${item.name} (Nonaktif)` : item.name,
           slot: 0,
           filled: item.total,
           data: item.days,
@@ -816,6 +816,9 @@ const CekJadwal = () => {
     ws.onmessage = async (event) => {
       try {
         const message = JSON.parse(event.data);
+        if (message?.topic === "pool.status.changed") {
+          void poolQuery.refetch();
+        }
         const payload = Array.isArray(message)
           ? message
           : Array.isArray(message?.payload)

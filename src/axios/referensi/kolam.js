@@ -35,12 +35,7 @@ export const AddKolam = async (data) => {
 };
 
 export const EditKolam = async (id, data) => {
-  try {
-    let response = await axiosConfig.put("/api/pool/" + id + "/", data);
-    return response;
-  } catch (error) {
-    console.error("Error fetching data:", error);
-  }
+  return axiosConfig.put("/api/pool/" + id + "/", data);
 };
 
 export const DeleteKolam = async (id) => {
