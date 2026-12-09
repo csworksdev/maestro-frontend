@@ -242,7 +242,7 @@ const CekJadwal = () => {
       if (!selectedBranch) {
         return [];
       }
-      const response = await CJGetPool(selectedBranch, { includeInactive: true });
+      const response = await CJGetPool(selectedBranch, { includeInactive: false });
       return response.data
         .sort((a, b) => a.name.localeCompare(b.name))
         .map((item) => ({
