@@ -4,7 +4,7 @@ import Table from "@/components/globals/table/table";
 import { DeleteKolam, getKolamAll } from "@/axios/referensi/kolam";
 import Loading from "@/components/Loading";
 import Button from "@/components/ui/Button";
-import { Link, useNavigate } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 import Swal from "sweetalert2";
 import Search from "@/components/globals/table/search";
 import PaginationComponent from "@/components/globals/table/pagination";
@@ -43,6 +43,7 @@ const Kolam = () => {
         page: page + 1,
         page_size: size,
         search: query,
+        include_inactive: false,
       };
       getKolamAll(params)
         .then((res) => {
@@ -110,6 +111,11 @@ const Kolam = () => {
       },
     },
     {
+      Header: "Status",
+      accessor: "is_active",
+      Cell: ({ cell }) => (cell.value ? "Aktif" : "Nonaktif"),
+    },
+    {
       Header: "Alamat",
       accessor: "address",
       Cell: (row) => {
@@ -163,11 +169,12 @@ const Kolam = () => {
       <Card
         title="Kolam"
         headerslot={
-          <Button className="btn-primary ">
-            <Link to="add" isupdate="false">
-              Tambah
-            </Link>
-          </Button>
+          <Button
+            text="Tambah"
+            icon="heroicons-outline:plus"
+            link="add"
+            className="btn-primary"
+          />
         }
       >
         {isLoading ? (

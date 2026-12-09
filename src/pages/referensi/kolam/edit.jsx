@@ -23,6 +23,7 @@ const Edit = () => {
   const FormValidationSchema = yup
     .object({
       name: yup.string().required("Nama Kolam is required"),
+      is_active: yup.boolean().required(),
     })
     .required();
 
@@ -36,6 +37,7 @@ const Edit = () => {
   } = useForm({
     resolver: yupResolver(FormValidationSchema),
     mode: "all",
+    defaultValues: { is_active: data.is_active ?? true },
   });
 
   const handleCancel = () => {
@@ -75,13 +77,16 @@ const Edit = () => {
   };
 
   const handleUpdate = (updatedData) => {
-    EditKolam(data.pool_id, updatedData).then((res) => {
-      if (res.status) {
-        Swal.fire("Edited!", "Your file has been edited.", "success").then(() =>
-          navigate(-1)
-        );
-      }
-    });
+    EditKolam(data.pool_id, updatedData)
+      .then(() => Swal.fire("Tersimpan", "Data kolam berhasil diperbarui.", "success"))
+      .then(() => navigate(-1))
+      .catch((error) =>
+        Swal.fire(
+          "Kolam belum diperbarui",
+          error.response?.data?.message ?? "Gagal menyimpan perubahan kolam.",
+          "error",
+        ),
+      );
   };
 
   const onSubmit = (data) => {
@@ -158,6 +163,10 @@ const Edit = () => {
           error={errors.notes?.message}
           defaultValue={isUpdate ? data.notes : ""}
         />
+        <label className="flex items-center gap-2">
+          <input type="checkbox" {...register("is_active")} />
+          Kolam aktif
+        </label>
         <div className="ltr:text-right rtl:text-left space-x-3">
           <button
             type="button"

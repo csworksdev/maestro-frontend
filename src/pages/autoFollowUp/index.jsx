@@ -20,11 +20,13 @@ import { getUsersAll } from "@/axios/userManagement/user";
 import { useAutoFollowUpSocket } from "@/hooks/useAutoFollowUpSocket";
 
 const STATUSES = [
-  { key: "waiting", label: "Menunggu", apiStatus: "pending", requestId: "tab-pending" },
-  { key: "followup", label: "Sedang di Follow Up", apiStatus: "in_progress", requestId: "tab-in-progress" },
-  { key: "hold", label: "Menunggu Keputusan", apiStatus: "hold", requestId: "tab-hold" },
-  { key: "renewed", label: "Perpanjang", apiStatus: "completed_renewed", requestId: "tab-completed-renewed" },
-  { key: "rejected", label: "Menolak Perpanjangan", apiStatus: "completed_not_renewed", requestId: "tab-completed-not-renewed" },
+  { key: "waiting", label: "Menunggu", dataKey: "pending", rowStatus: "waiting" },
+  { key: "followup1", label: "FU 1", dataKey: "followup-1", rowStatus: "followup" },
+  { key: "followup2", label: "FU 2", dataKey: "followup-2", rowStatus: "followup" },
+  { key: "followup3", label: "FU 3", dataKey: "followup-3", rowStatus: "followup" },
+  { key: "hold", label: "Menunggu Keputusan", dataKey: "hold", rowStatus: "hold" },
+  { key: "renewed", label: "Perpanjang", dataKey: "completed_renewed", rowStatus: "renewed" },
+  { key: "rejected", label: "Menolak Perpanjangan", dataKey: "completed_not_renewed", rowStatus: "rejected" },
 ];
 
 const STATUS_ALIASES = {
@@ -100,6 +102,10 @@ const normalizeRow = (row, fallbackStatus, index) => {
     admin?.fullname, admin?.username, typeof admin === "string" ? admin : null,
   );
   const followUpCount = firstValue(row?.followup_number, row?.follow_up_number, row?.follow_up_count, row?.followup_count, row?.attempt_count, row?.attempts_count, Array.isArray(row?.attempts) ? row.attempts.length : null, 0);
+  const explicitFollowUpStage = Number(firstValue(row?.followup_stage, row?.follow_up_stage, row?.stage));
+  const followUpStage = [1, 2, 3].includes(explicitFollowUpStage)
+    ? explicitFollowUpStage
+    : Math.min(3, Math.max(1, (Number(followUpCount) || 0) + 1));
   const followUpDate = formatDate(firstValue(row?.progress_date, row?.follow_up_date, row?.followup_date, row?.next_follow_up_at, row?.follow_up_at, row?.claimed_at, row?.in_progress_date));
   const historySource = [row?.history_followup, row?.follow_up_history, row?.followup_history, row?.history, row?.attempts].find(Array.isArray) ?? [];
   const followUpHistory = historySource.map((item, historyIndex) => {
@@ -152,6 +158,7 @@ const normalizeRow = (row, fallbackStatus, index) => {
     day: displayValue(row?.day, row?.schedule_day, row?.hari, schedule?.day, schedule?.hari),
     time: String(displayValue(row?.time, row?.schedule_time, row?.jam, schedule?.time, schedule?.jam)).replace(":", ".").slice(0, 5),
     followUp: followUpCount,
+    followUpStage,
     followUpHistory: followUpHistory.length ? followUpHistory : Number(followUpCount) > 0 ? [{ id: "current", number: followUpCount, adminId, admin: adminName, date: followUpDate }] : [],
     lastMeet: formatDate(firstValue(row?.latest_meet, row?.last_meeting, row?.last_meet, row?.last_session_at, row?.last_schedule_date, row?.in_progress_date, row?.completed_at)),
     followUpDate,
@@ -206,8 +213,8 @@ const AutoFollowUp = () => {
     loadingByStatus,
     refresh,
   } = useAutoFollowUpSocket({ page: pageIndex + 1, pageSize });
-  const socketData = dataByStatus[selectedStatus.apiStatus] ?? [];
-  const isLoading = Boolean(loadingByStatus[selectedStatus.apiStatus]);
+  const socketData = dataByStatus[selectedStatus.dataKey] ?? [];
+  const isLoading = Boolean(loadingByStatus[selectedStatus.dataKey]);
   useEffect(() => {
     let isMounted = true;
     getUsersAll({ page: 1, page_size: 1000 })
@@ -243,17 +250,18 @@ const AutoFollowUp = () => {
       admin: adminNames[adminKey] ?? "Nama admin tidak tersedia",
     };
   }), [adminNames, localNotes, socketData]);
-  const activeStatus = selectedStatus.key;
+  const activeStatus = selectedStatus.rowStatus;
 
   const counts = useMemo(() => Object.fromEntries(
-    STATUSES.map(({ key, apiStatus }) => [
+    STATUSES.map(({ key, dataKey }) => [
       key,
-      Number(countsByStatus[apiStatus] ?? dataByStatus[apiStatus]?.length ?? 0),
+      Number(countsByStatus[dataKey] ?? dataByStatus[dataKey]?.length ?? 0),
     ]),
   ), [countsByStatus, dataByStatus]);
 
-  const totalCount = counts.waiting + counts.followup + counts.hold + counts.renewed + counts.rejected;
-  const activeCount = counts[activeStatus] ?? 0;
+  const followupCount = counts.followup1 + counts.followup2 + counts.followup3;
+  const totalCount = counts.waiting + followupCount + counts.hold + counts.renewed + counts.rejected;
+  const activeCount = counts[selectedStatus.key] ?? 0;
   const pageCount = Math.ceil(activeCount / pageSize);
 
   const handleTabChange = useCallback((index) => {
@@ -296,7 +304,7 @@ const AutoFollowUp = () => {
     },
     {
       label: "Sedang di Follow Up",
-      value: counts.followup,
+      value: followupCount,
       helper: "Sedang diproses",
       icon: "heroicons-outline:chat-bubble-left-right",
       cardClass: "border-sky-200 bg-sky-50/90 dark:border-sky-500/30 dark:bg-sky-500/10",
@@ -325,10 +333,15 @@ const AutoFollowUp = () => {
 
   const visibleRows = useMemo(() => {
     const keyword = query.trim().toLowerCase();
+    const activeFollowUpStage = activeStatus === "followup"
+      ? Number(selectedStatus.key.replace("followup", ""))
+      : null;
     return rows.filter(
-      (row) => row.status === activeStatus && (!keyword || [row.admin, row.coach, row.student, row.day].some((value) => String(value ?? "").toLowerCase().includes(keyword))),
+      (row) => row.status === activeStatus
+        && (!activeFollowUpStage || row.followUpStage === activeFollowUpStage)
+        && (!keyword || [row.admin, row.coach, row.student, row.day].some((value) => String(value ?? "").toLowerCase().includes(keyword))),
     );
-  }, [activeStatus, query, rows]);
+  }, [activeStatus, query, rows, selectedStatus.key]);
 
   const runMutation = useCallback(async (row, action, successMessage) => {
     if (!row.orderId) {
@@ -542,8 +555,10 @@ const AutoFollowUp = () => {
     {
       Header: "Siswa",
       accessor: "student",
-      minWidth: 250,
-      Cell: ({ row }) => (
+      minWidth: activeStatus === "waiting" ? 170 : 250,
+      Cell: ({ row, cell }) => activeStatus === "waiting" ? (
+        <span className="font-medium text-slate-900 dark:text-white">{cell.value}</span>
+      ) : (
         <div className="mx-auto w-full min-w-[220px] max-w-[300px] divide-y divide-slate-100 overflow-hidden rounded-xl border border-slate-200/80 bg-white text-left shadow-sm dark:divide-slate-700 dark:border-slate-700 dark:bg-slate-800/60">
           {row.original.students.map((student, studentIndex) => {
             const whatsappUrl = student.phone !== "-" ? getWhatsAppUrl(student.phone) : null;
@@ -601,7 +616,7 @@ const AutoFollowUp = () => {
           {cell.value.map((item) => (
             <div key={item.id} className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 px-3 py-2.5">
               <span className={`${item.note ? "row-span-4" : "row-span-3"} inline-flex h-7 min-w-[2.25rem] items-center justify-center rounded-md bg-primary-500/10 px-2 text-xs font-bold text-primary-600 dark:text-primary-300`}>
-                #{item.number}
+                FU-{item.number}
               </span>
               <span className="truncate text-xs font-semibold text-slate-700 dark:text-slate-200">{item.admin}</span>
               <span className="text-[11px] text-slate-500 dark:text-slate-400">{item.date}</span>
@@ -619,7 +634,7 @@ const AutoFollowUp = () => {
     }] : []),
     { Header: "Terakhir Latihan", accessor: "lastMeet", minWidth: 180 },
     ...(activeStatus === "followup" ? [{ Header: "Tanggal Follow Up", accessor: "followUpDate", minWidth: 170 }] : []),
-    ...(activeStatus === "rejected" ? [{
+    ...(["hold", "rejected"].includes(activeStatus) ? [{
       Header: "Catatan",
       accessor: "note",
       minWidth: 280,

@@ -5,21 +5,44 @@ import { buildWsUrl } from "@/utils/wsUrl";
 const NORMAL_CLOSE_CODE = 1000;
 const RECONNECT_DELAY = 3000;
 const LIST_REQUESTS = [
-  { status: "pending", requestId: "tab-pending" },
-  { status: "in_progress", requestId: "tab-in-progress" },
-  { status: "hold", requestId: "tab-hold" },
-  { status: "completed_renewed", requestId: "tab-completed-renewed" },
-  { status: "completed_not_renewed", requestId: "tab-completed-not-renewed" },
+  { key: "pending", status: "pending", requestId: "tab-pending" },
+  { key: "followup-1", status: "in_progress", followupStage: 1, requestId: "tab-followup-1" },
+  { key: "followup-2", status: "in_progress", followupStage: 2, requestId: "tab-followup-2" },
+  { key: "followup-3", status: "in_progress", followupStage: 3, requestId: "tab-followup-3" },
+  { key: "hold", status: "hold", requestId: "tab-hold" },
+  { key: "completed_renewed", status: "completed_renewed", requestId: "tab-completed-renewed" },
+  { key: "completed_not_renewed", status: "completed_not_renewed", requestId: "tab-completed-not-renewed" },
 ];
-const REQUEST_STATUS = Object.fromEntries(LIST_REQUESTS.map(({ requestId, status }) => [requestId, status]));
-const createLoadingState = (value) => Object.fromEntries(LIST_REQUESTS.map(({ status }) => [status, value]));
+const REQUEST_CONFIG = Object.fromEntries(LIST_REQUESTS.map((request) => [request.requestId, request]));
+const createLoadingState = (value) => Object.fromEntries(LIST_REQUESTS.map(({ key }) => [key, value]));
 const firstValue = (...values) => values.find((value) => value !== undefined && value !== null && value !== "");
+const resolveFollowupStage = (row) => {
+  const explicitStage = Number(firstValue(row?.followup_stage, row?.follow_up_stage, row?.stage));
+  if ([1, 2, 3].includes(explicitStage)) return explicitStage;
 
-const sendAllLists = (socket, page, pageSize) => LIST_REQUESTS.forEach(({ status, requestId }) => {
+  const attemptCount = Number(firstValue(
+    row?.followup_number,
+    row?.follow_up_number,
+    row?.followup_count,
+    row?.follow_up_count,
+    row?.attempt_count,
+    row?.attempts_count,
+    Array.isArray(row?.attempts) ? row.attempts.length : null,
+    0,
+  ));
+  return Math.min(3, Math.max(1, (Number.isFinite(attemptCount) ? attemptCount : 0) + 1));
+};
+
+const sendAllLists = (socket, page, pageSize) => LIST_REQUESTS.forEach(({ status, followupStage, requestId }) => {
   socket.send(JSON.stringify({
     action: "list",
     request_id: requestId,
-    params: { status_followup: status, page, page_size: pageSize },
+    params: {
+      status_followup: status,
+      ...(followupStage ? { followup_stage: followupStage } : {}),
+      page,
+      page_size: pageSize,
+    },
   }));
 });
 
@@ -102,23 +125,32 @@ export const useAutoFollowUpSocket = ({ page = 1, pageSize = 10 } = {}) => {
       try {
         const message = JSON.parse(event.data);
         const payload = unwrapPayload(message);
-        const status = REQUEST_STATUS[findRequestId(message, payload)];
+        const requestConfig = REQUEST_CONFIG[findRequestId(message, payload)];
+        const status = requestConfig?.status;
+        const dataKey = requestConfig?.key;
         const rows = Array.isArray(payload) ? payload : Array.isArray(payload?.results) ? payload.results : null;
 
-        if (status && rows) {
-          const normalizedRows = rows.map((row) => ({
+        if (dataKey && rows) {
+          const stageRows = requestConfig.followupStage
+            ? rows.filter((row) => resolveFollowupStage(row) === requestConfig.followupStage)
+            : rows;
+          const normalizedRows = stageRows.map((row) => ({
             ...row,
             status_followup: row?.status_followup ?? row?.status ?? status,
+            ...(requestConfig.followupStage
+              ? { followup_stage: resolveFollowupStage(row) }
+              : {}),
           }));
-          const count = Number(payload?.count ?? payload?.meta?.count ?? payload?.pagination?.count ?? normalizedRows.length);
-          setDataByStatus((current) => ({ ...current, [status]: normalizedRows }));
-          setCountsByStatus((current) => ({ ...current, [status]: count }));
-          setLoadingByStatus((current) => ({ ...current, [status]: false }));
-        } else if (status) {
-          setLoadingByStatus((current) => ({ ...current, [status]: false }));
+          const responseCount = Number(payload?.count ?? payload?.meta?.count ?? payload?.pagination?.count ?? normalizedRows.length);
+          const count = stageRows.length === rows.length ? responseCount : normalizedRows.length;
+          setDataByStatus((current) => ({ ...current, [dataKey]: normalizedRows }));
+          setCountsByStatus((current) => ({ ...current, [dataKey]: count }));
+          setLoadingByStatus((current) => ({ ...current, [dataKey]: false }));
+        } else if (dataKey) {
+          setLoadingByStatus((current) => ({ ...current, [dataKey]: false }));
           setError(firstValue(message?.detail, message?.error, payload?.detail, payload?.error, "Data Auto Follow Up tidak dapat dimuat."));
         }
-        if (status && rows) setError("");
+        if (dataKey && rows) setError("");
       } catch (parseError) {
         console.error("Failed to parse Auto Follow Up payload:", parseError);
         setLoadingByStatus(createLoadingState(false));

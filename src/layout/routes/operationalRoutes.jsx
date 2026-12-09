@@ -23,8 +23,6 @@ const OkupansiPool = lazy(
 const Cabang = lazy(() => import("@/pages/referensi/cabang"));
 const AddCabang = lazy(() => import("@/pages/referensi/cabang/edit"));
 const EditCabang = lazy(() => import("@/pages/referensi/cabang/edit"));
-const Kolam = lazy(() => import("@/pages/referensi/kolam"));
-const EditKolam = lazy(() => import("@/pages/referensi/kolam/edit"));
 const Specialization = lazy(() => import("@/pages/referensi/spesialisasi"));
 const EditSpecialization = lazy(
   () => import("@/pages/referensi/spesialisasi/edit"),
@@ -134,11 +132,6 @@ const OpxRoutes = () => {
         </Route>
         <Route path="reschedule">
           <Route index element={<Reschedule />} />
-        </Route>
-        <Route path="kolam">
-          <Route index element={<Kolam />} />
-          <Route path="add" element={<EditKolam />} />
-          <Route path="Edit" element={<EditKolam />} />
         </Route>
         <Route path="spesialisasi">
           <Route index element={<Specialization />} />

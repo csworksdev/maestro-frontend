@@ -284,15 +284,20 @@ export const menuAdminNew = [
     icon: "heroicons-outline:chat-bubble-left-right",
     link: "follow-up",
   },
-  {
-    title: "Pengajuan Izin",
-    icon: "heroicons-outline:queue-list",
-    link: "izin",
-  },
+  // {
+  //   title: "Pengajuan Izin",
+  //   icon: "heroicons-outline:queue-list",
+  //   link: "izin",
+  // },
   {
     title: "Siswa",
     icon: "heroicons-outline:users",
     link: "siswa",
+  },
+  {
+    title: "Kolam",
+    icon: "heroicons-outline:home",
+    link: "kolam",
   },
   // {
   //   title: "Order Finished",
@@ -387,11 +392,11 @@ export const menuOpx = [
     icon: "heroicons-outline:calendar-days",
     link: "cek-jadwal",
   },
-  {
-    title: "Ajuan Izin Pelatih",
-    icon: "heroicons-outline:calendar-days",
-    link: "list-izin",
-  },
+  // {
+  //   title: "Ajuan Izin Pelatih",
+  //   icon: "heroicons-outline:calendar-days",
+  //   link: "list-izin",
+  // },
   {
     title: "Reschedule",
     icon: "heroicons-outline:arrow-path",
@@ -406,11 +411,6 @@ export const menuOpx = [
     title: "Cabang",
     icon: "heroicons-outline:globe-asia-australia",
     link: "cabang",
-  },
-  {
-    title: "Kolam",
-    icon: "heroicons-outline:home",
-    link: "kolam",
   },
   {
     title: "Spesialisasi",

@@ -18,6 +18,8 @@ const DashboardSales = lazy(() => import("@/pages/newDashboard/sales"));
 // Master Data
 const Siswa = lazy(() => import("@/pages/masterdata/siswa"));
 const EditSiswa = lazy(() => import("@/pages/masterdata/siswa/edit"));
+const Kolam = lazy(() => import("@/pages/referensi/kolam"));
+const EditKolam = lazy(() => import("@/pages/referensi/kolam/edit"));
 
 // Order
 const Order = lazy(() => import("@/pages/order/active"));
@@ -104,6 +106,9 @@ const routeAliases = [
   { path: "siswa", element: <Siswa /> },
   { path: "siswa/add", element: <EditSiswa /> },
   { path: "siswa/Edit", element: <EditSiswa /> },
+  { path: "kolam", element: <Kolam /> },
+  { path: "kolam/add", element: <EditKolam /> },
+  { path: "kolam/Edit", element: <EditKolam /> },
   { path: "kontakwati", element: <KontakWati /> },
   { path: "promo", element: <Promo /> },
   { path: "promo/add", element: <EditPromo /> },
@@ -175,6 +180,11 @@ const AdminRoutes = () => {
           <Route index element={<Siswa />} />
           <Route path="add" element={<EditSiswa />} />
           <Route path="Edit" element={<EditSiswa />} />
+        </Route>
+        <Route path="kolam">
+          <Route index element={<Kolam />} />
+          <Route path="add" element={<EditKolam />} />
+          <Route path="Edit" element={<EditKolam />} />
         </Route>
         <Route path="kontakwati">
           <Route index element={<KontakWati />} />

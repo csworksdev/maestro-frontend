@@ -244,6 +244,7 @@ const CekJadwal = () => {
       }
       const response = await CJGetPool(selectedBranch);
       return response.data
+        .filter((item) => item.is_active !== false)
         .sort((a, b) => a.name.localeCompare(b.name))
         .map((item) => ({
           value: item.pool_id,
@@ -340,9 +341,18 @@ const CekJadwal = () => {
     setPoolOption(pools);
 
     if (pools.length === 0) {
+      cancelPendingScheduleRequests();
+      closeScheduleSocket();
+      closeCompletedScheduleSocket();
       setSelectedPool(-1);
       setTabHari(daysOfWeek.map((day) => ({ ...day })));
+      setJadwal([]);
       setCompletedSchedules([]);
+      setIsScheduleLoading(false);
+      setIsScheduleSyncing(false);
+      setScheduleSyncError(false);
+      setScheduleLastUpdated(null);
+      setIsCompletedScheduleLoading(false);
       return;
     }
 
@@ -816,6 +826,9 @@ const CekJadwal = () => {
     ws.onmessage = async (event) => {
       try {
         const message = JSON.parse(event.data);
+        if (message?.topic === "pool.status.changed") {
+          void poolQuery.refetch();
+        }
         const payload = Array.isArray(message)
           ? message
           : Array.isArray(message?.payload)
