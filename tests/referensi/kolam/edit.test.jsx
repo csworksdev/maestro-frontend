@@ -150,6 +150,7 @@ describe("Kolam edit page", () => {
 
     const user = userEvent.setup();
     await screen.findByLabelText("Nama Kolam");
+    expect(screen.queryByLabelText(/Kolam aktif/i)).not.toBeInTheDocument();
 
     await user.type(screen.getByLabelText("Nama Kolam"), "Kolam A");
     await user.type(screen.getByLabelText("Alamat Kolam"), "Alamat A");
@@ -170,6 +171,7 @@ describe("Kolam edit page", () => {
       phone: "08123456789",
       branch: "1",
       notes: "Catatan A",
+      is_active: true,
     });
 
     await waitFor(() => {
@@ -187,6 +189,7 @@ describe("Kolam edit page", () => {
         phone: "0811111111",
         branch: "1",
         notes: "Catatan Lama",
+        is_active: false,
       },
     };
     mockGetCabangAll.mockResolvedValue({
@@ -199,6 +202,7 @@ describe("Kolam edit page", () => {
 
     const user = userEvent.setup();
     await screen.findByLabelText("Nama Kolam");
+    expect(screen.queryByLabelText(/Kolam aktif/i)).not.toBeInTheDocument();
 
     await user.clear(screen.getByLabelText("Nama Kolam"));
     await user.type(screen.getByLabelText("Nama Kolam"), "Kolam Baru");
@@ -224,6 +228,7 @@ describe("Kolam edit page", () => {
       phone: "089999999",
       branch: "1",
       notes: "Catatan Baru",
+      is_active: false,
     });
 
     await waitFor(() => {
