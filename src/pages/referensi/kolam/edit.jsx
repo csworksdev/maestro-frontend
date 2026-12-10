@@ -23,7 +23,6 @@ const Edit = () => {
   const FormValidationSchema = yup
     .object({
       name: yup.string().required("Nama Kolam is required"),
-      is_active: yup.boolean().required(),
       entry_fee: yup.number().typeError("Biaya masuk harus berupa angka").min(0, "Biaya masuk tidak boleh negatif").required("Biaya masuk wajib diisi"),
       pengantar_fee: yup.number().typeError("Biaya pengantar harus berupa angka").min(0, "Biaya pengantar tidak boleh negatif").required("Biaya pengantar wajib diisi"),
     })
@@ -40,7 +39,6 @@ const Edit = () => {
     resolver: yupResolver(FormValidationSchema),
     mode: "all",
     defaultValues: {
-      is_active: data.is_active ?? true,
       entry_fee: data.entry_fee ?? 0,
       pengantar_fee: data.pengantar_fee ?? 0,
     },
@@ -95,15 +93,16 @@ const Edit = () => {
       );
   };
 
-  const onSubmit = (data) => {
+  const onSubmit = (formData) => {
     const updatedEvent = {
-      ...data,
-      name: data.name,
-      address: data.address,
-      phone: data.phone,
-      branch: data.branch,
-      entry_fee: Number(data.entry_fee),
-      pengantar_fee: Number(data.pengantar_fee),
+      ...formData,
+      name: formData.name,
+      address: formData.address,
+      phone: formData.phone,
+      branch: formData.branch,
+      entry_fee: Number(formData.entry_fee),
+      pengantar_fee: Number(formData.pengantar_fee),
+      is_active: isUpdate ? (data.is_active ?? true) : true,
     };
 
     if (isUpdate) {
@@ -191,10 +190,6 @@ const Edit = () => {
           error={errors.notes?.message}
           defaultValue={isUpdate ? data.notes : ""}
         />
-        <label className="flex items-center gap-2">
-          <input type="checkbox" {...register("is_active")} />
-          Kolam aktif
-        </label>
         <div className="ltr:text-right rtl:text-left space-x-3">
           <button
             type="button"
