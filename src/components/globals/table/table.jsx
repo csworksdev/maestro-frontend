@@ -84,6 +84,8 @@ const Table = ({
   bodyCellAlign = "left",
   comfortableBodyCellClassName = "",
   autoColumnMaxWidth = 320,
+  responsiveColumnMinWidth = 150,
+  tightHorizontalSpacing = false,
 }) => {
   const dispatch = useDispatch();
   const density = useSelector(
@@ -149,20 +151,20 @@ const Table = ({
   const hasActionColumn = Boolean(actionColumn);
   const responsiveMinWidth = Math.max(
     640,
-    visibleColumns.filter((column) => !isActionColumn(column)).reduce((width, column) => width + Math.max(Number(column.minWidth || column.width) || 120, 150), 0) +
+    visibleColumns.filter((column) => !isActionColumn(column)).reduce((width, column) => width + Math.max(Number(column.minWidth || column.width) || 120, responsiveColumnMinWidth), 0) +
       (isCheckbox ? selectionColumnWidth : 0),
   );
 
   const headerDensityClass = fitToContainer
     ? "text-[11px] !px-2 !py-3"
     : density === "compact"
-      ? "text-[11px] !px-3 !py-3"
-      : "text-xs !px-4 !py-4";
+      ? `text-[11px] ${tightHorizontalSpacing ? "!px-2" : "!px-3"} !py-3`
+      : `text-xs ${tightHorizontalSpacing ? "!px-3" : "!px-4"} !py-4`;
   const cellDensityClass = fitToContainer
     ? "text-xs !px-2 !py-3"
     : density === "compact"
-      ? "text-xs !px-3 !py-2.5"
-      : "text-sm !px-4 !py-4";
+      ? `text-xs ${tightHorizontalSpacing ? "!px-2" : "!px-3"} !py-2.5`
+      : `text-sm ${tightHorizontalSpacing ? "!px-3" : "!px-4"} !py-4`;
   const bodyCellAlignClass =
     bodyCellAlign === "center" ? "text-center" : "text-left";
   const bodyCellSpacingClass =
@@ -656,6 +658,8 @@ export default memo(Table, (prev, next) => {
     prev.comfortableBodyCellClassName ===
       next.comfortableBodyCellClassName &&
     prev.autoColumnMaxWidth === next.autoColumnMaxWidth &&
+    prev.responsiveColumnMinWidth === next.responsiveColumnMinWidth &&
+    prev.tightHorizontalSpacing === next.tightHorizontalSpacing &&
     prev.getRowClassName === next.getRowClassName
   );
 });
