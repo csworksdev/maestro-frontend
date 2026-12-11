@@ -89,8 +89,11 @@ const formatFollowUpTime = (value) => {
 };
 
 const normalizeStatus = (row, fallbackStatus) => {
+  const backendStatus = row?.status_followup;
+  if (Object.hasOwn(STATUS_ALIASES, backendStatus)) return STATUS_ALIASES[backendStatus];
+
   if (row?.is_renew === true) return "renewed";
-  const rawStatus = String(firstValue(row?.status, row?.status_followup, row?.followup_status, row?.state, fallbackStatus, "waiting"))
+  const rawStatus = String(firstValue(row?.status, backendStatus, row?.followup_status, row?.state, fallbackStatus, "waiting"))
     .trim().toLowerCase().replace(/[ -]+/g, "_");
   if (row?.is_renew === false && (rawStatus.includes("complete") || firstValue(row.completed_at, row.finished_at))) return "rejected";
   if (row?.is_progress === true && rawStatus === "waiting") return "followup";
@@ -215,6 +218,25 @@ const getErrorMessage = (error) => firstValue(
   error?.message,
   "Terjadi kesalahan saat memproses Follow Up.",
 );
+
+const FollowUpHistory = ({ entries }) => entries.length ? (
+  <div className="mx-auto divide-y divide-slate-100 overflow-hidden rounded-lg border border-slate-200 bg-slate-50/70 text-left dark:divide-slate-700 dark:border-slate-700 dark:bg-slate-800/50">
+    {entries.map((item) => (
+      <div key={item.id} className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 px-3 py-2.5">
+        <span className={`${item.note ? "row-span-4" : "row-span-3"} inline-flex h-7 min-w-[2.25rem] items-center justify-center rounded-md bg-primary-500/10 px-2 text-xs font-bold text-primary-600 dark:text-primary-300`}>
+          FU-{item.number}
+        </span>
+        <span className="truncate text-xs font-semibold text-slate-700 dark:text-slate-200">{item.admin}</span>
+        <span className="text-[11px] text-slate-500 dark:text-slate-400">{item.date}</span>
+        <span className="flex items-center gap-1 text-[11px] font-medium text-slate-500 dark:text-slate-400">
+          <Icon icon="heroicons-outline:clock" width={12} />
+          {item.day}, {item.time}
+        </span>
+        {item.note && <span className="whitespace-pre-wrap break-words [overflow-wrap:anywhere] text-left text-[11px] italic leading-4 text-slate-500 dark:text-slate-400">{item.note}</span>}
+      </div>
+    ))}
+  </div>
+) : <span className="text-sm italic text-slate-400">Belum ada history</span>;
 
 const AutoFollowUp = () => {
   const [selectedIndex, setSelectedIndex] = useState(0);
@@ -362,7 +384,7 @@ const AutoFollowUp = () => {
     );
   }, [activeStatus, query, rows, selectedStatus.key]);
 
-  const runMutation = useCallback(async (row, action, successMessage) => {
+  const runMutation = useCallback(async (row, action, successMessage, { toast = false } = {}) => {
     if (!row.orderId) {
       await Swal.fire("Data belum lengkap", "ID order tidak ditemukan pada data follow up. Silakan muat ulang halaman atau hubungi tim backend.", "warning");
       return;
@@ -370,17 +392,26 @@ const AutoFollowUp = () => {
 
     const processingKey = String(row.orderId);
     setProcessingIds((current) => ({ ...current, [processingKey]: true }));
-    Swal.fire({
-      title: "Sedang memproses",
-      text: "Mohon tunggu, permintaan Anda sedang diproses.",
-      allowOutsideClick: false,
-      allowEscapeKey: false,
-      showConfirmButton: false,
-      didOpen: () => Swal.showLoading(),
-    });
+    if (!toast) {
+      Swal.fire({
+        title: "Sedang memproses",
+        text: "Mohon tunggu, permintaan Anda sedang diproses.",
+        allowOutsideClick: false,
+        allowEscapeKey: false,
+        showConfirmButton: false,
+        didOpen: () => Swal.showLoading(),
+      });
+    }
     try {
       await action(row.orderId);
-      await Swal.fire({ icon: "success", title: "Berhasil", text: successMessage, timer: 1500, showConfirmButton: false });
+      await Swal.fire({
+        icon: "success",
+        title: "Berhasil",
+        text: successMessage,
+        timer: 1500,
+        showConfirmButton: false,
+        ...(toast ? { toast: true, position: "top-end" } : {}),
+      });
       refresh();
       return true;
     } catch (mutationError) {
@@ -472,25 +503,11 @@ const AutoFollowUp = () => {
   const handleRecordFollowUp = useCallback(async (row) => {
     const followUpTotal = Math.max(Number(row.followUp) || 0, row.followUpHistory?.length ?? 0);
     if (followUpTotal >= 3) return;
-    const result = await Swal.fire({
-      icon: "question",
-      title: `Follow Up ke-${followUpTotal + 1}`,
-      input: "textarea",
-      inputLabel: "Catatan follow up (opsional)",
-      inputPlaceholder: "Contoh: Sudah dihubungi melalui WhatsApp.",
-      inputAttributes: { ...NOTE_INPUT_ATTRIBUTES, "aria-label": `Catatan follow up ${row.student}` },
-      showCancelButton: true,
-      confirmButtonText: "Simpan Follow Up",
-      cancelButtonText: "Batal",
-      confirmButtonColor: "#0ea5e9",
-      inputValidator: validateNoteLength,
-      didOpen: createNoteCounter("Catatan follow up (opsional)"),
-    });
-    if (!result.isConfirmed) return;
     await runMutation(
       row,
-      (orderId) => recordAutoFollowUpAttempt(orderId, result.value?.trim() ?? ""),
+      recordAutoFollowUpAttempt,
       `Follow up ke-${followUpTotal + 1} berhasil dicatat.`,
+      { toast: true },
     );
   }, [runMutation]);
 
@@ -726,30 +743,11 @@ const AutoFollowUp = () => {
         </div>
       ),
     },
-    ...(activeStatus !== "waiting" ? [{
+    ...(activeStatus !== "waiting" && selectedStatus.key !== "followup1" ? [{
       Header: "History Follow Up",
       accessor: "followUpHistory",
       minWidth: 260,
-      Cell: ({ cell }) => cell.value.length ? (
-        <div className="mx-auto min-w-[260px] divide-y divide-slate-100 overflow-hidden rounded-lg border border-slate-200 bg-slate-50/70 text-left dark:divide-slate-700 dark:border-slate-700 dark:bg-slate-800/50">
-          {cell.value.map((item) => (
-            <div key={item.id} className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 px-3 py-2.5">
-              <span className={`${item.note ? "row-span-4" : "row-span-3"} inline-flex h-7 min-w-[2.25rem] items-center justify-center rounded-md bg-primary-500/10 px-2 text-xs font-bold text-primary-600 dark:text-primary-300`}>
-                FU-{item.number}
-              </span>
-              <span className="truncate text-xs font-semibold text-slate-700 dark:text-slate-200">{item.admin}</span>
-              <span className="text-[11px] text-slate-500 dark:text-slate-400">{item.date}</span>
-              <span className="flex items-center gap-1 text-[11px] font-medium text-slate-500 dark:text-slate-400">
-                <Icon icon="heroicons-outline:clock" width={12} />
-                {item.day}, {item.time}
-              </span>
-              {item.note && <span className="whitespace-pre-wrap break-words [overflow-wrap:anywhere] text-left text-[11px] italic leading-4 text-slate-500 dark:text-slate-400">{item.note}</span>}
-            </div>
-          ))}
-        </div>
-      ) : (
-        <span className="text-sm italic text-slate-400">Belum ada history</span>
-      ),
+      Cell: ({ cell }) => <FollowUpHistory entries={cell.value} />,
     }] : []),
     { Header: "Terakhir Latihan", accessor: "lastMeet", minWidth: 140 },
     ...(activeStatus === "followup" ? [{ Header: "Tanggal Follow Up", accessor: "followUpDate", minWidth: 140 }] : []),
@@ -884,7 +882,7 @@ const AutoFollowUp = () => {
         </div>;
       },
     },
-  ], [activeStatus, handleClaim, handleComplete, handleCopyPhone, handleCopyStudentName, handleDetail, handleEditNote, handleHold, handleRecordFollowUp, handleResume, processingIds]);
+  ], [activeStatus, handleClaim, handleComplete, handleCopyPhone, handleCopyStudentName, handleDetail, handleEditNote, handleHold, handleRecordFollowUp, handleResume, processingIds, selectedStatus.key]);
 
   const hasLoadedActiveStatus = Object.prototype.hasOwnProperty.call(dataByStatus, selectedStatus.dataKey);
   if (isLoading && !hasLoadedActiveStatus) return <Loading />;
@@ -986,7 +984,7 @@ const AutoFollowUp = () => {
           {[
             ["Siswa", selectedRow.student], ["Paket", selectedRow.package], ["Admin", selectedRow.admin], ["Pelatih", selectedRow.coach],
             ["Nomor WhatsApp", selectedRow.phone], ["Jadwal", `${selectedRow.day}, ${selectedRow.time} WIB`],
-            ["Terakhir Latihan", selectedRow.lastMeet], ["History Follow Up", selectedRow.followUp],
+            ["Terakhir Latihan", selectedRow.lastMeet],
           ].map(([label, value]) => <div key={label}>
             <div className="mb-1 text-xs text-slate-400">{label}</div>
             {label === "Nomor WhatsApp" ? <div className="flex items-center gap-2">
@@ -1004,6 +1002,10 @@ const AutoFollowUp = () => {
             </div> : <div className="text-sm font-medium text-slate-800 dark:text-slate-100">{value}</div>}
           </div>)}
         </div>
+        {selectedRow.status !== "waiting" && <section aria-labelledby="follow-up-detail-history">
+          <h3 id="follow-up-detail-history" className="mb-2 text-sm font-semibold text-slate-800 dark:text-slate-100">History Follow Up</h3>
+          <FollowUpHistory entries={selectedRow.followUpHistory} />
+        </section>}
         <div className="flex justify-end border-t border-slate-100 pt-4 dark:border-slate-700">
           <button type="button" onClick={() => setSelectedRow(null)} className="btn btn-dark">Tutup</button>
         </div>
