@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import Swal from "sweetalert2";
+import { showToast } from "@/utils/showToast";
 import Card from "@/components/ui/Card";
 import Button from "@/components/ui/Button";
 import Icon from "@/components/ui/Icon";
@@ -76,7 +76,7 @@ const BlogMedia = () => {
   const handleUpload = async (event) => {
     event.preventDefault();
     if (!selectedFile) {
-      Swal.fire("File belum dipilih", "Pilih file yang ingin diunggah.", "warning");
+      showToast("File belum dipilih", "Pilih file yang ingin diunggah.", "warning");
       return;
     }
     const confirmed = await confirmBlogAction({
@@ -93,9 +93,9 @@ const BlogMedia = () => {
     try {
       await uploadMutation.mutateAsync({ file: selectedFile, alt_text: altText.trim() });
       resetUpload();
-      Swal.fire("Berhasil", "Media berhasil diunggah.", "success");
+      showToast("Berhasil", "Media berhasil diunggah.", "success");
     } catch (error) {
-      Swal.fire("Gagal mengunggah", getBlogErrorMessage(error, "Media belum berhasil diunggah."), "error");
+      showToast("Gagal mengunggah", getBlogErrorMessage(error, "Media belum berhasil diunggah."), "error");
     }
   };
 
@@ -121,9 +121,9 @@ const BlogMedia = () => {
       });
       setEditMedia(null);
       setAltText("");
-      Swal.fire("Berhasil", "Alt text media berhasil diperbarui.", "success");
+      showToast("Berhasil", "Alt text media berhasil diperbarui.", "success");
     } catch (error) {
-      Swal.fire("Gagal memperbarui", getBlogErrorMessage(error, "Media belum berhasil diperbarui."), "error");
+      showToast("Gagal memperbarui", getBlogErrorMessage(error, "Media belum berhasil diperbarui."), "error");
     }
   };
 
@@ -139,9 +139,9 @@ const BlogMedia = () => {
     showBlogLoading("Menghapus media...", "Mohon tunggu sampai proses selesai.");
     try {
       await deleteMutation.mutateAsync(item.media_id);
-      Swal.fire("Terhapus", "Media berhasil dihapus.", "success");
+      showToast("Terhapus", "Media berhasil dihapus.", "success");
     } catch (error) {
-      Swal.fire("Gagal menghapus", getBlogErrorMessage(error, "Media mungkin masih digunakan oleh blog."), "error");
+      showToast("Gagal menghapus", getBlogErrorMessage(error, "Media mungkin masih digunakan oleh blog."), "error");
     }
   };
 
@@ -152,9 +152,9 @@ const BlogMedia = () => {
         throw new Error("Browser tidak mendukung akses clipboard.");
       }
       await navigator.clipboard.writeText(url);
-      Swal.fire({ title: "URL disalin", icon: "success", timer: 1000, showConfirmButton: false });
+      showToast({ title: "URL disalin", icon: "success", timer: 1000, showConfirmButton: false });
     } catch (error) {
-      Swal.fire("Gagal menyalin URL", error.message || "Salin URL secara manual.", "error");
+      showToast("Gagal menyalin URL", error.message || "Salin URL secara manual.", "error");
     }
   };
 

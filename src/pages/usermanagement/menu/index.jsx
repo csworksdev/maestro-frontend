@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { DragDropContext, Draggable, Droppable } from "react-beautiful-dnd";
 import Swal from "sweetalert2";
+import { showToast } from "@/utils/showToast";
 import Card from "@/components/ui/Card";
 import Button from "@/components/ui/Button";
 import Icon from "@/components/ui/Icon";
@@ -518,7 +519,7 @@ const Menus = () => {
       );
       setLoadError(message);
       setMenuTree([]);
-      Swal.fire("Error!", message, "error");
+      showToast("Error!", message, "error");
     } finally {
       setIsLoading(false);
     }
@@ -563,7 +564,7 @@ const Menus = () => {
     const payload = buildMenuPayload(form, { sort_order: sortOrder });
 
     if (!payload.name || !payload.code) {
-      Swal.fire("Invalid", "Nama dan code menu wajib diisi.", "warning");
+      showToast("Invalid", "Nama dan code menu wajib diisi.", "warning");
       return;
     }
 
@@ -571,17 +572,17 @@ const Menus = () => {
     try {
       if (editingMenuId) {
         await updateMenuCatalog(editingMenuId, payload);
-        Swal.fire("Saved!", "Menu berhasil diperbarui di backend.", "success");
+        showToast("Saved!", "Menu berhasil diperbarui di backend.", "success");
       } else {
         await createMenuCatalog(payload);
-        Swal.fire("Saved!", "Menu berhasil dibuat di backend.", "success");
+        showToast("Saved!", "Menu berhasil dibuat di backend.", "success");
       }
 
       resetForm();
       await fetchData();
     } catch (error) {
       console.error("Failed to save menu:", error);
-      Swal.fire(
+      showToast(
         "Error!",
         getErrorMessage(error, "Gagal menyimpan menu ke backend."),
         "error",
@@ -611,11 +612,11 @@ const Menus = () => {
     setIsSaving(true);
     try {
       await deleteMenuCatalog(menuId);
-      Swal.fire("Deleted!", "Menu berhasil dihapus dari backend.", "success");
+      showToast("Deleted!", "Menu berhasil dihapus dari backend.", "success");
       await fetchData();
     } catch (error) {
       console.error("Failed to delete menu:", error);
-      Swal.fire(
+      showToast(
         "Error!",
         getErrorMessage(error, "Gagal menghapus menu dari backend."),
         "error",
@@ -689,7 +690,7 @@ const Menus = () => {
       }
 
       setIsDirty(false);
-      Swal.fire(
+      showToast(
         "Saved!",
         "Urutan menu berhasil disimpan ke backend.",
         "success",
@@ -698,7 +699,7 @@ const Menus = () => {
     } catch (error) {
       console.error("Failed to save menu order:", error);
       setIsDirty(true);
-      Swal.fire(
+      showToast(
         "Error!",
         getErrorMessage(error, "Gagal menyimpan urutan menu ke backend."),
         "error",

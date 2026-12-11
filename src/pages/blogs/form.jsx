@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { useNavigate, useParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import ReactSelect from "react-select";
-import Swal from "sweetalert2";
+import { showToast } from "@/utils/showToast";
 import Card from "@/components/ui/Card";
 import Textinput from "@/components/ui/Textinput";
 import Button from "@/components/ui/Button";
@@ -422,7 +422,7 @@ const BlogFormContent = ({ post = null }) => {
         refetchType: "none",
       });
       await queryClient.invalidateQueries({ queryKey: ["blog-posts"] });
-      await Swal.fire(
+      await showToast(
         "Berhasil",
         `Blog berhasil ${post ? "diperbarui" : "ditambahkan"}.`,
         "success",
@@ -438,7 +438,7 @@ const BlogFormContent = ({ post = null }) => {
           firstValidationMessage(validation.published_at) ||
           current.published_at,
       }));
-      Swal.fire(
+      showToast(
         "Gagal menyimpan",
         getErrorMessage(error, "Blog belum berhasil disimpan."),
         "error",

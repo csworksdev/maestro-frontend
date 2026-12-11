@@ -5,7 +5,7 @@ import { useLocation, useNavigate } from "react-router-dom";
 import { yupResolver } from "@hookform/resolvers/yup";
 import * as yup from "yup";
 import { useForm } from "react-hook-form";
-import Swal from "sweetalert2";
+import { showToast } from "@/utils/showToast";
 import { AddPeriodisasi, EditPeriodisasi } from "@/axios/referensi/periodisasi";
 import Flatpickr from "react-flatpickr";
 import { DateTime } from "luxon";
@@ -41,7 +41,7 @@ const Edit = () => {
   const handleAdd = (data) => {
     AddPeriodisasi(data).then((res) => {
       if (res?.status)
-        Swal.fire("Added!", "Your file has been Added.", "success").then(() =>
+        showToast("Added!", "Your file has been Added.", "success").then(() =>
           navigate(-1),
         );
     });
@@ -51,7 +51,7 @@ const Edit = () => {
   const handleUpdate = (updatedData) => {
     EditPeriodisasi(data.periode_id, updatedData).then((res) => {
       if (res?.status)
-        Swal.fire("Edited!", "Your file has been Edited.", "success").then(() =>
+        showToast("Edited!", "Your file has been Edited.", "success").then(() =>
           navigate(-1),
         );
     });

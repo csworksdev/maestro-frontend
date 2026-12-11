@@ -1,7 +1,7 @@
 import Card from "@/components/ui/Card";
 import React, { useEffect, useMemo, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-import Swal from "sweetalert2";
+import { showToast } from "@/utils/showToast";
 import {
   AddTrainerSpecialization,
   EditTrainerSpecialization,
@@ -135,12 +135,12 @@ const Edit = ({
             ? "Your file has been Edited."
             : "Your file has been Added.";
           if (onSaved) {
-            Swal.fire(actionText, successText, "success").then(() => onSaved());
+            showToast(actionText, successText, "success").then(() => onSaved());
             return;
           }
-          Swal.fire(actionText, successText, "success").then(() => navigate(-1));
+          showToast(actionText, successText, "success").then(() => navigate(-1));
         } else {
-          Swal.fire("Error", "Gagal menyimpan spesialisasi.", "error");
+          showToast("Error", "Gagal menyimpan spesialisasi.", "error");
         }
       })
       .catch((err) => {
@@ -149,18 +149,18 @@ const Edit = ({
           (raw && typeof raw === "object"
             ? JSON.stringify(raw)
             : raw?.message || raw?.detail) || "Gagal menyimpan spesialisasi.";
-        Swal.fire("Error", message, "error");
+        showToast("Error", message, "error");
       });
   };
 
   const onSubmit = (e) => {
     e.preventDefault();
     if (!trainerId) {
-      Swal.fire("Error", "Trainer tidak ditemukan.", "error");
+      showToast("Error", "Trainer tidak ditemukan.", "error");
       return;
     }
     if (!selectedId) {
-      Swal.fire("Error", "Pilih satu spesialisasi.", "error");
+      showToast("Error", "Pilih satu spesialisasi.", "error");
       return;
     }
     const cleaned = extractIdsFromString(selectedId)[0] || "";

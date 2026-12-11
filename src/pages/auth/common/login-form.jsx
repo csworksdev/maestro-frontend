@@ -11,7 +11,7 @@ import { logOut, setUser } from "@/redux/slicers/authSlice";
 import { login } from "@/axios/auth/auth";
 
 import { DateTime } from "luxon";
-import Swal from "sweetalert2";
+import { showToast } from "@/utils/showToast";
 import { requestAndSendToken } from "@/utils/fcm";
 import { axiosConfig } from "@/axios/config";
 import { loadAuthenticatedAccess } from "@/services/authAccess";
@@ -100,7 +100,7 @@ const LoginForm = () => {
         // ✅ Baru pindah ke dashboard
         navigate("/");
       } else {
-        Swal.fire({
+        showToast({
           title: "username or password invalid",
         });
       }

@@ -5,6 +5,7 @@ import Loading from "@/components/Loading";
 import Button from "@/components/ui/Button";
 import { useLocation, useNavigate } from "react-router-dom";
 import Swal from "sweetalert2";
+import { showToast } from "@/utils/showToast";
 import {
   DeleteTrainerSpecialization,
   getTrainerSpecialization,
@@ -99,7 +100,7 @@ const Specialization = ({
 
   const handleDelete = (e) => {
     if (!trainerId) {
-      Swal.fire("Error", "Trainer tidak ditemukan.", "error");
+      showToast("Error", "Trainer tidak ditemukan.", "error");
       return;
     }
     Swal.fire({
@@ -114,7 +115,7 @@ const Specialization = ({
       if (result.isConfirmed) {
         DeleteTrainerSpecialization(trainerId).then((res) => {
           if (res.status) {
-            Swal.fire("Deleted!", "Your file has been deleted.", "success");
+            showToast("Deleted!", "Your file has been deleted.", "success");
             fetchData(pageIndex, pageSize, searchQuery);
           }
         });

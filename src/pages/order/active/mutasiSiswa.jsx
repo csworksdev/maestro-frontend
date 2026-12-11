@@ -8,7 +8,7 @@ import Textinput from "@/components/ui/Textinput";
 import { toProperCase } from "@/utils";
 import React, { useEffect, useMemo, useState } from "react";
 import AsyncSelect from "react-select/async";
-import Swal from "sweetalert2";
+import { showToast } from "@/utils/showToast";
 
 const params = {
   page: 1,
@@ -108,7 +108,7 @@ const MutasiSiswaModal = ({
 
       if (res.status) {
         isEdit(true);
-        Swal.fire({
+        showToast({
           title: "Edited!",
           text: "Your order has been updated.",
           icon: "success",

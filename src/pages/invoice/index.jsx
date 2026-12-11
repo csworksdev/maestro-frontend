@@ -4,7 +4,7 @@ import Table from "@/components/globals/table/table";
 import PaginationComponent from "@/components/globals/table/pagination";
 import Button from "@/components/ui/Button";
 import { Link, useNavigate } from "react-router-dom";
-import Swal from "sweetalert2";
+import { showToast } from "@/utils/showToast";
 import {
   getInvoiceAll,
   DeleteInvoice,
@@ -154,13 +154,13 @@ const Invoice = () => {
       const res = await XenditRecreatePaymentLink(paramxendit);
 
       if (res?.data) {
-        Swal.fire({
+        showToast({
           icon: "success",
           title: "Payment Link Berhasil Dibuat",
           text: `Payment link untuk ${data.external_id} berhasil direcreate.`,
         });
       } else {
-        Swal.fire({
+        showToast({
           icon: "error",
           title: "Gagal Membuat Payment Link",
           text: "Tidak ada response dari server.",
@@ -168,7 +168,7 @@ const Invoice = () => {
       }
     } catch (error) {
       console.error("Error recreate payment link:", error);
-      Swal.fire({
+      showToast({
         icon: "error",
         title: "Error",
         text: error.message || "Terjadi kesalahan saat membuat Payment Link.",
@@ -181,7 +181,7 @@ const Invoice = () => {
       const data = await XenditSyncTransaction(reference_id);
 
       if (!data || !data.settlement_status) {
-        Swal.fire({
+        showToast({
           title: "Not Found",
           text: "Data transaksi tidak ditemukan.",
           icon: "warning",
@@ -191,7 +191,7 @@ const Invoice = () => {
       }
 
       if (data.settlement_status === "SETTLED") {
-        Swal.fire({
+        showToast({
           title: "Settlement Success",
           text: `Invoice dengan reference_id ${reference_id} sudah SETTLED.`,
           icon: "success",
@@ -202,7 +202,7 @@ const Invoice = () => {
         fetchCounts();
         fetchData({ page: 0, size: 10, status: "PAID" }); // atau gunakan page, size, query dari state
       } else {
-        Swal.fire({
+        showToast({
           title: "Settlement Pending",
           text: `Status saat ini: ${data.settlement_status}`,
           icon: "info",
@@ -210,7 +210,7 @@ const Invoice = () => {
         });
       }
     } catch (error) {
-      Swal.fire({
+      showToast({
         title: "Error",
         text: "Transaksi tidak ditemukan.",
         icon: "error",

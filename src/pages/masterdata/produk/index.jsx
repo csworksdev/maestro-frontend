@@ -4,6 +4,7 @@ import Table from "@/components/globals/table/table";
 import Button from "@/components/ui/Button";
 import { Link, useNavigate } from "react-router-dom";
 import Swal from "sweetalert2";
+import { showToast } from "@/utils/showToast";
 import { DeleteProduk, getProdukPool } from "@/axios/masterdata/produk";
 import Search from "@/components/globals/table/search";
 import PaginationComponent from "@/components/globals/table/pagination";
@@ -135,7 +136,7 @@ const Produk = () => {
         deleteMutation.mutate(item.product_id, {
           onSuccess: (res) => {
             if (res?.status) {
-              Swal.fire("Deleted!", "Produk berhasil dihapus.", "success");
+              showToast("Deleted!", "Produk berhasil dihapus.", "success");
             }
           },
           onError: (error) => {

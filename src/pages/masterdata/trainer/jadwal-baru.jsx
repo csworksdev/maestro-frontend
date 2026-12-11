@@ -18,7 +18,7 @@ import {
   initDay,
   initTime,
 } from "@/constant/jadwal-default";
-import Swal from "sweetalert2";
+import { showToast } from "@/utils/showToast";
 import AsyncSelect from "react-select/async";
 import Badge from "@/components/ui/Badge";
 import {
@@ -375,13 +375,13 @@ const JadwalBaru = ({ data }) => {
         if (deletePool.length > 0) {
           let response = await DeleteTrainerPool(data.trainer_id, deletePool);
           if (!response.status) {
-            Swal.fire("Failed!", "Kolam gagal update.", "error");
+            showToast("Failed!", "Kolam gagal update.", "error");
           }
         }
         if (newPool.length > 0) {
           let response = await AddTrainerPool(data.trainer_id, newPool);
           if (!response.status) {
-            Swal.fire("Failed!", "Kolam gagal update.", "error");
+            showToast("Failed!", "Kolam gagal update.", "error");
           }
         }
 
@@ -418,7 +418,7 @@ const JadwalBaru = ({ data }) => {
       }
 
       if (totalData === tempData.length) {
-        Swal.fire("Added!", "Your file has been added.", "success").then(() =>
+        showToast("Added!", "Your file has been added.", "success").then(() =>
           navigate(-1)
         );
       }

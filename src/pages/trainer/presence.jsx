@@ -4,6 +4,7 @@ import { getPresenceById } from "@/axios/trainer/presence";
 import Loading from "@/components/Loading";
 import Button from "@/components/ui/Button";
 import Swal from "sweetalert2";
+import { showToast } from "@/utils/showToast";
 import { UpdatePresenceById } from "@/axios/trainer/presence";
 import Flatpickr from "react-flatpickr";
 import { DateTime } from "luxon";
@@ -246,7 +247,7 @@ const Presence = () => {
       if (!confirmation.isConfirmed) return;
 
       if (!checkMeetThreshold(updatedData)) {
-        await Swal.fire({
+        await showToast({
           title: "Oops!",
           text: "Silahkan isi pertemuan sebelumnya.",
           icon: "error",
@@ -275,7 +276,7 @@ const Presence = () => {
       //   if (!editRes?.status) throw new Error("Failed to edit order");
       // }
 
-      await Swal.fire({
+      await showToast({
         title: `Siswa "${updatedData.students_info[0].fullname}"`,
         text: `Hari: ${updatedData.real_date}, Jam: ${updatedData.real_time}`,
         icon: "success",
@@ -284,7 +285,7 @@ const Presence = () => {
 
       fetchData();
     } catch (error) {
-      await Swal.fire({
+      await showToast({
         title: "Error",
         text: "Terjadi kesalahan saat memproses data. Silakan coba lagi.",
         icon: "error",
@@ -300,7 +301,7 @@ const Presence = () => {
 
     if (updatedItem && (!updatedItem.real_date || !updatedItem.real_time)) {
       if (!updatedItem.real_date || !updatedItem.real_time) {
-        await Swal.fire({
+        await showToast({
           title: "Oops!",
           text: "Silahkan isi tanggal atau jam kehadiran.",
           icon: "error",

@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import Swal from "sweetalert2";
+import { showToast } from "@/utils/showToast";
 import Card from "@/components/ui/Card";
 import Button from "@/components/ui/Button";
 import Icon from "@/components/ui/Icon";
@@ -132,7 +133,7 @@ const RekruitmenDetail = () => {
       setApplication(res?.data || null);
     } catch (error) {
       console.error("Error fetching application detail", error);
-      Swal.fire("Error!", "Gagal mengambil detail pelamar.", "error");
+      showToast("Error!", "Gagal mengambil detail pelamar.", "error");
     } finally {
       setIsLoading(false);
     }
@@ -172,10 +173,10 @@ const RekruitmenDetail = () => {
         status: decision,
         notes: result.value?.trim() || "",
       });
-      Swal.fire("Berhasil!", `Pelamar berhasil di${actionLabel}.`, "success");
+      showToast("Berhasil!", `Pelamar berhasil di${actionLabel}.`, "success");
       fetchDetail();
     } catch (error) {
-      Swal.fire("Error!", getErrorMessage(error), "error");
+      showToast("Error!", getErrorMessage(error), "error");
     } finally {
       setIsProcessing(false);
     }

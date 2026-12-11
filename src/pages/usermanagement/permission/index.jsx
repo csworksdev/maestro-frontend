@@ -6,6 +6,7 @@ import React, {
   useState,
 } from "react";
 import Swal from "sweetalert2";
+import { showToast } from "@/utils/showToast";
 import Card from "@/components/ui/Card";
 import Button from "@/components/ui/Button";
 import Icon from "@/components/ui/Icon";
@@ -861,7 +862,7 @@ const Permissions = () => {
       content_type: permissionForm.content_type.trim(),
     };
     if (!payload.name || !payload.codename || !payload.content_type) {
-      Swal.fire(
+      showToast(
         "Data belum lengkap",
         "Name, codename, dan content_type wajib diisi.",
         "warning",
@@ -873,14 +874,14 @@ const Permissions = () => {
     try {
       if (editingPermissionId) {
         await updatePermission(editingPermissionId, payload);
-        Swal.fire(
+        showToast(
           "Updated!",
           "Permission berhasil diperbarui di backend.",
           "success",
         );
       } else {
         await createPermission(payload);
-        Swal.fire(
+        showToast(
           "Created!",
           "Permission berhasil dibuat di backend.",
           "success",
@@ -890,7 +891,7 @@ const Permissions = () => {
       await refreshRolePermissions(selectedRoleId, nextCatalog);
       resetPermissionForm();
     } catch (error) {
-      Swal.fire(
+      showToast(
         "Error!",
         error?.response?.data?.detail ||
           error?.response?.data?.message ||
@@ -926,13 +927,13 @@ const Permissions = () => {
       );
       if (String(editingPermissionId) === String(permissionId))
         resetPermissionForm();
-      Swal.fire(
+      showToast(
         "Deleted!",
         "Permission berhasil dihapus dari backend.",
         "success",
       );
     } catch (error) {
-      Swal.fire(
+      showToast(
         "Error!",
         error?.response?.data?.detail ||
           error?.response?.data?.message ||
@@ -978,7 +979,7 @@ const Permissions = () => {
       );
       await refreshRolePermissions(selectedRoleId, catalog);
       setIsDirty(false);
-      Swal.fire(
+      showToast(
         "Saved!",
         "Permission berhasil disimpan ke backend.",
         "success",
@@ -987,7 +988,7 @@ const Permissions = () => {
       console.error("Failed to sync role permissions:", error);
       isDirtyRef.current = true;
       setIsDirty(true);
-      Swal.fire(
+      showToast(
         "Error!",
         error?.response?.data?.detail ||
           error?.response?.data?.message ||

@@ -11,6 +11,7 @@ import {
   getRekapByTrainer,
 } from "@/axios/rekap/bulanan";
 import Swal from "sweetalert2";
+import { showToast } from "@/utils/showToast";
 import { getOrderById } from "@/axios/masterdata/order";
 import SkeletionTable from "@/components/skeleton/Table";
 import { Icon } from "@iconify/react";
@@ -466,7 +467,7 @@ const RekapBulanan = () => {
       setModalData(res.data.results); // Pass data to the modal
     } catch (error) {
       console.error("Error loading order:", error);
-      await Swal.fire({
+      await showToast({
         icon: "error",
         title: "Order gagal dimuat",
         text: error?.response?.data?.message || error?.message || "Silakan coba kembali.",
@@ -1022,7 +1023,7 @@ const RekapBulanan = () => {
       });
 
       if (showSuccess) {
-        await Swal.fire({
+        await showToast({
           icon: "success",
           title: "Pembayaran berhasil",
           text: `${orderDetailIds.length} pertemuan berhasil ditandai sudah dibayar.`,
@@ -1031,7 +1032,7 @@ const RekapBulanan = () => {
       return true;
     } catch (error) {
       console.error("Error paying trainer:", error);
-      await Swal.fire({
+      await showToast({
         icon: "error",
         title: "Pembayaran gagal",
         text:
@@ -1087,7 +1088,7 @@ const RekapBulanan = () => {
   const handleBayarPerPertemuan = async (order_detail_id) => {
     if (!order_detail_id) return;
     if (isPaying) {
-      await Swal.fire({
+      await showToast({
         icon: "info",
         title: "Pembayaran sedang diproses",
         text: "Tunggu pembayaran sebelumnya selesai sebelum memproses pertemuan lain.",
@@ -1117,7 +1118,7 @@ const RekapBulanan = () => {
     try {
       if (!selectedPeriode) return;
       if (isPaying) {
-        await Swal.fire({
+        await showToast({
           icon: "info",
           title: "Pembayaran sedang diproses",
           text: "Tunggu pembayaran sebelumnya selesai sebelum memproses baris lain.",
@@ -1158,7 +1159,7 @@ const RekapBulanan = () => {
 
       const uniqueIds = [...new Set(unpaidOrderId.filter(Boolean))];
       if (uniqueIds.length === 0) {
-        await Swal.fire({
+        await showToast({
           icon: "info",
           title: "Sudah dibayar",
           text: "Tidak ada pertemuan tertunda pada order ini untuk periode terpilih.",
@@ -1221,7 +1222,7 @@ const RekapBulanan = () => {
     try {
       if (!selectedPeriode) return;
       if (isPaying) {
-        await Swal.fire({
+        await showToast({
           icon: "info",
           title: "Pembayaran sedang diproses",
           text: "Tunggu pembayaran sebelumnya selesai sebelum menjalankan Bayar Semua.",
@@ -1267,7 +1268,7 @@ const RekapBulanan = () => {
       ].sort();
 
       if (unpaidOrderIds.length === 0) {
-        await Swal.fire({
+        await showToast({
           icon: "info",
           title: "Semua sudah dibayar",
           text: `Tidak ada pembayaran tertunda untuk ${selectedTrainer?.nickname || "coach ini"} pada periode ${selectedPeriode.name}.`,
@@ -1312,14 +1313,14 @@ const RekapBulanan = () => {
 
       setIsDownload(true);
       await ExportRekapBulanan(selectedPeriode.name);
-      await Swal.fire({
+      await showToast({
         icon: "success",
         title: "Export berhasil",
         text: "File rekap bulanan berhasil diunduh.",
       });
     } catch (error) {
       console.error("Error downloading the file:", error);
-      await Swal.fire({
+      await showToast({
         icon: "error",
         title: "Export gagal",
         text:

@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import Swal from "sweetalert2";
+import { showToast } from "@/utils/showToast";
 import Card from "@/components/ui/Card";
 import Button from "@/components/ui/Button";
 import Modal from "@/components/ui/Modal";
@@ -82,7 +82,7 @@ const BlogTags = () => {
       setSelectedTag(response.data);
       setName(response.data.name || "");
     } catch (error) {
-      Swal.fire(
+      showToast(
         "Detail gagal dimuat",
         getBlogErrorMessage(error, "Data pada tabel tetap dapat diedit."),
         "warning",
@@ -116,13 +116,13 @@ const BlogTags = () => {
         data: { name: name.trim() },
       });
       closeModal();
-      Swal.fire(
+      showToast(
         "Berhasil",
         `Tag berhasil ${wasEditing ? "diperbarui" : "ditambahkan"}.`,
         "success",
       );
     } catch (error) {
-      Swal.fire(
+      showToast(
         "Gagal menyimpan",
         getBlogErrorMessage(error, "Tag belum berhasil disimpan."),
         "error",
@@ -146,9 +146,9 @@ const BlogTags = () => {
     showBlogLoading("Menghapus tag...", "Mohon tunggu sampai proses selesai.");
     try {
       await deleteMutation.mutateAsync(tag.tag_id);
-      Swal.fire("Terhapus", "Tag berhasil dihapus.", "success");
+      showToast("Terhapus", "Tag berhasil dihapus.", "success");
     } catch (error) {
-      Swal.fire(
+      showToast(
         "Gagal menghapus",
         getBlogErrorMessage(error, "Tag mungkin masih digunakan oleh post."),
         "error",

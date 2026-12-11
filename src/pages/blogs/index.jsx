@@ -2,6 +2,7 @@ import React, { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Swal from "sweetalert2";
+import { showToast } from "@/utils/showToast";
 import Card from "@/components/ui/Card";
 import Button from "@/components/ui/Button";
 import Icon from "@/components/ui/Icon";
@@ -90,9 +91,9 @@ const Blogs = () => {
     showBlogLoading("Menghapus blog...", "Mohon tunggu sampai proses selesai.");
     try {
       await deleteMutation.mutateAsync(post.post_id);
-      Swal.fire("Terhapus", "Blog berhasil dihapus.", "success");
+      showToast("Terhapus", "Blog berhasil dihapus.", "success");
     } catch (error) {
-      Swal.fire(
+      showToast(
         "Gagal menghapus",
         getBlogErrorMessage(error, "Blog belum berhasil dihapus."),
         "error",
@@ -136,9 +137,9 @@ const Blogs = () => {
         "Mohon tunggu sampai proses selesai.",
       );
       await statusMutation.mutateAsync({ postId: post.post_id, payload });
-      Swal.fire("Berhasil", "Status blog berhasil diperbarui.", "success");
+      showToast("Berhasil", "Status blog berhasil diperbarui.", "success");
     } catch (error) {
-      Swal.fire(
+      showToast(
         "Gagal memperbarui status",
         getBlogErrorMessage(
           error,

@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import Swal from "sweetalert2";
+import { showToast } from "@/utils/showToast";
 import Card from "@/components/ui/Card";
 import Button from "@/components/ui/Button";
 import Loading from "@/components/Loading";
@@ -46,7 +47,7 @@ const Department = () => {
       setListData(res?.data || { count: 0, results: [] });
     } catch (error) {
       console.error("Error fetching data", error);
-      Swal.fire("Error!", "Gagal mengambil data department.", "error");
+      showToast("Error!", "Gagal mengambil data department.", "error");
     } finally {
       setIsLoading(false);
     }
@@ -93,7 +94,7 @@ const Department = () => {
 
       const res = await DeleteDepartment(department.department_id);
       if (res?.status) {
-        Swal.fire("Deleted!", "Department has been deleted.", "success");
+        showToast("Deleted!", "Department has been deleted.", "success");
         fetchData(pageIndex, pageSize, searchQuery);
       }
     });

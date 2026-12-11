@@ -10,6 +10,7 @@ import Loading from "@/components/Loading";
 import Button from "@/components/ui/Button";
 import { useNavigate } from "react-router-dom";
 import Swal from "sweetalert2";
+import { showToast } from "@/utils/showToast";
 import Search from "@/components/globals/table/search";
 import PaginationComponent from "@/components/globals/table/pagination";
 import TableAction from "@/components/globals/table/tableAction";
@@ -90,7 +91,7 @@ const Kolam = () => {
       if (result.isConfirmed) {
         DeleteKolam(e.pool_id).then((res) => {
           if (res.status) {
-            Swal.fire("Deleted!", "Your file has been deleted.", "success");
+            showToast("Deleted!", "Your file has been deleted.", "success");
             fetchData(pageIndex, pageSize, searchQuery);
           }
         });
@@ -124,7 +125,7 @@ const Kolam = () => {
     try {
       setUpdatingStatusId(pool.pool_id);
       await UpdateKolamStatus(pool, nextStatus);
-      await Swal.fire({
+      await showToast({
         icon: "success",
         title: "Berhasil",
         text: `Kolam berhasil ${nextStatus ? "diaktifkan" : "dinonaktifkan"}.`,
@@ -133,7 +134,7 @@ const Kolam = () => {
       });
       await fetchData(pageIndex, pageSize, searchQuery);
     } catch (error) {
-      Swal.fire(
+      showToast(
         "Gagal",
         error.response?.data?.message ??
           error.response?.data?.detail ??

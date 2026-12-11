@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import Swal from "sweetalert2";
+import { showToast } from "@/utils/showToast";
 import Card from "@/components/ui/Card";
 import Button from "@/components/ui/Button";
 import Modal from "@/components/ui/Modal";
@@ -101,7 +101,7 @@ const BlogCategories = () => {
         description: data.description || "",
       });
     } catch (error) {
-      Swal.fire(
+      showToast(
         "Detail gagal dimuat",
         getBlogErrorMessage(error, "Data pada tabel tetap dapat diedit."),
         "warning",
@@ -138,13 +138,13 @@ const BlogCategories = () => {
         },
       });
       closeModal();
-      Swal.fire(
+      showToast(
         "Berhasil",
         `Kategori berhasil ${wasEditing ? "diperbarui" : "ditambahkan"}.`,
         "success",
       );
     } catch (error) {
-      Swal.fire(
+      showToast(
         "Gagal menyimpan",
         getBlogErrorMessage(error, "Kategori belum berhasil disimpan."),
         "error",
@@ -168,9 +168,9 @@ const BlogCategories = () => {
     showBlogLoading("Menghapus kategori...", "Mohon tunggu sampai proses selesai.");
     try {
       await deleteMutation.mutateAsync(category.category_id);
-      Swal.fire("Terhapus", "Kategori berhasil dihapus.", "success");
+      showToast("Terhapus", "Kategori berhasil dihapus.", "success");
     } catch (error) {
-      Swal.fire(
+      showToast(
         "Gagal menghapus",
         getBlogErrorMessage(
           error,

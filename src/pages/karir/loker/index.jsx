@@ -1,6 +1,7 @@
 import React, { useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Swal from "sweetalert2";
+import { showToast } from "@/utils/showToast";
 import Card from "@/components/ui/Card";
 import Button from "@/components/ui/Button";
 import Icon from "@/components/ui/Icon";
@@ -404,7 +405,7 @@ const Loker = () => {
         closeModal();
         resetToFirstPage();
         invalidateJobs();
-        Swal.fire(
+        showToast(
           "Penyimpanan perlu dicek",
           "Loker dibuat, tetapi respons server tidak menyertakan ID untuk memeriksa format teks. Buka kembali loker dari daftar.",
           "warning",
@@ -414,7 +415,7 @@ const Loker = () => {
       if (changedFields.length || verificationError) {
         setEditingJob({ id });
         invalidateJobs();
-        Swal.fire(
+        showToast(
           verificationError ? "Penyimpanan perlu dicek" : "Format belum tersimpan",
           verificationError
             ? "Loker dibuat, tetapi isi terbaru belum dapat diperiksa. Editor tetap terbuka agar teks Anda aman."
@@ -426,10 +427,10 @@ const Loker = () => {
       closeModal();
       resetToFirstPage();
       invalidateJobs();
-      Swal.fire("Berhasil", "Loker berhasil ditambahkan.", "success");
+      showToast("Berhasil", "Loker berhasil ditambahkan.", "success");
     },
     onError: (error) => {
-      Swal.fire(
+      showToast(
         "Gagal",
         getErrorMessage(error, "Loker gagal ditambahkan."),
         "error",
@@ -466,12 +467,12 @@ const Loker = () => {
     onSuccess: () => {
       closeModal();
       invalidateJobs();
-      Swal.fire("Berhasil", "Loker berhasil diperbarui.", "success");
+      showToast("Berhasil", "Loker berhasil diperbarui.", "success");
     },
     onError: (error) => {
       if (error?.code === "CAREER_VERIFICATION_FAILED") {
         invalidateJobs();
-        Swal.fire(
+        showToast(
           "Penyimpanan perlu dicek",
           "Perubahan telah dikirim, tetapi isi terbaru belum dapat diperiksa. Editor tetap terbuka agar teks Anda aman.",
           "warning",
@@ -480,14 +481,14 @@ const Loker = () => {
       }
       if (error?.code === "CAREER_FORMAT_CHANGED") {
         invalidateJobs();
-        Swal.fire(
+        showToast(
           "Format belum tersimpan",
           `Server mengubah format ${error.changedFields.join(", ")}. Editor tetap terbuka agar teks Anda tidak hilang.`,
           "error",
         );
         return;
       }
-      Swal.fire(
+      showToast(
         "Gagal",
         getErrorMessage(error, "Loker gagal diperbarui."),
         "error",
@@ -499,10 +500,10 @@ const Loker = () => {
     mutationFn: deleteCareerJob,
     onSuccess: () => {
       invalidateJobs();
-      Swal.fire("Berhasil", "Loker berhasil dihapus.", "success");
+      showToast("Berhasil", "Loker berhasil dihapus.", "success");
     },
     onError: (error) => {
-      Swal.fire(
+      showToast(
         "Gagal",
         getErrorMessage(error, "Loker gagal dihapus."),
         "error",
@@ -514,10 +515,10 @@ const Loker = () => {
     mutationFn: ({ id, status }) => updateCareerJobStatus(id, { status }),
     onSuccess: () => {
       invalidateJobs();
-      Swal.fire("Berhasil", "Status loker berhasil diperbarui.", "success");
+      showToast("Berhasil", "Status loker berhasil diperbarui.", "success");
     },
     onError: (error) => {
-      Swal.fire(
+      showToast(
         "Gagal",
         getErrorMessage(error, "Status loker gagal diperbarui."),
         "error",
@@ -607,10 +608,10 @@ const Loker = () => {
     onSuccess: () => {
       resetToFirstPage();
       invalidateJobs();
-      Swal.fire("Berhasil", "Loker berhasil diduplikat sebagai Draft.", "success");
+      showToast("Berhasil", "Loker berhasil diduplikat sebagai Draft.", "success");
     },
     onError: (error) => {
-      Swal.fire(
+      showToast(
         "Gagal menduplikat loker",
         getErrorMessage(error, "Loker belum dapat diduplikat."),
         "error",
@@ -664,7 +665,7 @@ const Loker = () => {
       });
       setIsModalOpen(true);
     } catch (error) {
-      Swal.fire(
+      showToast(
         "Gagal memuat loker",
         getErrorMessage(error, "Data terbaru loker belum dapat dimuat."),
         "error",
@@ -709,7 +710,7 @@ const Loker = () => {
       .map(([label]) => label);
 
     if (emptyRichTextFields.length) {
-      Swal.fire(
+      showToast(
         "Form belum lengkap",
         `${emptyRichTextFields.join(", ")} wajib diisi.`,
         "warning",

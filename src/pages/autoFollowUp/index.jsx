@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { Tab } from "@headlessui/react";
 import Swal from "sweetalert2";
+import { showLoadingToast, showToast } from "@/utils/showToast";
 import Card from "@/components/ui/Card";
 import Icon from "@/components/ui/Icon";
 import Modal from "@/components/ui/Modal";
@@ -384,39 +385,30 @@ const AutoFollowUp = () => {
     );
   }, [activeStatus, query, rows, selectedStatus.key]);
 
-  const runMutation = useCallback(async (row, action, successMessage, { toast = false } = {}) => {
+  const runMutation = useCallback(async (row, action, successMessage, { showLoading = true } = {}) => {
     if (!row.orderId) {
-      await Swal.fire("Data belum lengkap", "ID order tidak ditemukan pada data follow up. Silakan muat ulang halaman atau hubungi tim backend.", "warning");
+      await showToast("Data belum lengkap", "ID order tidak ditemukan pada data follow up. Silakan muat ulang halaman atau hubungi tim backend.", "warning");
       return;
     }
 
     const processingKey = String(row.orderId);
     setProcessingIds((current) => ({ ...current, [processingKey]: true }));
-    if (!toast) {
-      Swal.fire({
-        title: "Sedang memproses",
-        text: "Mohon tunggu, permintaan Anda sedang diproses.",
-        allowOutsideClick: false,
-        allowEscapeKey: false,
-        showConfirmButton: false,
-        didOpen: () => Swal.showLoading(),
-      });
+    if (showLoading) {
+      showLoadingToast("Sedang memproses", "Mohon tunggu, permintaan Anda sedang diproses.");
     }
     try {
       await action(row.orderId);
-      await Swal.fire({
+      await showToast({
         icon: "success",
         title: "Berhasil",
         text: successMessage,
         timer: 1500,
-        showConfirmButton: false,
-        ...(toast ? { toast: true, position: "top-end" } : {}),
       });
       refresh();
       return true;
     } catch (mutationError) {
       console.error("Follow Up mutation failed:", mutationError);
-      await Swal.fire("Gagal", String(getErrorMessage(mutationError)), "error");
+      await showToast("Gagal", String(getErrorMessage(mutationError)), "error");
       return false;
     } finally {
       setProcessingIds((current) => {
@@ -507,7 +499,7 @@ const AutoFollowUp = () => {
       row,
       recordAutoFollowUpAttempt,
       `Follow up ke-${followUpTotal + 1} berhasil dicatat.`,
-      { toast: true },
+      { showLoading: false },
     );
   }, [runMutation]);
 
@@ -635,7 +627,7 @@ const AutoFollowUp = () => {
         row.original.students.length > 1 ? (
           <ol className="mx-auto w-fit min-w-[140px] space-y-1.5 text-left">
             {row.original.students.map((student, studentIndex) => (
-              <li key={student.id ?? `${student.name}-${studentIndex}`} className="grid grid-cols-[1.25rem_minmax(0,1fr)_auto] items-start gap-1.5 font-medium text-slate-900 dark:text-white">
+              <li key={student.id ?? `${student.name}-${studentIndex}`} className="grid grid-cols-[1.25rem_minmax(0,1fr)_1.75rem] items-center gap-1.5 font-medium text-slate-900 dark:text-white">
                 <span className="text-right text-slate-500 dark:text-slate-400">{studentIndex + 1}.</span>
                 <span className="break-words [overflow-wrap:anywhere]">{student.name}</span>
                 <Tooltip placement="top" arrow content="Salin">
@@ -654,7 +646,7 @@ const AutoFollowUp = () => {
               </li>
             ))}
           </ol>
-        ) : <div className="mx-auto flex w-fit max-w-full items-start gap-1.5 text-left">
+        ) : <div className="mx-auto grid w-fit max-w-full grid-cols-[minmax(0,1fr)_1.75rem] items-center gap-1.5 text-left">
           <span className="break-words font-medium text-slate-900 [overflow-wrap:anywhere] dark:text-white">{cell.value}</span>
           <Tooltip placement="top" arrow content="Salin">
             <button
@@ -680,51 +672,55 @@ const AutoFollowUp = () => {
                 {studentIndex + 1}
               </span>}
               <div className="min-w-0">
-                <div className="flex min-w-0 items-start gap-1.5">
+                <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_1.75rem] items-center gap-1.5">
                   <div className="min-w-0 flex-1 break-words text-sm font-semibold text-slate-900 [overflow-wrap:anywhere] dark:text-white" title={student.name}>
                     {student.name}
                   </div>
-                  <Tooltip placement="top" arrow content="Salin">
-                    <button
-                      type="button"
-                      onClick={(event) => {
-                        event.stopPropagation();
-                        handleCopyStudentName(student.name);
-                      }}
-                      className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-slate-400 transition hover:bg-primary-50 hover:text-primary-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500/50 dark:hover:bg-primary-500/10 dark:hover:text-primary-300"
-                      aria-label={`Salin nama ${student.name}`}
-                    >
-                      <Icon icon="heroicons-outline:clipboard-document" width={14} />
-                    </button>
-                  </Tooltip>
-                </div>
-                <div className="mt-1 flex min-w-0 items-center gap-1.5">
-                  <Icon icon="logos:whatsapp-icon" width={15} className="shrink-0" />
-                  {whatsappUrl ? <a
-                    href={whatsappUrl}
-                    target="_blank"
-                    rel="noreferrer"
-                    onClick={(event) => event.stopPropagation()}
-                    className="min-w-0 truncate text-xs font-medium text-emerald-600 transition hover:text-emerald-700 hover:underline dark:text-emerald-400 dark:hover:text-emerald-300"
-                    title={`Hubungi ${student.name} melalui WhatsApp`}
-                  >
-                    {student.phone}
-                  </a> : <span className="text-xs italic text-slate-400">Nomor belum tersedia</span>}
-                  {whatsappUrl && <div className="ml-auto shrink-0">
+                  <div className="h-7 w-7">
                     <Tooltip placement="top" arrow content="Salin">
                       <button
                         type="button"
                         onClick={(event) => {
                           event.stopPropagation();
-                          handleCopyPhone(student.phone);
+                          handleCopyStudentName(student.name);
                         }}
-                        className="inline-flex h-7 w-7 items-center justify-center rounded-lg text-slate-400 transition hover:bg-emerald-50 hover:text-emerald-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/50 dark:hover:bg-emerald-500/10 dark:hover:text-emerald-300"
-                        aria-label={`Salin nomor WhatsApp ${student.name}`}
+                        className="inline-flex h-7 w-7 items-center justify-center rounded-lg text-slate-400 transition hover:bg-primary-50 hover:text-primary-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500/50 dark:hover:bg-primary-500/10 dark:hover:text-primary-300"
+                        aria-label={`Salin nama ${student.name}`}
                       >
                         <Icon icon="heroicons-outline:clipboard-document" width={14} />
                       </button>
                     </Tooltip>
-                  </div>}
+                  </div>
+                </div>
+                <div className="mt-1 grid min-w-0 grid-cols-[minmax(0,1fr)_1.75rem] items-center gap-1.5">
+                  <div className="flex min-w-0 items-center gap-1.5">
+                    <Icon icon="logos:whatsapp-icon" width={15} className="shrink-0" />
+                    {whatsappUrl ? <a
+                      href={whatsappUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      onClick={(event) => event.stopPropagation()}
+                      className="min-w-0 truncate text-xs font-medium text-emerald-600 transition hover:text-emerald-700 hover:underline dark:text-emerald-400 dark:hover:text-emerald-300"
+                      title={`Hubungi ${student.name} melalui WhatsApp`}
+                    >
+                      {student.phone}
+                    </a> : <span className="min-w-0 truncate text-xs italic text-slate-400">Nomor belum tersedia</span>}
+                  </div>
+                  {whatsappUrl ? <div className="h-7 w-7">
+                      <Tooltip placement="top" arrow content="Salin">
+                        <button
+                          type="button"
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            handleCopyPhone(student.phone);
+                          }}
+                          className="inline-flex h-7 w-7 items-center justify-center rounded-lg text-slate-400 transition hover:bg-emerald-50 hover:text-emerald-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/50 dark:hover:bg-emerald-500/10 dark:hover:text-emerald-300"
+                          aria-label={`Salin nomor WhatsApp ${student.name}`}
+                        >
+                          <Icon icon="heroicons-outline:clipboard-document" width={14} />
+                        </button>
+                      </Tooltip>
+                    </div> : <span aria-hidden="true" />}
                 </div>
               </div>
             </div>;

@@ -2,6 +2,7 @@ import React from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import Swal from "sweetalert2";
+import { showToast } from "@/utils/showToast";
 import Card from "@/components/ui/Card";
 import Icon from "@/components/ui/Icon";
 import CareerErrorState from "@/pages/karir/components/CareerErrorState";
@@ -392,7 +393,7 @@ const RekruitmenDetail = () => {
         queryKey: ["careerApplication", applicationId],
       });
       queryClient.invalidateQueries({ queryKey: ["careerApplications"] });
-      Swal.fire(
+      showToast(
         "Berhasil",
         normalizeValue(application.status) === "pending"
           ? "Pelamar berhasil dimasukkan ke tahap pertama."
@@ -401,7 +402,7 @@ const RekruitmenDetail = () => {
       );
     },
     onError: (error) => {
-      Swal.fire(
+      showToast(
         "Gagal",
         getErrorMessage(error, "Tahap rekrutmen gagal diproses."),
         "error",
@@ -432,10 +433,10 @@ const RekruitmenDetail = () => {
         queryKey: ["careerApplication", applicationId],
       });
       queryClient.invalidateQueries({ queryKey: ["careerApplications"] });
-      Swal.fire("Berhasil", "Pelamar berhasil ditolak.", "success");
+      showToast("Berhasil", "Pelamar berhasil ditolak.", "success");
     },
     onError: (error) => {
-      Swal.fire(
+      showToast(
         "Gagal",
         getErrorMessage(error, "Pelamar gagal ditolak."),
         "error",
@@ -450,14 +451,14 @@ const RekruitmenDetail = () => {
         queryKey: ["careerApplication", applicationId],
       });
       queryClient.invalidateQueries({ queryKey: ["careerApplications"] });
-      Swal.fire(
+      showToast(
         "Berhasil",
         "Pelamar berhasil ditambahkan sebagai pelatih.",
         "success",
       );
     },
     onError: (error) => {
-      Swal.fire(
+      showToast(
         "Gagal",
         getErrorMessage(error, "Pelamar gagal ditambahkan sebagai pelatih."),
         "error",
@@ -484,7 +485,7 @@ const RekruitmenDetail = () => {
 
   const handleCreateTrainer = () => {
     if (toBoolean(application.is_trainer)) {
-      Swal.fire(
+      showToast(
         "Sudah terdaftar sebagai pelatih",
         "Pelamar ini sudah terdaftar sebagai pelatih.",
         "info",

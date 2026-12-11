@@ -5,6 +5,7 @@ import Table from "@/components/globals/table/table";
 import Loading from "@/components/Loading";
 import { useNavigate } from "react-router-dom";
 import Swal from "sweetalert2";
+import { showToast } from "@/utils/showToast";
 import { DeleteOrder, getOrderExpired } from "@/axios/masterdata/order";
 import Search from "@/components/globals/table/search";
 import PaginationComponent from "@/components/globals/table/pagination";
@@ -97,7 +98,7 @@ const OrderActive = () => {
       if (result.isConfirmed) {
         DeleteOrder(e.order_id).then((res) => {
           if (res.status) {
-            Swal.fire("Deleted!", "Your file has been deleted.", "success");
+            showToast("Deleted!", "Your file has been deleted.", "success");
             fetchData(pageIndex, pageSize, searchQuery);
           }
         });

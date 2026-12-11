@@ -3,6 +3,7 @@ import { useLocation, useNavigate } from "react-router-dom";
 import { useForm } from "react-hook-form";
 import { yupResolver } from "@hookform/resolvers/yup";
 import Swal from "sweetalert2";
+import { showToast } from "@/utils/showToast";
 import * as yup from "yup";
 import { DateTime } from "luxon";
 import Flatpickr from "react-flatpickr";
@@ -68,7 +69,7 @@ const DetailOrder = ({
           loadOrderDetails();
         }
       } catch (error) {
-        Swal.fire("Error", "Failed to load reference data.", "error");
+        showToast("Error", "Failed to load reference data.", "error");
       } finally {
         setLoading(false);
       }
@@ -81,7 +82,7 @@ const DetailOrder = ({
           response.data.results.slice().sort((a, b) => a.meet - b.meet)
         );
       } catch (error) {
-        Swal.fire("Error", "Failed to load reference data.", "error");
+        showToast("Error", "Failed to load reference data.", "error");
       } finally {
         setLoading(false);
       }
@@ -103,7 +104,7 @@ const DetailOrder = ({
       if (response?.status) {
         updateParentData?.(updatedData);
         updateListData(updatedData);
-        await Swal.fire({
+        await showToast({
           title: "Berhasil diperbarui",
           text: `Data pertemuan ke-${updatedData.meet} berhasil disimpan.`,
           icon: "success",
@@ -113,7 +114,7 @@ const DetailOrder = ({
       throw new Error("Server tidak mengembalikan status pembaruan yang valid.");
     } catch (error) {
       console.error("Error updating order detail:", error);
-      await Swal.fire({
+      await showToast({
         icon: "error",
         title: "Update gagal",
         text:
@@ -209,7 +210,7 @@ const DetailOrder = ({
       }
 
       if (formData.is_presence && !formData.real_date) {
-        await Swal.fire({
+        await showToast({
           icon: "warning",
           title: "Data belum lengkap",
           text: "Tanggal absensi pelatih wajib diisi ketika status kehadiran aktif.",

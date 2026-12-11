@@ -2,6 +2,7 @@ import React, { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
 import Swal from "sweetalert2";
+import { showToast } from "@/utils/showToast";
 import Card from "@/components/ui/Card";
 import Icon from "@/components/ui/Icon";
 import FilterSidebar from "@/components/ui/FilterSidebar";
@@ -1210,7 +1211,7 @@ const Rekruitmen = () => {
           })
           .join("\n");
 
-        Swal.fire(
+        showToast(
           failed.length === applications.length
             ? "Tidak dapat diproses"
             : "Sebagian gagal",
@@ -1220,7 +1221,7 @@ const Rekruitmen = () => {
         return;
       }
 
-      Swal.fire(
+      showToast(
         "Berhasil",
         "Pelamar terpilih berhasil dimasukkan ke tahap rekrutmen.",
         "success",
@@ -1229,7 +1230,7 @@ const Rekruitmen = () => {
     onError: (error) => {
       const failed = error?.response?.data?.failed;
       if (Array.isArray(failed) && failed.length) {
-        Swal.fire(
+        showToast(
           "Tidak dapat diproses",
           failed
             .map(
@@ -1242,7 +1243,7 @@ const Rekruitmen = () => {
         return;
       }
 
-      Swal.fire(
+      showToast(
         "Gagal",
         getErrorMessage(error, "Pelamar terpilih gagal diproses."),
         "error",
@@ -1275,10 +1276,10 @@ const Rekruitmen = () => {
     onSuccess: () => {
       clearSelection();
       queryClient.invalidateQueries({ queryKey: ["careerApplications"] });
-      Swal.fire("Berhasil", "Pelamar terpilih berhasil ditolak.", "success");
+      showToast("Berhasil", "Pelamar terpilih berhasil ditolak.", "success");
     },
     onError: (error) => {
-      Swal.fire(
+      showToast(
         "Gagal",
         getErrorMessage(error, "Pelamar terpilih gagal ditolak."),
         "error",
@@ -1310,18 +1311,18 @@ const Rekruitmen = () => {
               result.message,
               "Sebagian pelamar gagal ditambahkan sebagai pelatih.",
             );
-        Swal.fire("Tidak dapat diproses", failureMessage, "warning");
+        showToast("Tidak dapat diproses", failureMessage, "warning");
         return;
       }
 
-      Swal.fire(
+      showToast(
         "Berhasil",
         "Pelamar diterima berhasil ditambahkan sebagai pelatih.",
         "success",
       );
     },
     onError: (error) => {
-      Swal.fire(
+      showToast(
         "Gagal",
         getErrorMessage(error, "Pelamar gagal ditambahkan sebagai pelatih."),
         "error",
@@ -1360,7 +1361,7 @@ const Rekruitmen = () => {
     },
     onSuccess: (response) => {
       if (!response?.data || response.data.size === 0) {
-        Swal.fire(
+        showToast(
           "Tidak ada data",
           "File export dari server tidak berisi data.",
           "info",
@@ -1369,14 +1370,14 @@ const Rekruitmen = () => {
       }
 
       downloadRecruitmentExcel(response);
-      Swal.fire(
+      showToast(
         "Berhasil",
         "File Excel data pelamar berhasil diunduh.",
         "success",
       );
     },
     onError: (error) => {
-      Swal.fire(
+      showToast(
         "Gagal",
         getErrorMessage(error, "Data pelamar gagal diekspor."),
         "error",
@@ -1408,7 +1409,7 @@ const Rekruitmen = () => {
 
   const handleCreateTrainersBulk = () => {
     if (!selectedApplications.length) {
-      Swal.fire(
+      showToast(
         "Pilih pelamar",
         "Checklist pelamar diterima yang ingin ditambahkan.",
         "info",
@@ -1421,7 +1422,7 @@ const Rekruitmen = () => {
     );
 
     if (!acceptedApplications.length) {
-      Swal.fire(
+      showToast(
         "Tidak dapat diproses",
         "Pilih pelamar dengan status Diterima terlebih dahulu.",
         "info",
@@ -1434,7 +1435,7 @@ const Rekruitmen = () => {
     );
 
     if (!trainerCandidates.length) {
-      Swal.fire(
+      showToast(
         "Sudah terdaftar sebagai pelatih",
         `Pelamar berikut sudah terdaftar sebagai pelatih:\n\n${acceptedApplications
           .map((application) => application.name)
@@ -1462,7 +1463,7 @@ const Rekruitmen = () => {
 
   const handleStartSelectedApplications = () => {
     if (!selectedApplications.length) {
-      Swal.fire(
+      showToast(
         "Pilih pelamar",
         "Checklist pelamar yang ingin diproses.",
         "info",
@@ -1475,7 +1476,7 @@ const Rekruitmen = () => {
     );
 
     if (!pendingApplications.length) {
-      Swal.fire(
+      showToast(
         "Tidak dapat diproses",
         "Hanya lamaran dengan status Pending yang dapat diproses.",
         "warning",
@@ -1501,7 +1502,7 @@ const Rekruitmen = () => {
 
   const handleRejectSelectedApplications = () => {
     if (!selectedApplications.length) {
-      Swal.fire(
+      showToast(
         "Pilih pelamar",
         "Checklist pelamar yang ingin ditolak.",
         "info",
