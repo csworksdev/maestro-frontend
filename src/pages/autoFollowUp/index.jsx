@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { Tab } from "@headlessui/react";
 import Swal from "sweetalert2";
+import { showLoadingToast, showToast } from "@/utils/showToast";
 import Card from "@/components/ui/Card";
 import Icon from "@/components/ui/Icon";
 import Modal from "@/components/ui/Modal";
@@ -384,39 +385,30 @@ const AutoFollowUp = () => {
     );
   }, [activeStatus, query, rows, selectedStatus.key]);
 
-  const runMutation = useCallback(async (row, action, successMessage, { toast = false } = {}) => {
+  const runMutation = useCallback(async (row, action, successMessage, { showLoading = true } = {}) => {
     if (!row.orderId) {
-      await Swal.fire("Data belum lengkap", "ID order tidak ditemukan pada data follow up. Silakan muat ulang halaman atau hubungi tim backend.", "warning");
+      await showToast("Data belum lengkap", "ID order tidak ditemukan pada data follow up. Silakan muat ulang halaman atau hubungi tim backend.", "warning");
       return;
     }
 
     const processingKey = String(row.orderId);
     setProcessingIds((current) => ({ ...current, [processingKey]: true }));
-    if (!toast) {
-      Swal.fire({
-        title: "Sedang memproses",
-        text: "Mohon tunggu, permintaan Anda sedang diproses.",
-        allowOutsideClick: false,
-        allowEscapeKey: false,
-        showConfirmButton: false,
-        didOpen: () => Swal.showLoading(),
-      });
+    if (showLoading) {
+      showLoadingToast("Sedang memproses", "Mohon tunggu, permintaan Anda sedang diproses.");
     }
     try {
       await action(row.orderId);
-      await Swal.fire({
+      await showToast({
         icon: "success",
         title: "Berhasil",
         text: successMessage,
         timer: 1500,
-        showConfirmButton: false,
-        ...(toast ? { toast: true, position: "top-end" } : {}),
       });
       refresh();
       return true;
     } catch (mutationError) {
       console.error("Follow Up mutation failed:", mutationError);
-      await Swal.fire("Gagal", String(getErrorMessage(mutationError)), "error");
+      await showToast("Gagal", String(getErrorMessage(mutationError)), "error");
       return false;
     } finally {
       setProcessingIds((current) => {
@@ -507,7 +499,7 @@ const AutoFollowUp = () => {
       row,
       recordAutoFollowUpAttempt,
       `Follow up ke-${followUpTotal + 1} berhasil dicatat.`,
-      { toast: true },
+      { showLoading: false },
     );
   }, [runMutation]);
 

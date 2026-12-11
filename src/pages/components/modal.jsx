@@ -3,6 +3,7 @@ import Card from "@/components/ui/Card";
 import Button from "@/components/ui/Button";
 import Modal from "@/components/ui/Modal";
 import Textinput from "@/components/ui/Textinput";
+import { showToast } from "@/utils/showToast";
 
 const LOREM_TEXT =
   "Oat cake ice cream candy chocolate cake chocolate cake cotton candy dragée apple pie. Brownie carrot cake candy canes bonbon fruitcake topping halvah. Cake sweet roll cake cheesecake cookie chocolate cake liquorice.";
@@ -214,7 +215,7 @@ const ModalPage = () => {
       text="Accept"
       className={modalConfig.footerClassName}
       onClick={() => {
-        alert("use Control Modal");
+        showToast("use Control Modal", undefined, "info");
       }}
     />
   ) : null;

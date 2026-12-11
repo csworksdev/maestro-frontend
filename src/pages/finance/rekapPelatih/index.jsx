@@ -13,6 +13,7 @@ import { getOrderReportList, payTrainerAll } from "@/axios/rekap/orderReport";
 import { getRekapByTrainer } from "@/axios/rekap/bulanan";
 import { DateTime } from "luxon";
 import Swal from "sweetalert2";
+import { showToast } from "@/utils/showToast";
 import { toProperCase } from "@/utils";
 import FilterSidebar from "@/components/ui/FilterSidebar";
 
@@ -183,7 +184,7 @@ const RekapPelatih = () => {
   const payMutation = useMutation({
     mutationFn: ({ periode, trainer_id }) => payTrainerAll(periode, trainer_id),
     onSuccess: (_, variables) => {
-      Swal.fire({
+      showToast({
         icon: "success",
         title: "Berhasil",
         text: "Pembayaran berhasil dilakukan.",
@@ -195,7 +196,7 @@ const RekapPelatih = () => {
       });
     },
     onError: () => {
-      Swal.fire({ icon: "error", title: "Gagal", text: "Pembayaran gagal." });
+      showToast({ icon: "error", title: "Gagal", text: "Pembayaran gagal." });
     },
   });
 

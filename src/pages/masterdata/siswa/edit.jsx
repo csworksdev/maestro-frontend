@@ -5,7 +5,7 @@ import { useLocation, useNavigate } from "react-router-dom";
 import { yupResolver } from "@hookform/resolvers/yup";
 import * as yup from "yup";
 import { useForm } from "react-hook-form";
-import Swal from "sweetalert2";
+import { showToast } from "@/utils/showToast";
 import { AddSiswa, EditSiswa } from "@/axios/masterdata/siswa";
 import Select from "@/components/ui/Select";
 import Textarea from "@/components/ui/Textarea";
@@ -147,7 +147,7 @@ const Edit = (closeModal = {}) => {
       if (res.status) {
         if (isModal) closeModal();
         else {
-          Swal.fire("Added!", "Your file has been added.", "success").then(() =>
+          showToast("Added!", "Your file has been added.", "success").then(() =>
             navigate(-1)
           );
         }
@@ -158,7 +158,7 @@ const Edit = (closeModal = {}) => {
   const handleUpdate = (updatedData) => {
     EditSiswa(data.student_id, updatedData).then((res) => {
       if (res.status) {
-        Swal.fire("Edited!", "Your file has been edited.", "success").then(() =>
+        showToast("Edited!", "Your file has been edited.", "success").then(() =>
           navigate(-1)
         );
       }

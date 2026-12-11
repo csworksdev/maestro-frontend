@@ -4,6 +4,7 @@ import Loading from "@/components/Loading";
 import Button from "@/components/ui/Button";
 import { Link, useNavigate } from "react-router-dom";
 import Swal from "sweetalert2";
+import { showToast } from "@/utils/showToast";
 import {
   DeleteOrder,
   getOrderAll,
@@ -265,7 +266,7 @@ const OrderActive = ({ is_finished = null }) => {
       if (result.isConfirmed) {
         DeleteOrder(e.order_id).then((res) => {
           if (res.status) {
-            Swal.fire("Deleted!", "Your file has been deleted.", "success");
+            showToast("Deleted!", "Your file has been deleted.", "success");
             fetchData(pageIndex, pageSize, searchQuery);
           }
         });
@@ -307,14 +308,14 @@ const OrderActive = ({ is_finished = null }) => {
       if (result.isConfirmed) {
         try {
           await SettleOrder(e.order_id);
-          Swal.fire(
+          showToast(
             "Berhasil!",
             "Status berhasil diubah ke Settled.",
             "success",
           );
           fetchData(pageIndex, pageSize, searchQuery);
         } catch {
-          Swal.fire(
+          showToast(
             "Gagal!",
             "Terjadi kesalahan saat mengubah status.",
             "error",

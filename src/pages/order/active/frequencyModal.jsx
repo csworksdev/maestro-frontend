@@ -5,7 +5,7 @@ import Select from "@/components/ui/Select";
 import Textinput from "@/components/ui/Textinput";
 import Loading from "@/components/Loading";
 import Flatpickr from "react-flatpickr";
-import Swal from "sweetalert2";
+import { showToast } from "@/utils/showToast";
 import { DateTime } from "luxon";
 import { hari, jam } from "@/constant/jadwal-default";
 import {
@@ -248,7 +248,7 @@ const FrequencyModal = ({ defaultOrder = {}, onClose, onSuccess }) => {
     setSubmitting(true);
     try {
       const response = await updateOrderFrequency(orderId, payload);
-      Swal.fire({
+      showToast({
         title: "Berhasil",
         text: "Jadwal latihan telah diperbarui.",
         icon: "success",
@@ -263,7 +263,7 @@ const FrequencyModal = ({ defaultOrder = {}, onClose, onSuccess }) => {
         error?.response?.data?.error ||
         "Gagal memperbarui frekuensi.";
       setErrorMessage(message);
-      Swal.fire("Error", message, "error");
+      showToast("Error", message, "error");
     } finally {
       setSubmitting(false);
     }

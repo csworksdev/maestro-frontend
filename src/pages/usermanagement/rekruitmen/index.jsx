@@ -7,6 +7,7 @@ import React, {
 } from "react";
 import { useNavigate } from "react-router-dom";
 import Swal from "sweetalert2";
+import { showToast } from "@/utils/showToast";
 import Card from "@/components/ui/Card";
 import Button from "@/components/ui/Button";
 import Checkbox from "@/components/ui/Checkbox";
@@ -750,7 +751,7 @@ const Rekruitmen = () => {
         jobResult.status === "rejected";
 
       if (!signal?.aborted && hasRejectedRequest) {
-        Swal.fire(
+        showToast(
           "Peringatan",
           "Sebagian data filter rekruitmen gagal dimuat.",
           "warning",
@@ -759,7 +760,7 @@ const Rekruitmen = () => {
     } catch (error) {
       if (!isCanceledRequest(error)) {
         console.error("Error fetching recruitment filters", error);
-        Swal.fire("Error!", "Gagal memuat data filter rekruitmen.", "error");
+        showToast("Error!", "Gagal memuat data filter rekruitmen.", "error");
       }
     } finally {
       if (!signal?.aborted) {
@@ -836,7 +837,7 @@ const Rekruitmen = () => {
       } catch (error) {
         if (!isCanceledRequest(error)) {
           console.error("Error fetching applications", error);
-          Swal.fire("Error!", "Gagal mengambil data rekruitmen.", "error");
+          showToast("Error!", "Gagal mengambil data rekruitmen.", "error");
         }
       } finally {
         if (applicationRequestRef.current === requestId && !signal?.aborted) {
@@ -974,10 +975,10 @@ const Rekruitmen = () => {
           status,
           notes: result.value?.trim() || "",
         });
-        Swal.fire("Berhasil!", "Pelamar berhasil diproses.", "success");
+        showToast("Berhasil!", "Pelamar berhasil diproses.", "success");
         fetchData(pageIndex, pageSize, search, selectedDepartmentId, filters);
       } catch (error) {
-        Swal.fire("Error!", getErrorMessage(error), "error");
+        showToast("Error!", getErrorMessage(error), "error");
       } finally {
         setIsProcessing(false);
       }

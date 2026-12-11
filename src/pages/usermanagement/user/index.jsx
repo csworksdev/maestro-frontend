@@ -6,6 +6,7 @@ import Loading from "@/components/Loading";
 import Button from "@/components/ui/Button";
 import { Link, useNavigate } from "react-router-dom";
 import Swal from "sweetalert2";
+import { showToast } from "@/utils/showToast";
 import Search from "@/components/globals/table/search";
 import PaginationComponent from "@/components/globals/table/pagination";
 import AddCoach from "./addCoach";
@@ -85,7 +86,7 @@ const Users = () => {
       if (result.isConfirmed) {
         DeleteUsers(e.user_id).then((res) => {
           if (res.status) {
-            Swal.fire("Deleted!", "Your file has been deleted.", "success");
+            showToast("Deleted!", "Your file has been deleted.", "success");
             fetchData(pageIndex, pageSize, searchQuery);
           }
         });

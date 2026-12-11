@@ -5,7 +5,7 @@ import { useLocation, useNavigate } from "react-router-dom";
 import { yupResolver } from "@hookform/resolvers/yup";
 import * as yup from "yup";
 import { useForm } from "react-hook-form";
-import Swal from "sweetalert2";
+import { showToast } from "@/utils/showToast";
 import {
   AddSpecialization,
   EditSpecialization,
@@ -46,7 +46,7 @@ const Edit = () => {
   const handleAdd = (data) => {
     AddSpecialization(data).then((res) => {
       if (res.status)
-        Swal.fire("Added!", "Your file has been Added.", "success").then(() =>
+        showToast("Added!", "Your file has been Added.", "success").then(() =>
           navigate(-1)
         );
     });
@@ -56,7 +56,7 @@ const Edit = () => {
   const handleUpdate = (updatedData) => {
     EditSpecialization(data.specialization_id, updatedData).then((res) => {
       if (res.status)
-        Swal.fire("Edited!", "Your file has been Edited.", "success").then(() =>
+        showToast("Edited!", "Your file has been Edited.", "success").then(() =>
           navigate(-1)
         );
     });

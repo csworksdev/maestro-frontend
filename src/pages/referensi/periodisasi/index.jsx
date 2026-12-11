@@ -5,6 +5,7 @@ import Loading from "@/components/Loading";
 import Button from "@/components/ui/Button";
 import { Link, useNavigate } from "react-router-dom";
 import Swal from "sweetalert2";
+import { showToast } from "@/utils/showToast";
 import {
   DeletePeriodisasi,
   getPeriodisasiAll,
@@ -87,7 +88,7 @@ const Periodisasi = () => {
       if (result.isConfirmed) {
         DeletePeriodisasi(e.periode_id).then((res) => {
           if (res.status) {
-            Swal.fire("Deleted!", "Your file has been deleted.", "success");
+            showToast("Deleted!", "Your file has been deleted.", "success");
             fetchData(pageIndex, pageSize, searchQuery);
           }
         });

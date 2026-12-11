@@ -23,6 +23,7 @@ import AsyncSelect from "react-select/async";
 import Modal from "@/components/ui/Modal";
 import { DateTime } from "luxon";
 import Swal from "sweetalert2";
+import { showToast } from "@/utils/showToast";
 import ApprovedRescheduleTable from "@/components/custom/ApprovedRescheduleTable";
 import Select from "react-select";
 import { toProperCase } from "@/utils";
@@ -907,7 +908,7 @@ const CekJadwal = () => {
     if (reloadDone) {
       setDetailModalVisible(false);
       setReloadDone(false); // reset trigger
-      Swal.fire("Added!", "Your order has been added.", "success");
+      showToast("Added!", "Your order has been added.", "success");
     }
   }, [reloadDone]);
 
@@ -1183,7 +1184,7 @@ const CekJadwal = () => {
     );
 
     if (hasOtherPoolConflict) {
-      Swal.fire(
+      showToast(
         "Jadwal bentrok",
         "Pelatih sudah memiliki jadwal di kolam lain pada hari dan jam ini.",
         "warning",

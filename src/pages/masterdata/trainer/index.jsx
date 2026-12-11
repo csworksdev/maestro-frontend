@@ -3,6 +3,7 @@ import Card from "@/components/ui/Card";
 import Button from "@/components/ui/Button";
 import { Link, useNavigate } from "react-router-dom";
 import Swal from "sweetalert2";
+import { showToast } from "@/utils/showToast";
 import {
   DeleteTrainer,
   getTrainerAll,
@@ -346,7 +347,7 @@ const Trainer = () => {
         deleteMutation.mutate(e.trainer_id, {
           onSuccess: (res) => {
             if (res?.status) {
-              Swal.fire("Deleted!", "Your file has been deleted.", "success");
+              showToast("Deleted!", "Your file has been deleted.", "success");
             }
           },
           onError: (error) => {
@@ -403,7 +404,7 @@ const Trainer = () => {
     try {
       await resetPasswordMutation.mutateAsync(trainerId);
       closeResetPasswordModal();
-      await Swal.fire({
+      await showToast({
         title: "Password berhasil direset",
         text: `Password ${trainerName} berhasil dikembalikan ke password default.`,
         icon: "success",
@@ -424,7 +425,7 @@ const Trainer = () => {
   const handleResignSubmit = async (event) => {
     event.preventDefault();
     if (!resignDate) {
-      Swal.fire({
+      showToast({
         title: "Tanggal belum diisi",
         text: "Silakan pilih tanggal resign terlebih dahulu.",
         icon: "warning",
@@ -461,7 +462,7 @@ const Trainer = () => {
       });
       await queryClient.invalidateQueries({ queryKey: TRAINER_QUERY_ROOT });
       closeResignModal();
-      Swal.fire({
+      showToast({
         title: "Resign berhasil",
         text: `${trainerName} tercatat resign pada ${formattedResignDate}.`,
         icon: "success",
@@ -476,7 +477,7 @@ const Trainer = () => {
         error?.message ||
         "Data resign gagal disimpan. Silakan coba lagi.";
 
-      Swal.fire({
+      showToast({
         title: "Resign gagal",
         text: errorMessage,
         icon: "error",

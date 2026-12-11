@@ -13,7 +13,7 @@ import {
   DeleteTrainerSchedule,
 } from "@/axios/masterdata/trainerSchedule";
 import { baseJadwal } from "@/constant/jadwal-default";
-import Swal from "sweetalert2";
+import { showToast } from "@/utils/showToast";
 
 // Validation schema
 const FormValidationSchema = yup.object({}).required();
@@ -244,7 +244,7 @@ const Jadwal = ({ data }) => {
       }
 
       if (totalData === tempData.length) {
-        Swal.fire("Added!", "Your file has been added.", "success").then(() =>
+        showToast("Added!", "Your file has been added.", "success").then(() =>
           navigate(-1)
         );
       }

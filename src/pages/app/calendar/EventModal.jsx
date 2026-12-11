@@ -10,6 +10,7 @@ import { useSelector, useDispatch } from "react-redux";
 import Flatpickr from "react-flatpickr";
 import FormGroup from "@/components/ui/FormGroup";
 import Swal from "sweetalert2";
+import { showToast } from "@/utils/showToast";
 import { toast } from "react-toastify";
 const EventModal = ({
   showModal,
@@ -107,7 +108,7 @@ const EventModal = ({
     }).then((result) => {
       if (result.isConfirmed) {
         onDelete(id);
-        Swal.fire("Deleted!", "Your file has been deleted.", "success");
+        showToast("Deleted!", "Your file has been deleted.", "success");
       }
     });
   };

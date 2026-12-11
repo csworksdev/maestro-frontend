@@ -5,7 +5,7 @@ import { useLocation, useNavigate } from "react-router-dom";
 import { yupResolver } from "@hookform/resolvers/yup";
 import * as yup from "yup";
 import { useForm } from "react-hook-form";
-import Swal from "sweetalert2";
+import { showToast } from "@/utils/showToast";
 import { addPromo, editPromo } from "@/axios/masterdata/promo"; // axios wrapper
 import Flatpickr from "react-flatpickr";
 import Button from "@/components/ui/Button";
@@ -50,7 +50,7 @@ const EditPromo = (closeModal = {}) => {
   const handleAdd = (data) => {
     addPromo(data).then((res) => {
       if (res.status === 201) {
-        Swal.fire("Added!", "Promo berhasil ditambahkan.", "success").then(() =>
+        showToast("Added!", "Promo berhasil ditambahkan.", "success").then(() =>
           navigate(-1)
         );
       }
@@ -60,7 +60,7 @@ const EditPromo = (closeModal = {}) => {
   const handleUpdate = (updatedData) => {
     editPromo(data.id, updatedData).then((res) => {
       if (res.status === 200) {
-        Swal.fire("Edited!", "Promo berhasil diupdate.", "success").then(() =>
+        showToast("Edited!", "Promo berhasil diupdate.", "success").then(() =>
           navigate(-1)
         );
       }

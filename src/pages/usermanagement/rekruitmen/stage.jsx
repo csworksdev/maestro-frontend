@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import Swal from "sweetalert2";
+import { showToast } from "@/utils/showToast";
 import Card from "@/components/ui/Card";
 import Button from "@/components/ui/Button";
 import Icon from "@/components/ui/Icon";
@@ -209,7 +210,7 @@ const RecruitmentStagePage = ({ stageKey }) => {
       setMasterStagesByDepartment(Object.fromEntries(stageEntries));
     } catch (error) {
       console.error("Error fetching stage applications", error);
-      Swal.fire("Error!", "Gagal mengambil data tahapan.", "error");
+      showToast("Error!", "Gagal mengambil data tahapan.", "error");
     } finally {
       setIsLoading(false);
     }
@@ -301,10 +302,10 @@ const RecruitmentStagePage = ({ stageKey }) => {
         status,
         notes: result.value?.trim() || "",
       });
-      Swal.fire("Berhasil!", "Tahapan pelamar berhasil diproses.", "success");
+      showToast("Berhasil!", "Tahapan pelamar berhasil diproses.", "success");
       fetchData();
     } catch (error) {
-      Swal.fire("Error!", getErrorMessage(error), "error");
+      showToast("Error!", getErrorMessage(error), "error");
     } finally {
       setIsProcessing(false);
     }

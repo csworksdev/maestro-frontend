@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLocation, useNavigate } from "react-router-dom";
 import Swal from "sweetalert2";
+import { showLoadingToast, showToast } from "@/utils/showToast";
 import Button from "@/components/ui/Button";
 import Card from "@/components/ui/Card";
 import Icon from "@/components/ui/Icon";
@@ -1415,7 +1416,7 @@ const Tahapan = () => {
 
   const openCreateStageModal = () => {
     if (!departmentId) {
-      Swal.fire(
+      showToast(
         "Pilih department",
         "Pilih department terlebih dahulu.",
         "info",
@@ -1434,7 +1435,7 @@ const Tahapan = () => {
 
   const openEditStageModal = (stage) => {
     if (!stage) {
-      Swal.fire("Pilih tahapan", "Pilih tahapan yang ingin diedit.", "info");
+      showToast("Pilih tahapan", "Pilih tahapan yang ingin diedit.", "info");
       return;
     }
 
@@ -1450,7 +1451,7 @@ const Tahapan = () => {
 
   const handleDeleteStage = (stage) => {
     if (!stage) {
-      Swal.fire("Pilih tahapan", "Pilih tahapan yang ingin dihapus.", "info");
+      showToast("Pilih tahapan", "Pilih tahapan yang ingin dihapus.", "info");
       return;
     }
 
@@ -1475,10 +1476,10 @@ const Tahapan = () => {
     onSuccess: async () => {
       await invalidateStages();
       closeStageModal();
-      Swal.fire("Berhasil", "Tahapan berhasil ditambahkan.", "success");
+      showToast("Berhasil", "Tahapan berhasil ditambahkan.", "success");
     },
     onError: (error) => {
-      Swal.fire(
+      showToast(
         "Gagal",
         getErrorMessage(error, "Tahapan gagal ditambahkan."),
         "error",
@@ -1492,10 +1493,10 @@ const Tahapan = () => {
     onSuccess: async () => {
       await invalidateStages();
       closeStageModal();
-      Swal.fire("Berhasil", "Tahapan berhasil diperbarui.", "success");
+      showToast("Berhasil", "Tahapan berhasil diperbarui.", "success");
     },
     onError: (error) => {
-      Swal.fire(
+      showToast(
         "Gagal",
         getErrorMessage(error, "Tahapan gagal diperbarui."),
         "error",
@@ -1506,21 +1507,15 @@ const Tahapan = () => {
   const deleteStageMutation = useMutation({
     mutationFn: (stageId) => deleteCareerStage(departmentId, stageId),
     onMutate: () => {
-      Swal.fire({
-        title: "Menghapus tahapan...",
-        text: "Mohon tunggu hingga data selesai diperbarui.",
-        allowOutsideClick: false,
-        allowEscapeKey: false,
-        didOpen: () => Swal.showLoading(),
-      });
+      showLoadingToast("Menghapus tahapan...", "Mohon tunggu hingga data selesai diperbarui.");
     },
     onSuccess: async () => {
       setActiveStageId("");
       await invalidateStages();
-      Swal.fire("Berhasil", "Tahapan berhasil dihapus.", "success");
+      showToast("Berhasil", "Tahapan berhasil dihapus.", "success");
     },
     onError: (error) => {
-      Swal.fire(
+      showToast(
         "Gagal",
         getErrorMessage(error, "Tahapan gagal dihapus."),
         "error",
@@ -1546,10 +1541,10 @@ const Tahapan = () => {
     onSuccess: async () => {
       await invalidatePipeline();
       closeProcessModal();
-      Swal.fire("Berhasil", "Tahapan pelamar berhasil diproses.", "success");
+      showToast("Berhasil", "Tahapan pelamar berhasil diproses.", "success");
     },
     onError: (error) => {
-      Swal.fire(
+      showToast(
         "Gagal",
         getErrorMessage(error, "Tahapan pelamar gagal diproses."),
         "error",
@@ -1570,7 +1565,7 @@ const Tahapan = () => {
       });
       await invalidatePipeline();
       closeCustomDataModal();
-      Swal.fire("Berhasil", "Data tahapan berhasil disimpan.", "success");
+      showToast("Berhasil", "Data tahapan berhasil disimpan.", "success");
     },
   });
 
@@ -1708,7 +1703,7 @@ const Tahapan = () => {
     if (
       Object.values(customFileUploads).some((upload) => upload?.isPreparing)
     ) {
-      Swal.fire(
+      showToast(
         "File sedang diproses",
         "Tunggu sebentar lalu coba kembali.",
         "info",
@@ -1733,7 +1728,7 @@ const Tahapan = () => {
       const hasValue = pendingFile || hasCustomFieldValue(value);
 
       if (!hasValue) {
-        Swal.fire("Lengkapi data", `${field.label} wajib diisi.`, "info");
+        showToast("Lengkapi data", `${field.label} wajib diisi.`, "info");
         return;
       }
     }
@@ -1769,7 +1764,7 @@ const Tahapan = () => {
 
         const hasValue = hasCustomFieldValue(value);
         if (field.required && !hasValue) {
-          Swal.fire("Lengkapi data", `${field.label} wajib diisi.`, "info");
+          showToast("Lengkapi data", `${field.label} wajib diisi.`, "info");
           return;
         }
 
@@ -1796,7 +1791,7 @@ const Tahapan = () => {
               error,
               "File gagal diupload atau data gagal disimpan.",
             );
-      Swal.fire("Gagal", message, "error");
+      showToast("Gagal", message, "error");
     } finally {
       setIsSubmittingCustomData(false);
     }
@@ -1841,7 +1836,7 @@ const Tahapan = () => {
     const value = createCustomFieldTypeValue(label);
 
     if (!label || !value) {
-      Swal.fire("Nama tipe belum valid", "Masukkan nama tipe baru.", "info");
+      showToast("Nama tipe belum valid", "Masukkan nama tipe baru.", "info");
       return;
     }
 
@@ -1849,7 +1844,7 @@ const Tahapan = () => {
       (option) => normalizeValue(option.value) === normalizeValue(value),
     );
     if (existingType) {
-      Swal.fire(
+      showToast(
         "Tipe sudah tersedia",
         `${existingType.label} sudah ada di dalam dropdown.`,
         "info",

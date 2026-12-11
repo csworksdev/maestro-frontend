@@ -3,7 +3,7 @@ import { useLocation, useNavigate } from "react-router-dom";
 import { yupResolver } from "@hookform/resolvers/yup";
 import * as yup from "yup";
 import { useForm } from "react-hook-form";
-import Swal from "sweetalert2";
+import { showToast } from "@/utils/showToast";
 import Card from "@/components/ui/Card";
 import Textinput from "@/components/ui/Textinput";
 import Textarea from "@/components/ui/Textarea";
@@ -134,7 +134,7 @@ const Edit = () => {
         setBranches(extractResults(branchResponse));
       } catch (error) {
         console.error("Error fetching loker dropdowns", error);
-        Swal.fire(
+        showToast(
           "Error!",
           "Gagal memuat data department atau cabang.",
           "error",
@@ -170,7 +170,7 @@ const Edit = () => {
         : await AddJob(payload);
 
       if (res?.status) {
-        Swal.fire(
+        showToast(
           "Berhasil!",
           `Loker berhasil ${isUpdate ? "diperbarui" : "ditambahkan"}.`,
           "success",
@@ -181,7 +181,7 @@ const Edit = () => {
         payload,
         response: error?.response?.data,
       });
-      Swal.fire("Error!", getApiErrorMessage(error), "error");
+      showToast("Error!", getApiErrorMessage(error), "error");
     }
   };
 

@@ -5,7 +5,7 @@ import { useLocation, useNavigate } from "react-router-dom";
 import { yupResolver } from "@hookform/resolvers/yup";
 import * as yup from "yup";
 import { useForm } from "react-hook-form";
-import Swal from "sweetalert2";
+import { showToast } from "@/utils/showToast";
 import { AddKolam, EditKolam } from "@/axios/referensi/kolam";
 import Textarea from "@/components/ui/Textarea";
 import Select from "@/components/ui/Select";
@@ -73,7 +73,7 @@ const Edit = () => {
   const handleAdd = (data) => {
     AddKolam(data).then((res) => {
       if (res.status) {
-        Swal.fire("Added!", "Your file has been added.", "success").then(() =>
+        showToast("Added!", "Your file has been added.", "success").then(() =>
           navigate(-1)
         );
       }
@@ -82,10 +82,10 @@ const Edit = () => {
 
   const handleUpdate = (updatedData) => {
     EditKolam(data.pool_id, updatedData)
-      .then(() => Swal.fire("Tersimpan", "Data kolam berhasil diperbarui.", "success"))
+      .then(() => showToast("Tersimpan", "Data kolam berhasil diperbarui.", "success"))
       .then(() => navigate(-1))
       .catch((error) =>
-        Swal.fire(
+        showToast(
           "Kolam belum diperbarui",
           error.response?.data?.message ?? "Gagal menyimpan perubahan kolam.",
           "error",

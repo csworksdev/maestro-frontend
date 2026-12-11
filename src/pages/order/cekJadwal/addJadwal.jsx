@@ -24,7 +24,7 @@ import { generateExternalId } from "@/utils/xendit-uuid";
 import InputGroup from "@/components/ui/InputGroup";
 import Flatpickr from "react-flatpickr";
 import AsyncSelect from "react-select/async";
-import Swal from "sweetalert2";
+import { showToast } from "@/utils/showToast";
 import { useAuthStore } from "@/redux/slicers/authSlice";
 
 // status registrasi
@@ -754,7 +754,7 @@ const AddJadwal = ({
     if (selectedOptions.length <= maxStudents) {
       setSelectedOldStudents(selectedOptions);
     } else {
-      Swal.fire(
+      showToast(
         "Limit Exceeded",
         `You can only select up to ${maxStudents} students.`,
         "warning",
@@ -774,7 +774,7 @@ const AddJadwal = ({
       callback(students);
     } catch (error) {
       setStudentLoadingError(error);
-      Swal.fire("Error", "Failed to load student options.", "error");
+      showToast("Error", "Failed to load student options.", "error");
       callback([]);
     }
   };
@@ -794,7 +794,7 @@ const AddJadwal = ({
       setDefaultStudentOptions(students);
     } catch (error) {
       setStudentLoadingError(error);
-      Swal.fire("Error", "Failed to load default students.", "error");
+      showToast("Error", "Failed to load default students.", "error");
     }
   };
 

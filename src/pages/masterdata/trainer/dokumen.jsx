@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
 import Swal from "sweetalert2";
+import { showToast } from "@/utils/showToast";
 import Button from "@/components/ui/Button";
 import Modal from "@/components/ui/Modal";
 import Select from "@/components/ui/Select";
@@ -213,7 +214,7 @@ const Dokumen = ({ trainerId }) => {
       setErrors({});
       setIsModalOpen(true);
     } catch (error) {
-      Swal.fire(
+      showToast(
         "Gagal",
         getApiErrorMessage(error, "Detail dokumen gagal dimuat."),
         "error",
@@ -241,10 +242,10 @@ const Dokumen = ({ trainerId }) => {
     setActiveAction(`delete-${document.trainer_document_id}`);
     try {
       await deleteTrainerDocument(trainerId, document.trainer_document_id);
-      Swal.fire("Berhasil", "Dokumen berhasil dihapus.", "success");
+      showToast("Berhasil", "Dokumen berhasil dihapus.", "success");
       setRefreshKey((current) => current + 1);
     } catch (error) {
-      Swal.fire(
+      showToast(
         "Gagal",
         getApiErrorMessage(error, "Dokumen gagal dihapus."),
         "error",
@@ -268,7 +269,7 @@ const Dokumen = ({ trainerId }) => {
       if (previewWindow) previewWindow.location.href = detail.file;
     } catch (error) {
       previewWindow?.close();
-      Swal.fire(
+      showToast(
         "Gagal",
         getApiErrorMessage(error, "Dokumen gagal dibuka."),
         "error",
@@ -296,7 +297,7 @@ const Dokumen = ({ trainerId }) => {
       const blob = await fileResponse.blob();
       downloadBlob(blob, detail.file_name || "dokumen");
     } catch (error) {
-      Swal.fire(
+      showToast(
         "Gagal",
         getApiErrorMessage(error, "Dokumen gagal diunduh."),
         "error",
@@ -335,10 +336,10 @@ const Dokumen = ({ trainerId }) => {
         ? "Dokumen berhasil diperbarui."
         : "Dokumen berhasil ditambahkan.";
       closeModal();
-      Swal.fire("Berhasil", message, "success");
+      showToast("Berhasil", message, "success");
       setRefreshKey((current) => current + 1);
     } catch (error) {
-      Swal.fire(
+      showToast(
         "Gagal",
         getApiErrorMessage(
           error,

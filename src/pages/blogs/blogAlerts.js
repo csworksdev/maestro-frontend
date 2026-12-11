@@ -1,5 +1,7 @@
 import Swal from "sweetalert2";
 
+export { showLoadingToast as showBlogLoading } from "@/utils/showToast";
+
 export const confirmBlogAction = async ({
   title,
   text,
@@ -20,17 +22,6 @@ export const confirmBlogAction = async ({
   });
 
   return result.isConfirmed;
-};
-
-export const showBlogLoading = (title, text) => {
-  void Swal.fire({
-    title,
-    text,
-    allowEscapeKey: false,
-    allowOutsideClick: false,
-    showConfirmButton: false,
-    didOpen: () => Swal.showLoading(),
-  });
 };
 
 const SERVER_ERROR_MESSAGE =

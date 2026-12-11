@@ -7,6 +7,7 @@ import React, {
 } from "react";
 import { DateTime } from "luxon";
 import Swal from "sweetalert2";
+import { showToast } from "@/utils/showToast";
 import Card from "@/components/ui/Card";
 import Table from "@/components/globals/table/table";
 import Icon from "@/components/ui/Icon";
@@ -480,7 +481,7 @@ const Reschedule = () => {
           status: isApproved ? "approved" : "rejected",
         });
 
-        await Swal.fire(
+        await showToast(
           "Berhasil",
           `Pengajuan berhasil di${isApproved ? "setujui" : "tolak"}.`,
           "success",
@@ -492,7 +493,7 @@ const Reschedule = () => {
         const message =
           error?.response?.data?.message ||
           "Aksi gagal diproses. Silakan coba lagi.";
-        Swal.fire("Gagal", message, "error");
+        showToast("Gagal", message, "error");
       } finally {
         setProcessingIds((prev) => {
           const next = { ...prev };

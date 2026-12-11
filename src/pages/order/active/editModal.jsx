@@ -14,6 +14,7 @@ import { useState } from "react";
 import { useEffect } from "react";
 import AsyncSelect from "react-select/async";
 import Swal from "sweetalert2";
+import { showToast } from "@/utils/showToast";
 import Flatpickr from "react-flatpickr";
 import { DateTime } from "luxon";
 
@@ -158,7 +159,7 @@ const EditModal = ({ defaultOrder, onClose = null, isEdit = () => {} }) => {
         if (fieldName === "pool") setSelectedKolam(null);
         if (fieldName === "product") setSelectedProduct(null);
         if (fieldName === "date") setSelectedDate(null);
-        await Swal.fire({
+        await showToast({
           title: "Berhasil diperbarui",
           text: `${fieldLabels[fieldName] || fieldName} order berhasil diganti.`,
           icon: "success",
@@ -168,7 +169,7 @@ const EditModal = ({ defaultOrder, onClose = null, isEdit = () => {} }) => {
       throw new Error("Server tidak mengembalikan status pembaruan yang valid.");
     } catch (error) {
       console.error("Error updating order:", error);
-      await Swal.fire({
+      await showToast({
         icon: "error",
         title: "Perubahan gagal",
         text:

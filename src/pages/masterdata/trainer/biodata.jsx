@@ -3,7 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { yupResolver } from "@hookform/resolvers/yup";
 import * as yup from "yup";
 import { useForm } from "react-hook-form";
-import Swal from "sweetalert2";
+import { showToast } from "@/utils/showToast";
 import {
   AddTrainer,
   EditTrainer,
@@ -300,7 +300,7 @@ const Biodata = ({ isupdate = "false", data = {}, updatedData }) => {
         "Trainer berhasil dibuat, tetapi ID pelatih belum dapat disinkronkan. Silakan kembali ke daftar pelatih lalu buka kembali data ini.",
       );
     }
-    await Swal.fire("Berhasil!", "Trainer berhasil ditambahkan.", "success");
+    await showToast("Berhasil!", "Trainer berhasil ditambahkan.", "success");
     updatedData?.(createdTrainer);
   };
 
@@ -311,7 +311,7 @@ const Biodata = ({ isupdate = "false", data = {}, updatedData }) => {
     if (!isSuccess) {
       throw new Error("Trainer gagal diperbarui.");
     }
-    await Swal.fire("Berhasil!", "Data trainer berhasil diperbarui.", "success");
+    await showToast("Berhasil!", "Data trainer berhasil diperbarui.", "success");
     updatedData?.(data);
   };
 
@@ -368,7 +368,7 @@ const Biodata = ({ isupdate = "false", data = {}, updatedData }) => {
     } catch (error) {
       const message = getTrainerSubmitError(error);
       setSubmitError(message);
-      await Swal.fire("Gagal!", message, "error");
+      await showToast("Gagal!", message, "error");
     } finally {
       setIsSubmitting(false);
     }

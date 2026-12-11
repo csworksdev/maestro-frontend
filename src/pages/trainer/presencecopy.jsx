@@ -3,6 +3,7 @@ import Card from "@/components/ui/Card";
 import { getPresenceById } from "@/axios/trainer/presence";
 import Button from "@/components/ui/Button";
 import Swal from "sweetalert2";
+import { showToast } from "@/utils/showToast";
 import { UpdatePresenceById } from "@/axios/trainer/presence";
 import Flatpickr from "react-flatpickr";
 import { DateTime } from "luxon";
@@ -326,7 +327,7 @@ const PresenceCopy = () => {
       );
 
       if (missingProgress.length) {
-        await Swal.fire({
+        await showToast({
           title: "Oops!",
           html: `
             <div class="text-left">
@@ -381,7 +382,7 @@ const PresenceCopy = () => {
       if (!confirmation.isConfirmed) return;
 
       if (!checkMeetThreshold(updatedData)) {
-        await Swal.fire({
+        await showToast({
           title: "Oops!",
           text: "Silahkan isi pertemuan sebelumnya.",
           icon: "error",
@@ -413,7 +414,7 @@ const PresenceCopy = () => {
       const updateRes = await UpdatePresenceById(order_id, params);
       if (!updateRes) throw new Error("Failed to update presence");
 
-      await Swal.fire({
+      await showToast({
         title: "Absensi Berhasil",
         text: `Total siswa: ${updatedData.students_info.length}`,
         icon: "success",
@@ -422,7 +423,7 @@ const PresenceCopy = () => {
 
       fetchData();
     } catch (error) {
-      await Swal.fire({
+      await showToast({
         title: "Error",
         text: "Terjadi kesalahan saat memproses data. Silakan coba lagi.",
         icon: "error",
@@ -439,7 +440,7 @@ const PresenceCopy = () => {
 
     if (updatedItem && !updatedItem.real_date /* || !updatedItem.real_time*/) {
       if (!updatedItem.real_date /* || !updatedItem.real_time*/) {
-        await Swal.fire({
+        await showToast({
           title: "Oops!",
           text: "Silahkan isi tanggal atau jam kehadiran.",
           icon: "error",

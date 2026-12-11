@@ -3,7 +3,7 @@ import { useLocation, useNavigate } from "react-router-dom";
 import { yupResolver } from "@hookform/resolvers/yup";
 import * as yup from "yup";
 import { useForm } from "react-hook-form";
-import Swal from "sweetalert2";
+import { showToast } from "@/utils/showToast";
 import AsyncSelect from "react-select/async";
 import Select from "@/components/ui/Select";
 import Flatpickr from "react-flatpickr";
@@ -156,7 +156,7 @@ const Add = () => {
       }
     } catch (error) {
       setLoadingError(error);
-      Swal.fire("Error", "Failed to load reference data.", "error");
+      showToast("Error", "Failed to load reference data.", "error");
     } finally {
       setLoading(false);
     }
@@ -174,7 +174,7 @@ const Add = () => {
     AddOrder(data)
       .then((res) => {
         if (res) {
-          Swal.fire("Added!", "Your order has been added.", "success").then(
+          showToast("Added!", "Your order has been added.", "success").then(
             () => {
               navigate(-1);
             }
@@ -182,7 +182,7 @@ const Add = () => {
         }
       })
       .catch((error) => {
-        Swal.fire("Error", "Failed to add order.", error);
+        showToast("Error", "Failed to add order.", "error");
       });
   };
 
@@ -190,7 +190,7 @@ const Add = () => {
     EditOrder(data.order_id, updatedData)
       .then((res) => {
         if (res.status) {
-          Swal.fire("Updated!", "Your order has been updated.", "success").then(
+          showToast("Updated!", "Your order has been updated.", "success").then(
             () => {
               navigate(-1);
               for (let index = 0; index < orderDetail.length; index++) {
@@ -202,7 +202,7 @@ const Add = () => {
                     }
                   })
                   .catch((error) => {
-                    Swal.fire(
+                    showToast(
                       "Error",
                       "Failed to update order details.",
                       "error"
@@ -214,7 +214,7 @@ const Add = () => {
         }
       })
       .catch((error) => {
-        Swal.fire("Error", "Failed to update order.", "error");
+        showToast("Error", "Failed to update order.", "error");
       });
   };
 
@@ -305,7 +305,7 @@ const Add = () => {
       }
     } catch (error) {
       setLoadingError(error);
-      Swal.fire("Error", "Failed to load branch data.", "error");
+      showToast("Error", "Failed to load branch data.", "error");
     } finally {
       setLoading(false);
     }
@@ -335,7 +335,7 @@ const Add = () => {
       setFilterTrainerByPool(e.target.value);
     } catch (error) {
       setLoadingError(error);
-      Swal.fire("Error", "Failed to load pool data.", "error");
+      showToast("Error", "Failed to load pool data.", "error");
     }
     setPoolNotes("");
     const pool_notes = kolamOption.find(
@@ -401,7 +401,7 @@ const Add = () => {
           setTrainerOption(trainerOptions);
         } catch (error) {
           setTrainerLoadingError(error);
-          Swal.fire("Error", "Failed to load trainers.", "error");
+          showToast("Error", "Failed to load trainers.", "error");
         }
       };
       filterTrainer();
@@ -438,7 +438,7 @@ const Add = () => {
     if (selectedOptions.length <= maxStudents) {
       setSelectedStudents(selectedOptions);
     } else {
-      Swal.fire(
+      showToast(
         "Limit Exceeded",
         `You can only select up to ${maxStudents} students.`,
         "warning"
@@ -456,7 +456,7 @@ const Add = () => {
       callback(students);
     } catch (error) {
       setStudentLoadingError(error);
-      Swal.fire("Error", "Failed to load student options.", "error");
+      showToast("Error", "Failed to load student options.", "error");
       callback([]);
     }
   };
@@ -473,7 +473,7 @@ const Add = () => {
       setDefaultStudentOptions(students);
     } catch (error) {
       setStudentLoadingError(error);
-      Swal.fire("Error", "Failed to load default students.", "error");
+      showToast("Error", "Failed to load default students.", "error");
     }
   };
 

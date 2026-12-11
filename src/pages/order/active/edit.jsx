@@ -3,7 +3,7 @@ import { useLocation, useNavigate } from "react-router-dom";
 import { yupResolver } from "@hookform/resolvers/yup";
 import * as yup from "yup";
 import { useForm } from "react-hook-form";
-import Swal from "sweetalert2";
+import { showToast } from "@/utils/showToast";
 import AsyncSelect from "react-select/async";
 import Select from "@/components/ui/Select";
 import Flatpickr from "react-flatpickr";
@@ -145,7 +145,7 @@ const Edit = ({ state, onClose = null }) => {
       .then((res) => {
         if (res.status) {
           onClose();
-          Swal.fire({
+          showToast({
             title: "Edited!",
             text: "Your order has been updated.",
             icon: "success",
@@ -155,14 +155,14 @@ const Edit = ({ state, onClose = null }) => {
         }
       })
       .catch((error) => {
-        Swal.fire("Error", "Failed to update order.", "error");
+        showToast("Error", "Failed to update order.", "error");
       });
   };
 
   const onSubmit = (newData) => {
     const product = productData.find((item) => item.product_id === newData.product);
     if (!product) {
-      Swal.fire("Pilih produk", "Pilih produk untuk kolam yang dipilih.", "warning");
+      showToast("Pilih produk", "Pilih produk untuk kolam yang dipilih.", "warning");
       return;
     }
     const trainer = trainerList.find((i) => i.trainer_id === newData.trainer);
@@ -252,7 +252,7 @@ const Edit = ({ state, onClose = null }) => {
       return kolamOption;
     } catch (error) {
       setLoadingError(error);
-      Swal.fire("Error", "Failed to load branch data.", "error");
+      showToast("Error", "Failed to load branch data.", "error");
       return [];
     }
   };
@@ -303,7 +303,7 @@ const Edit = ({ state, onClose = null }) => {
       }
     } catch (error) {
       setLoadingError(error);
-      Swal.fire("Error", "Failed to load pool data.", "error");
+      showToast("Error", "Failed to load pool data.", "error");
     }
   };
 
@@ -358,7 +358,7 @@ const Edit = ({ state, onClose = null }) => {
           setTrainerOption(trainerOptions);
         } catch (error) {
           setTrainerLoadingError(error);
-          Swal.fire("Error", "Failed to load trainers.", "error");
+          showToast("Error", "Failed to load trainers.", "error");
         }
       };
       filterTrainer();
@@ -395,7 +395,7 @@ const Edit = ({ state, onClose = null }) => {
       if (selectedOptions.length <= maxStudents) {
         setSelectedStudents(selectedOptions);
       } else {
-        Swal.fire(
+        showToast(
           "Limit Exceeded",
           `You can only select up to ${maxStudents} students.`,
           "warning"
@@ -415,7 +415,7 @@ const Edit = ({ state, onClose = null }) => {
       callback(students);
     } catch (error) {
       setStudentLoadingError(error);
-      Swal.fire("Error", "Failed to load student options.", "error");
+      showToast("Error", "Failed to load student options.", "error");
       callback([]);
     }
   };
@@ -433,7 +433,7 @@ const Edit = ({ state, onClose = null }) => {
       setDefaultStudentOptions(students);
     } catch (error) {
       setStudentLoadingError(error);
-      Swal.fire("Error", "Failed to load default students.", "error");
+      showToast("Error", "Failed to load default students.", "error");
     }
   };
 

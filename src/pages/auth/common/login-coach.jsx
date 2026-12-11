@@ -13,7 +13,7 @@ import { login } from "@/axios/auth/auth";
 import { requestAndSendToken } from "@/utils/fcm";
 import { axiosConfig } from "@/axios/config";
 import { DateTime } from "luxon";
-import Swal from "sweetalert2";
+import { showToast } from "@/utils/showToast";
 import { loadAuthenticatedAccess } from "@/services/authAccess";
 
 const schema = yup.object({
@@ -54,7 +54,7 @@ const LoginForm = () => {
 
         if (!accessResult || accessResult.accessError) {
           logOut();
-          await Swal.fire({
+          await showToast({
             icon: "error",
             title: "Backend access belum terhubung",
             text:
@@ -98,7 +98,7 @@ const LoginForm = () => {
         // ✅ Baru pindah ke dashboard
         navigate("/");
       } else {
-        Swal.fire({
+        showToast({
           title: "username or password invalid",
         });
       }

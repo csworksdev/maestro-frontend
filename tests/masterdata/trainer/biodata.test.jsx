@@ -193,9 +193,13 @@ describe("Trainer biodata form", () => {
 
     await waitFor(() => {
       expect(mockSwalFire).toHaveBeenCalledWith(
-        "Berhasil!",
-        "Trainer berhasil ditambahkan.",
-        "success",
+        expect.objectContaining({
+          title: "Berhasil!",
+          text: "Trainer berhasil ditambahkan.",
+          icon: "success",
+          toast: true,
+          showConfirmButton: false,
+        }),
       );
     });
 
@@ -277,9 +281,13 @@ describe("Trainer biodata form", () => {
 
     await waitFor(() => {
       expect(mockSwalFire).toHaveBeenCalledWith(
-        "Berhasil!",
-        "Data trainer berhasil diperbarui.",
-        "success",
+        expect.objectContaining({
+          title: "Berhasil!",
+          text: "Data trainer berhasil diperbarui.",
+          icon: "success",
+          toast: true,
+          showConfirmButton: false,
+        }),
       );
     });
 
@@ -360,9 +368,13 @@ describe("Trainer biodata form", () => {
       "email: Email sudah digunakan.",
     );
     expect(mockSwalFire).toHaveBeenCalledWith(
-      "Gagal!",
-      "email: Email sudah digunakan.",
-      "error",
+      expect.objectContaining({
+        title: "Gagal!",
+        text: "email: Email sudah digunakan.",
+        icon: "error",
+        toast: true,
+        showConfirmButton: false,
+      }),
     );
     expect(screen.getByRole("button", { name: /Add Trainer/i })).toBeEnabled();
   });
