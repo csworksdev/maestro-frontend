@@ -15,6 +15,9 @@ const LIST_REQUESTS = [
 ];
 const REQUEST_CONFIG = Object.fromEntries(LIST_REQUESTS.map((request) => [request.requestId, request]));
 const createLoadingState = (value) => Object.fromEntries(LIST_REQUESTS.map(({ key }) => [key, value]));
+const stopAllLoading = (current) => LIST_REQUESTS.every(({ key }) => current[key] === false)
+  ? current
+  : createLoadingState(false);
 const firstValue = (...values) => values.find((value) => value !== undefined && value !== null && value !== "");
 const resolveFollowupStage = (row) => {
   const explicitStage = Number(firstValue(row?.followup_stage, row?.follow_up_stage, row?.stage));
@@ -72,6 +75,7 @@ export const useAutoFollowUpSocket = ({ page = 1, pageSize = 10 } = {}) => {
   const shouldReconnectRef = useRef(true);
   const paginationRef = useRef({ page, pageSize });
   const previousPaginationRef = useRef({ page, pageSize });
+  const dataFingerprintRef = useRef({});
 
   const closeSocket = useCallback(() => {
     const socket = socketRef.current;
@@ -88,18 +92,17 @@ export const useAutoFollowUpSocket = ({ page = 1, pageSize = 10 } = {}) => {
 
   const connect = useCallback(() => {
     if (!token) {
-      setLoadingByStatus(createLoadingState(false));
+      setLoadingByStatus(stopAllLoading);
       setError("Token autentikasi tidak tersedia.");
       return;
     }
     if (reconnectRef.current) clearTimeout(reconnectRef.current);
     closeSocket();
-    setLoadingByStatus(createLoadingState(true));
     setError("");
 
     const url = buildWsUrl(`/ws/auto-followup/v2/?${new URLSearchParams({ token })}`);
     if (!url) {
-      setLoadingByStatus(createLoadingState(false));
+      setLoadingByStatus(stopAllLoading);
       setError("URL WebSocket Auto Follow Up tidak valid.");
       return;
     }
@@ -109,7 +112,7 @@ export const useAutoFollowUpSocket = ({ page = 1, pageSize = 10 } = {}) => {
       socket = new WebSocket(url);
     } catch (connectionError) {
       console.error("Unable to open Auto Follow Up WebSocket:", connectionError);
-      setLoadingByStatus(createLoadingState(false));
+      setLoadingByStatus(stopAllLoading);
       setError("Gagal membuka koneksi realtime Auto Follow Up.");
       return;
     }
@@ -117,7 +120,6 @@ export const useAutoFollowUpSocket = ({ page = 1, pageSize = 10 } = {}) => {
 
     socket.onopen = () => {
       setIsConnected(true);
-      setLoadingByStatus(createLoadingState(true));
       setError("");
       sendAllLists(socket, paginationRef.current.page, paginationRef.current.pageSize);
     };
@@ -143,22 +145,32 @@ export const useAutoFollowUpSocket = ({ page = 1, pageSize = 10 } = {}) => {
           }));
           const responseCount = Number(payload?.count ?? payload?.meta?.count ?? payload?.pagination?.count ?? normalizedRows.length);
           const count = stageRows.length === rows.length ? responseCount : normalizedRows.length;
-          setDataByStatus((current) => ({ ...current, [dataKey]: normalizedRows }));
-          setCountsByStatus((current) => ({ ...current, [dataKey]: count }));
-          setLoadingByStatus((current) => ({ ...current, [dataKey]: false }));
+          const fingerprint = JSON.stringify(normalizedRows);
+          if (dataFingerprintRef.current[dataKey] !== fingerprint) {
+            dataFingerprintRef.current[dataKey] = fingerprint;
+            setDataByStatus((current) => ({ ...current, [dataKey]: normalizedRows }));
+          }
+          setCountsByStatus((current) => current[dataKey] === count
+            ? current
+            : { ...current, [dataKey]: count });
+          setLoadingByStatus((current) => current[dataKey] === false
+            ? current
+            : { ...current, [dataKey]: false });
         } else if (dataKey) {
-          setLoadingByStatus((current) => ({ ...current, [dataKey]: false }));
+          setLoadingByStatus((current) => current[dataKey] === false
+            ? current
+            : { ...current, [dataKey]: false });
           setError(firstValue(message?.detail, message?.error, payload?.detail, payload?.error, "Data Auto Follow Up tidak dapat dimuat."));
         }
         if (dataKey && rows) setError("");
       } catch (parseError) {
         console.error("Failed to parse Auto Follow Up payload:", parseError);
-        setLoadingByStatus(createLoadingState(false));
+        setLoadingByStatus(stopAllLoading);
         setError("Data realtime Auto Follow Up tidak dapat dibaca.");
       }
     };
     socket.onerror = () => {
-      setLoadingByStatus(createLoadingState(false));
+      setLoadingByStatus(stopAllLoading);
       setError("Koneksi realtime Auto Follow Up bermasalah.");
     };
     socket.onclose = (event) => {
@@ -196,7 +208,6 @@ export const useAutoFollowUpSocket = ({ page = 1, pageSize = 10 } = {}) => {
   const refresh = useCallback(() => {
     const socket = socketRef.current;
     if (socket?.readyState === WebSocket.OPEN) {
-      setLoadingByStatus(createLoadingState(true));
       setError("");
       sendAllLists(socket, paginationRef.current.page, paginationRef.current.pageSize);
     } else {

@@ -4,6 +4,7 @@ import Swal from "sweetalert2";
 import Card from "@/components/ui/Card";
 import Icon from "@/components/ui/Icon";
 import Modal from "@/components/ui/Modal";
+import Tooltip from "@/components/ui/Tooltip";
 import Loading from "@/components/Loading";
 import Search from "@/components/globals/table/search";
 import Table from "@/components/globals/table/table";
@@ -40,6 +41,24 @@ const STATUS_ALIASES = {
 const firstValue = (...values) => values.find((value) => value !== undefined && value !== null && value !== "");
 const displayValue = (...values) => firstValue(...values) ?? "-";
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const NOTE_MAX_LENGTH = 500;
+const NOTE_INPUT_ATTRIBUTES = { maxlength: String(NOTE_MAX_LENGTH) };
+const validateNoteLength = (value) => String(value ?? "").trim().length > NOTE_MAX_LENGTH
+  ? `Catatan maksimal ${NOTE_MAX_LENGTH} karakter.`
+  : undefined;
+const createNoteCounter = (label) => () => {
+  const input = Swal.getInput();
+  const inputLabel = Swal.getPopup()?.querySelector(".swal2-input-label");
+  if (!input || !inputLabel) return;
+
+  const updateCounter = () => {
+    inputLabel.textContent = `${label} (${input.value.length}/${NOTE_MAX_LENGTH} karakter)`;
+  };
+
+  inputLabel.classList.add("break-words", "px-4", "text-center", "leading-5");
+  updateCounter();
+  input.addEventListener("input", updateCounter);
+};
 
 const getWhatsAppUrl = (phone) => {
   const digits = String(phone ?? "").replace(/\D/g, "");
@@ -70,8 +89,11 @@ const formatFollowUpTime = (value) => {
 };
 
 const normalizeStatus = (row, fallbackStatus) => {
+  const backendStatus = row?.status_followup;
+  if (Object.hasOwn(STATUS_ALIASES, backendStatus)) return STATUS_ALIASES[backendStatus];
+
   if (row?.is_renew === true) return "renewed";
-  const rawStatus = String(firstValue(row?.status, row?.status_followup, row?.followup_status, row?.state, fallbackStatus, "waiting"))
+  const rawStatus = String(firstValue(row?.status, backendStatus, row?.followup_status, row?.state, fallbackStatus, "waiting"))
     .trim().toLowerCase().replace(/[ -]+/g, "_");
   if (row?.is_renew === false && (rawStatus.includes("complete") || firstValue(row.completed_at, row.finished_at))) return "rejected";
   if (row?.is_progress === true && rawStatus === "waiting") return "followup";
@@ -196,6 +218,25 @@ const getErrorMessage = (error) => firstValue(
   error?.message,
   "Terjadi kesalahan saat memproses Follow Up.",
 );
+
+const FollowUpHistory = ({ entries }) => entries.length ? (
+  <div className="mx-auto divide-y divide-slate-100 overflow-hidden rounded-lg border border-slate-200 bg-slate-50/70 text-left dark:divide-slate-700 dark:border-slate-700 dark:bg-slate-800/50">
+    {entries.map((item) => (
+      <div key={item.id} className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 px-3 py-2.5">
+        <span className={`${item.note ? "row-span-4" : "row-span-3"} inline-flex h-7 min-w-[2.25rem] items-center justify-center rounded-md bg-primary-500/10 px-2 text-xs font-bold text-primary-600 dark:text-primary-300`}>
+          FU-{item.number}
+        </span>
+        <span className="truncate text-xs font-semibold text-slate-700 dark:text-slate-200">{item.admin}</span>
+        <span className="text-[11px] text-slate-500 dark:text-slate-400">{item.date}</span>
+        <span className="flex items-center gap-1 text-[11px] font-medium text-slate-500 dark:text-slate-400">
+          <Icon icon="heroicons-outline:clock" width={12} />
+          {item.day}, {item.time}
+        </span>
+        {item.note && <span className="whitespace-pre-wrap break-words [overflow-wrap:anywhere] text-left text-[11px] italic leading-4 text-slate-500 dark:text-slate-400">{item.note}</span>}
+      </div>
+    ))}
+  </div>
+) : <span className="text-sm italic text-slate-400">Belum ada history</span>;
 
 const AutoFollowUp = () => {
   const [selectedIndex, setSelectedIndex] = useState(0);
@@ -343,7 +384,7 @@ const AutoFollowUp = () => {
     );
   }, [activeStatus, query, rows, selectedStatus.key]);
 
-  const runMutation = useCallback(async (row, action, successMessage) => {
+  const runMutation = useCallback(async (row, action, successMessage, { toast = false } = {}) => {
     if (!row.orderId) {
       await Swal.fire("Data belum lengkap", "ID order tidak ditemukan pada data follow up. Silakan muat ulang halaman atau hubungi tim backend.", "warning");
       return;
@@ -351,17 +392,26 @@ const AutoFollowUp = () => {
 
     const processingKey = String(row.orderId);
     setProcessingIds((current) => ({ ...current, [processingKey]: true }));
-    Swal.fire({
-      title: "Sedang memproses",
-      text: "Mohon tunggu, permintaan Anda sedang diproses.",
-      allowOutsideClick: false,
-      allowEscapeKey: false,
-      showConfirmButton: false,
-      didOpen: () => Swal.showLoading(),
-    });
+    if (!toast) {
+      Swal.fire({
+        title: "Sedang memproses",
+        text: "Mohon tunggu, permintaan Anda sedang diproses.",
+        allowOutsideClick: false,
+        allowEscapeKey: false,
+        showConfirmButton: false,
+        didOpen: () => Swal.showLoading(),
+      });
+    }
     try {
       await action(row.orderId);
-      await Swal.fire({ icon: "success", title: "Berhasil", text: successMessage, timer: 1500, showConfirmButton: false });
+      await Swal.fire({
+        icon: "success",
+        title: "Berhasil",
+        text: successMessage,
+        timer: 1500,
+        showConfirmButton: false,
+        ...(toast ? { toast: true, position: "top-end" } : {}),
+      });
       refresh();
       return true;
     } catch (mutationError) {
@@ -424,39 +474,66 @@ const AutoFollowUp = () => {
     }
   }, []);
 
+  const handleCopyStudentName = useCallback(async (name) => {
+    try {
+      await navigator.clipboard.writeText(String(name));
+      Swal.fire({
+        toast: true,
+        position: "top-end",
+        icon: "success",
+        title: "Nama siswa disalin",
+        showConfirmButton: false,
+        timer: 1600,
+        timerProgressBar: true,
+      });
+    } catch (copyError) {
+      console.error("Failed to copy student name:", copyError);
+      Swal.fire({
+        toast: true,
+        position: "top-end",
+        icon: "error",
+        title: "Nama siswa gagal disalin",
+        showConfirmButton: false,
+        timer: 2200,
+        timerProgressBar: true,
+      });
+    }
+  }, []);
+
   const handleRecordFollowUp = useCallback(async (row) => {
     const followUpTotal = Math.max(Number(row.followUp) || 0, row.followUpHistory?.length ?? 0);
     if (followUpTotal >= 3) return;
-    const result = await Swal.fire({
-      icon: "question",
-      title: `Follow Up ke-${followUpTotal + 1}`,
-      input: "textarea",
-      inputLabel: "Catatan follow up (opsional)",
-      inputPlaceholder: "Contoh: Sudah dihubungi melalui WhatsApp.",
-      inputAttributes: { "aria-label": `Catatan follow up ${row.student}` },
-      showCancelButton: true,
-      confirmButtonText: "Simpan Follow Up",
-      cancelButtonText: "Batal",
-      confirmButtonColor: "#0ea5e9",
-    });
-    if (!result.isConfirmed) return;
     await runMutation(
       row,
-      (orderId) => recordAutoFollowUpAttempt(orderId, result.value?.trim() ?? ""),
+      recordAutoFollowUpAttempt,
       `Follow up ke-${followUpTotal + 1} berhasil dicatat.`,
+      { toast: true },
     );
   }, [runMutation]);
 
   const handleHold = useCallback(async (row) => {
-    const confirmation = await Swal.fire({
+    const noteResult = await Swal.fire({
       icon: "question",
-      title: "Tunda keputusan?",
-      text: `Pindahkan follow up ${row.student} ke Menunggu Keputusan?`,
+      title: "Catatan penundaan",
       input: "textarea",
       inputLabel: "Catatan penundaan (opsional)",
       inputPlaceholder: "Contoh: Siswa meminta dihubungi kembali minggu depan.",
       inputValue: row.note ?? "",
-      inputAttributes: { "aria-label": `Catatan penundaan ${row.student}` },
+      inputAttributes: { ...NOTE_INPUT_ATTRIBUTES, "aria-label": `Catatan penundaan ${row.student}` },
+      showCancelButton: true,
+      confirmButtonText: "Lanjutkan",
+      cancelButtonText: "Batal",
+      confirmButtonColor: "#f59e0b",
+      inputValidator: validateNoteLength,
+      didOpen: createNoteCounter("Catatan penundaan (opsional)"),
+    });
+    if (!noteResult.isConfirmed) return;
+
+    const note = noteResult.value?.trim() ?? "";
+    const confirmation = await Swal.fire({
+      icon: "warning",
+      title: "Konfirmasi penundaan",
+      text: `Pindahkan follow up ${row.student} ke Menunggu Keputusan?`,
       showCancelButton: true,
       confirmButtonText: "Ya, tunda",
       cancelButtonText: "Batal",
@@ -464,7 +541,6 @@ const AutoFollowUp = () => {
     });
     if (!confirmation.isConfirmed) return;
 
-    const note = confirmation.value?.trim() ?? "";
     const isHeld = await runMutation(
       row,
       async (orderId) => {
@@ -487,12 +563,13 @@ const AutoFollowUp = () => {
       inputLabel: "Catatan penolakan",
       inputPlaceholder: "Tambahkan catatan penolakan...",
       inputValue: row.note ?? "",
-      inputAttributes: { "aria-label": `Catatan penolakan ${row.student}` },
+      inputAttributes: { ...NOTE_INPUT_ATTRIBUTES, "aria-label": `Catatan penolakan ${row.student}` },
       showCancelButton: true,
       confirmButtonText: "Simpan",
       cancelButtonText: "Batal",
       confirmButtonColor: "#0f172a",
-      inputValidator: (value) => !value?.trim() ? "Catatan wajib diisi." : undefined,
+      inputValidator: (value) => !value?.trim() ? "Catatan wajib diisi." : validateNoteLength(value),
+      didOpen: createNoteCounter("Catatan penolakan"),
     });
     if (!result.isConfirmed) return;
     const note = result.value.trim();
@@ -507,13 +584,14 @@ const AutoFollowUp = () => {
         icon: "warning",
         title: "Catatan penolakan",
         input: "textarea",
-        inputLabel: "Catatan",
+        inputLabel: "Catatan (opsional)",
         inputPlaceholder: "Tulis alasan atau catatan penolakan...",
-        inputAttributes: { "aria-label": "Catatan penolakan" },
+        inputAttributes: { ...NOTE_INPUT_ATTRIBUTES, "aria-label": "Catatan penolakan" },
         showCancelButton: true,
         confirmButtonText: "Lanjutkan",
         cancelButtonText: "Batal",
-        inputValidator: (value) => !value?.trim() ? "Catatan wajib diisi." : undefined,
+        inputValidator: validateNoteLength,
+        didOpen: createNoteCounter("Catatan (opsional)"),
       });
       if (!noteResult.isConfirmed) return;
       rejectionNote = noteResult.value.trim();
@@ -543,53 +621,111 @@ const AutoFollowUp = () => {
   }, [runMutation]);
 
   const columns = useMemo(() => [
-    {
+    ...(activeStatus !== "waiting" ? [{
       Header: "Admin",
       accessor: "admin",
-      minWidth: 170,
-      Cell: ({ row, cell }) => row.original.status === "waiting"
-        ? <span className="text-slate-400">Belum diklaim</span>
-        : cell.value,
-    },
-    { Header: "Pelatih", accessor: "coach", minWidth: 150 },
+      minWidth: 130,
+    }] : []),
+    { Header: "Pelatih", accessor: "coach", minWidth: 120 },
     {
       Header: "Siswa",
       accessor: "student",
-      minWidth: activeStatus === "waiting" ? 170 : 250,
+      minWidth: activeStatus === "waiting" ? 180 : 240,
       Cell: ({ row, cell }) => activeStatus === "waiting" ? (
-        <span className="font-medium text-slate-900 dark:text-white">{cell.value}</span>
+        row.original.students.length > 1 ? (
+          <ol className="mx-auto w-fit min-w-[140px] space-y-1.5 text-left">
+            {row.original.students.map((student, studentIndex) => (
+              <li key={student.id ?? `${student.name}-${studentIndex}`} className="grid grid-cols-[1.25rem_minmax(0,1fr)_auto] items-start gap-1.5 font-medium text-slate-900 dark:text-white">
+                <span className="text-right text-slate-500 dark:text-slate-400">{studentIndex + 1}.</span>
+                <span className="break-words [overflow-wrap:anywhere]">{student.name}</span>
+                <Tooltip placement="top" arrow content="Salin">
+                  <button
+                    type="button"
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      handleCopyStudentName(student.name);
+                    }}
+                    className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-slate-400 transition hover:bg-primary-50 hover:text-primary-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500/50 dark:hover:bg-primary-500/10 dark:hover:text-primary-300"
+                    aria-label={`Salin nama ${student.name}`}
+                  >
+                    <Icon icon="heroicons-outline:clipboard-document" width={14} />
+                  </button>
+                </Tooltip>
+              </li>
+            ))}
+          </ol>
+        ) : <div className="mx-auto flex w-fit max-w-full items-start gap-1.5 text-left">
+          <span className="break-words font-medium text-slate-900 [overflow-wrap:anywhere] dark:text-white">{cell.value}</span>
+          <Tooltip placement="top" arrow content="Salin">
+            <button
+              type="button"
+              onClick={(event) => {
+                event.stopPropagation();
+                handleCopyStudentName(row.original.students[0]?.name ?? cell.value);
+              }}
+              className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-slate-400 transition hover:bg-primary-50 hover:text-primary-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500/50 dark:hover:bg-primary-500/10 dark:hover:text-primary-300"
+              aria-label={`Salin nama ${cell.value}`}
+            >
+              <Icon icon="heroicons-outline:clipboard-document" width={14} />
+            </button>
+          </Tooltip>
+        </div>
       ) : (
         <div className="mx-auto w-full min-w-[220px] max-w-[300px] divide-y divide-slate-100 overflow-hidden rounded-xl border border-slate-200/80 bg-white text-left shadow-sm dark:divide-slate-700 dark:border-slate-700 dark:bg-slate-800/60">
           {row.original.students.map((student, studentIndex) => {
             const whatsappUrl = student.phone !== "-" ? getWhatsAppUrl(student.phone) : null;
-            return <div key={student.id ?? `${student.name}-${studentIndex}`} className="px-3 py-2.5">
-              <div className="truncate text-sm font-semibold text-slate-900 dark:text-white" title={student.name}>
-                {student.name}
-              </div>
-              <div className="mt-1 flex min-w-0 items-center gap-1.5">
-                <Icon icon="logos:whatsapp-icon" width={15} className="shrink-0" />
-                {whatsappUrl ? <a
-                  href={whatsappUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                  onClick={(event) => event.stopPropagation()}
-                  className="min-w-0 truncate text-xs font-medium text-emerald-600 transition hover:text-emerald-700 hover:underline dark:text-emerald-400 dark:hover:text-emerald-300"
-                  title={`Hubungi ${student.name} melalui WhatsApp`}
-                >
-                  {student.phone}
-                </a> : <span className="text-xs italic text-slate-400">Nomor belum tersedia</span>}
-                {whatsappUrl && <button
-                  type="button"
-                  onClick={(event) => {
-                    event.stopPropagation();
-                    handleCopyPhone(student.phone);
-                  }}
-                  className="ml-auto inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-slate-400 transition hover:bg-emerald-50 hover:text-emerald-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/50 dark:hover:bg-emerald-500/10 dark:hover:text-emerald-300"
-                  aria-label={`Salin nomor WhatsApp ${student.name}`}
-                  title="Salin nomor"
-                >
-                  <Icon icon="heroicons-outline:clipboard-document" width={14} />
-                </button>}
+            const hasMultipleStudents = row.original.students.length > 1;
+            return <div key={student.id ?? `${student.name}-${studentIndex}`} className={`px-3 py-2.5 ${hasMultipleStudents ? "grid grid-cols-[1.75rem_minmax(0,1fr)] gap-2" : ""}`}>
+              {hasMultipleStudents && <span className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-primary-500/10 text-xs font-bold text-primary-600 dark:bg-primary-500/20 dark:text-primary-300">
+                {studentIndex + 1}
+              </span>}
+              <div className="min-w-0">
+                <div className="flex min-w-0 items-start gap-1.5">
+                  <div className="min-w-0 flex-1 break-words text-sm font-semibold text-slate-900 [overflow-wrap:anywhere] dark:text-white" title={student.name}>
+                    {student.name}
+                  </div>
+                  <Tooltip placement="top" arrow content="Salin">
+                    <button
+                      type="button"
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        handleCopyStudentName(student.name);
+                      }}
+                      className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-slate-400 transition hover:bg-primary-50 hover:text-primary-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500/50 dark:hover:bg-primary-500/10 dark:hover:text-primary-300"
+                      aria-label={`Salin nama ${student.name}`}
+                    >
+                      <Icon icon="heroicons-outline:clipboard-document" width={14} />
+                    </button>
+                  </Tooltip>
+                </div>
+                <div className="mt-1 flex min-w-0 items-center gap-1.5">
+                  <Icon icon="logos:whatsapp-icon" width={15} className="shrink-0" />
+                  {whatsappUrl ? <a
+                    href={whatsappUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    onClick={(event) => event.stopPropagation()}
+                    className="min-w-0 truncate text-xs font-medium text-emerald-600 transition hover:text-emerald-700 hover:underline dark:text-emerald-400 dark:hover:text-emerald-300"
+                    title={`Hubungi ${student.name} melalui WhatsApp`}
+                  >
+                    {student.phone}
+                  </a> : <span className="text-xs italic text-slate-400">Nomor belum tersedia</span>}
+                  {whatsappUrl && <div className="ml-auto shrink-0">
+                    <Tooltip placement="top" arrow content="Salin">
+                      <button
+                        type="button"
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          handleCopyPhone(student.phone);
+                        }}
+                        className="inline-flex h-7 w-7 items-center justify-center rounded-lg text-slate-400 transition hover:bg-emerald-50 hover:text-emerald-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/50 dark:hover:bg-emerald-500/10 dark:hover:text-emerald-300"
+                        aria-label={`Salin nomor WhatsApp ${student.name}`}
+                      >
+                        <Icon icon="heroicons-outline:clipboard-document" width={14} />
+                      </button>
+                    </Tooltip>
+                  </div>}
+                </div>
               </div>
             </div>;
           })}
@@ -599,7 +735,7 @@ const AutoFollowUp = () => {
     {
       Header: "Jadwal",
       accessor: "schedule",
-      minWidth: 150,
+      minWidth: 120,
       Cell: ({ row }) => (
         <div className="space-y-0.5">
           <div className="font-medium text-slate-700 dark:text-slate-200">{row.original.day}</div>
@@ -607,40 +743,21 @@ const AutoFollowUp = () => {
         </div>
       ),
     },
-    ...(activeStatus !== "waiting" ? [{
+    ...(activeStatus !== "waiting" && selectedStatus.key !== "followup1" ? [{
       Header: "History Follow Up",
       accessor: "followUpHistory",
-      minWidth: 300,
-      Cell: ({ cell }) => cell.value.length ? (
-        <div className="mx-auto min-w-[260px] divide-y divide-slate-100 overflow-hidden rounded-lg border border-slate-200 bg-slate-50/70 text-left dark:divide-slate-700 dark:border-slate-700 dark:bg-slate-800/50">
-          {cell.value.map((item) => (
-            <div key={item.id} className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 px-3 py-2.5">
-              <span className={`${item.note ? "row-span-4" : "row-span-3"} inline-flex h-7 min-w-[2.25rem] items-center justify-center rounded-md bg-primary-500/10 px-2 text-xs font-bold text-primary-600 dark:text-primary-300`}>
-                FU-{item.number}
-              </span>
-              <span className="truncate text-xs font-semibold text-slate-700 dark:text-slate-200">{item.admin}</span>
-              <span className="text-[11px] text-slate-500 dark:text-slate-400">{item.date}</span>
-              <span className="flex items-center gap-1 text-[11px] font-medium text-slate-500 dark:text-slate-400">
-                <Icon icon="heroicons-outline:clock" width={12} />
-                {item.day}, {item.time}
-              </span>
-              {item.note && <span className="line-clamp-2 text-[11px] italic text-slate-500 dark:text-slate-400">{item.note}</span>}
-            </div>
-          ))}
-        </div>
-      ) : (
-        <span className="text-sm italic text-slate-400">Belum ada history</span>
-      ),
+      minWidth: 260,
+      Cell: ({ cell }) => <FollowUpHistory entries={cell.value} />,
     }] : []),
-    { Header: "Terakhir Latihan", accessor: "lastMeet", minWidth: 180 },
-    ...(activeStatus === "followup" ? [{ Header: "Tanggal Follow Up", accessor: "followUpDate", minWidth: 170 }] : []),
+    { Header: "Terakhir Latihan", accessor: "lastMeet", minWidth: 140 },
+    ...(activeStatus === "followup" ? [{ Header: "Tanggal Follow Up", accessor: "followUpDate", minWidth: 140 }] : []),
     ...(["hold", "rejected"].includes(activeStatus) ? [{
       Header: "Catatan",
       accessor: "note",
-      minWidth: 280,
+      minWidth: 240,
       Cell: ({ row }) => (
-        <div className="mx-auto min-w-[240px] space-y-2 text-center">
-          <p className={`line-clamp-3 break-words text-sm leading-5 ${row.original.note ? "text-slate-600 dark:text-slate-300" : "italic text-slate-400"}`}>
+        <div className="w-full min-w-[240px] space-y-2 text-left">
+          <p className={`whitespace-pre-wrap break-words [overflow-wrap:anywhere] text-sm leading-5 ${row.original.note ? "text-slate-600 dark:text-slate-300" : "italic text-slate-400"}`}>
             {row.original.note || "Belum ada catatan"}
           </p>
           <button
@@ -765,9 +882,10 @@ const AutoFollowUp = () => {
         </div>;
       },
     },
-  ], [activeStatus, handleClaim, handleComplete, handleCopyPhone, handleDetail, handleEditNote, handleHold, handleRecordFollowUp, handleResume, processingIds]);
+  ], [activeStatus, handleClaim, handleComplete, handleCopyPhone, handleCopyStudentName, handleDetail, handleEditNote, handleHold, handleRecordFollowUp, handleResume, processingIds, selectedStatus.key]);
 
-  if (isLoading) return <Loading />;
+  const hasLoadedActiveStatus = Object.prototype.hasOwnProperty.call(dataByStatus, selectedStatus.dataKey);
+  if (isLoading && !hasLoadedActiveStatus) return <Loading />;
 
   return <div className="grid grid-cols-1 justify-end">
     <Card title="Follow Up">
@@ -821,16 +939,28 @@ const AutoFollowUp = () => {
         </Tab.List>
         <Tab.Panels>
           {STATUSES.map((status) => <Tab.Panel key={status.key}>
-            <Table
-              tableId={`follow-up-${status.key}`}
-              listData={{ count: visibleRows.length, results: visibleRows }}
-              listColumn={columns}
-              isAction={false}
-              isPagination={false}
-              bodyCellAlign="center"
-              actionColumnClass="min-w-[10rem]"
-              tableMinWidth={1080}
-            />
+            <div className="relative min-h-[12rem]" aria-busy={isLoading}>
+              {isLoading && <div className="absolute inset-0 z-20 flex items-center justify-center rounded-lg bg-white/70 p-4 backdrop-blur-[1px] dark:bg-slate-900/70">
+                <div className="inline-flex max-w-full items-center gap-2 rounded-full border border-primary-200 bg-white px-4 py-2 text-sm font-semibold text-primary-600 shadow-lg dark:border-primary-500/40 dark:bg-slate-800 dark:text-primary-300">
+                  <Icon icon="heroicons-outline:arrow-path" width={18} className="shrink-0 animate-spin" />
+                  <span className="truncate">Memuat halaman...</span>
+                </div>
+              </div>}
+              <div className={isLoading ? "pointer-events-none opacity-60 transition-opacity" : "transition-opacity"}>
+                <Table
+                  tableId={`follow-up-${status.key}`}
+                  listData={{ count: visibleRows.length, results: visibleRows }}
+                  listColumn={columns}
+                  isAction={false}
+                  isPagination={false}
+                  bodyCellAlign="center"
+                  actionColumnClass="min-w-[10rem]"
+                  autoColumnMaxWidth={280}
+                  responsiveColumnMinWidth={100}
+                  tightHorizontalSpacing
+                />
+              </div>
+            </div>
             <div className="mt-4 text-sm text-slate-500 dark:text-slate-400">Menampilkan {visibleRows.length} dari {activeCount} data</div>
           </Tab.Panel>)}
         </Tab.Panels>
@@ -854,23 +984,28 @@ const AutoFollowUp = () => {
           {[
             ["Siswa", selectedRow.student], ["Paket", selectedRow.package], ["Admin", selectedRow.admin], ["Pelatih", selectedRow.coach],
             ["Nomor WhatsApp", selectedRow.phone], ["Jadwal", `${selectedRow.day}, ${selectedRow.time} WIB`],
-            ["Terakhir Latihan", selectedRow.lastMeet], ["History Follow Up", selectedRow.followUp],
+            ["Terakhir Latihan", selectedRow.lastMeet],
           ].map(([label, value]) => <div key={label}>
             <div className="mb-1 text-xs text-slate-400">{label}</div>
             {label === "Nomor WhatsApp" ? <div className="flex items-center gap-2">
               <div className="text-sm font-medium text-slate-800 dark:text-slate-100">{value}</div>
-              <button
-                type="button"
-                onClick={() => handleCopyPhone(value)}
-                className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-slate-200 bg-white text-slate-500 shadow-sm transition hover:border-primary-300 hover:bg-primary-50 hover:text-primary-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
-                aria-label="Salin nomor WhatsApp"
-                title="Salin nomor WhatsApp"
-              >
-                <Icon icon="heroicons-outline:clipboard-document" width={16} />
-              </button>
+              <Tooltip placement="top" arrow content="Salin">
+                <button
+                  type="button"
+                  onClick={() => handleCopyPhone(value)}
+                  className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-slate-200 bg-white text-slate-500 shadow-sm transition hover:border-primary-300 hover:bg-primary-50 hover:text-primary-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500/50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
+                  aria-label="Salin nomor WhatsApp"
+                >
+                  <Icon icon="heroicons-outline:clipboard-document" width={16} />
+                </button>
+              </Tooltip>
             </div> : <div className="text-sm font-medium text-slate-800 dark:text-slate-100">{value}</div>}
           </div>)}
         </div>
+        {selectedRow.status !== "waiting" && <section aria-labelledby="follow-up-detail-history">
+          <h3 id="follow-up-detail-history" className="mb-2 text-sm font-semibold text-slate-800 dark:text-slate-100">History Follow Up</h3>
+          <FollowUpHistory entries={selectedRow.followUpHistory} />
+        </section>}
         <div className="flex justify-end border-t border-slate-100 pt-4 dark:border-slate-700">
           <button type="button" onClick={() => setSelectedRow(null)} className="btn btn-dark">Tutup</button>
         </div>
