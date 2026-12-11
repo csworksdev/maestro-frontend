@@ -233,7 +233,6 @@ const FollowUpHistory = ({ entries }) => entries.length ? (
           <Icon icon="heroicons-outline:clock" width={12} />
           {item.day}, {item.time}
         </span>
-        {item.note && <span className="whitespace-pre-wrap break-words [overflow-wrap:anywhere] text-left text-[11px] italic leading-4 text-slate-500 dark:text-slate-400">{item.note}</span>}
       </div>
     ))}
   </div>
