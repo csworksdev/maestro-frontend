@@ -26,6 +26,7 @@ beforeAll(() => {
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
+  vi.clearAllMocks();
 });
 
 const historyEntry = {
@@ -35,7 +36,7 @@ const historyEntry = {
   catatan: "Orang tua akan memberi kabar hari Jumat.",
 };
 
-const renderFollowUp = (key, status, followupStage, history = [historyEntry]) => {
+const setSocketRows = (key, status, followupStage, history, count = history.length) => {
   useAutoFollowUpSocket.mockReturnValue({
     dataByStatus: {
       [key]: [{
@@ -43,6 +44,7 @@ const renderFollowUp = (key, status, followupStage, history = [historyEntry]) =>
         student_name: "Alya Putri",
         status_followup: status,
         followup_stage: followupStage,
+        followup_number: count,
         history_followup: history,
       }],
     },
@@ -50,7 +52,13 @@ const renderFollowUp = (key, status, followupStage, history = [historyEntry]) =>
     loadingByStatus: {},
     refresh: vi.fn(),
   });
-  render(<Provider store={store}><AutoFollowUp /></Provider>);
+};
+
+const page = () => <Provider store={store}><AutoFollowUp /></Provider>;
+
+const renderFollowUp = (key, status, stage, history = [historyEntry], count) => {
+  setSocketRows(key, status, stage, history, count);
+  return render(page());
 };
 
 it("hides history in the Pending tab", async () => {
@@ -61,14 +69,14 @@ it("hides history in the Pending tab", async () => {
   expect(screen.queryByText("FU-1")).not.toBeInTheDocument();
 });
 
-it("hides the history column in FU 1 and records a follow-up immediately", async () => {
+it("shows the claim in FU 1 and records FU 2", async () => {
   recordAutoFollowUpAttempt.mockResolvedValueOnce({});
   const feedback = vi.spyOn(Swal, "fire").mockResolvedValue({});
-  renderFollowUp("followup-1", "in_progress", 1, []);
+  renderFollowUp("followup-1", "in_progress", 1);
   fireEvent.click(screen.getByRole("tab", { name: /^FU 1/ }));
 
   expect(await screen.findByText("Alya Putri")).toBeInTheDocument();
-  expect(screen.queryByText("History Follow Up")).not.toBeInTheDocument();
+  expect(screen.getByText("FU-1")).toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Follow Up" }));
 
   expect(recordAutoFollowUpAttempt).toHaveBeenCalledTimes(1);
@@ -77,7 +85,7 @@ it("hides the history column in FU 1 and records a follow-up immediately", async
   expect(feedback).toHaveBeenCalledWith(expect.objectContaining({
     toast: true,
     showConfirmButton: false,
-    text: "Follow up ke-1 berhasil dicatat.",
+    text: "Follow up ke-2 berhasil dicatat.",
   }));
 });
 
@@ -92,12 +100,63 @@ it.each([
   renderFollowUp(key, status, stage);
   fireEvent.click(screen.getByRole("tab", { name: new RegExp(`^${tab}`) }));
 
-  if (key !== "followup-1") expect(await screen.findByText("FU-1")).toBeInTheDocument();
+  expect(await screen.findByText("FU-1")).toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Detail Paket" }));
 
   const detail = within(await screen.findByRole("dialog"));
   expect(detail.getByText("FU-1")).toBeInTheDocument();
   expect(detail.getByText("Admin Alya")).toBeInTheDocument();
   expect(detail.getByText(/10\.30 WIB/)).toBeInTheDocument();
-  expect(detail.getByText("Orang tua akan memberi kabar hari Jumat.")).toBeInTheDocument();
+  expect(detail.queryByText("Perkiraan")).not.toBeInTheDocument();
+});
+
+it("labels estimated history in the table and detail", async () => {
+  renderFollowUp("hold", "hold", null, [{ ...historyEntry, is_estimated: true }]);
+  fireEvent.click(screen.getByRole("tab", { name: /^Menunggu Keputusan/ }));
+  expect(await screen.findByText("Perkiraan")).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Detail Paket" }));
+  expect(within(await screen.findByRole("dialog")).getByText("Perkiraan")).toBeInTheDocument();
+});
+
+it("uses the recorded number from the API when the displayed count is stale", async () => {
+  recordAutoFollowUpAttempt.mockResolvedValueOnce({ data: { followup_number: 3 } });
+  const feedback = vi.spyOn(Swal, "fire").mockResolvedValue({});
+  renderFollowUp("followup-1", "in_progress", 1);
+  fireEvent.click(screen.getByRole("tab", { name: /^FU 1/ }));
+  fireEvent.click(await screen.findByRole("button", { name: "Follow Up" }));
+
+  await waitFor(() => expect(feedback).toHaveBeenCalledWith(expect.objectContaining({
+    text: "Follow up ke-3 berhasil dicatat.",
+  })));
+});
+
+it("updates open order details when the socket supplies missing history", async () => {
+  const { rerender } = renderFollowUp("followup-2", "in_progress", undefined, [], 2);
+  fireEvent.click(screen.getByRole("tab", { name: /^FU 2/ }));
+  expect(await screen.findByText("Belum ada history")).toBeInTheDocument();
+  expect(screen.queryByText("FU-2")).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Detail Paket" }));
+  const detail = within(await screen.findByRole("dialog"));
+  expect(detail.getByText("Belum ada history")).toBeInTheDocument();
+
+  setSocketRows("followup-2", "in_progress", undefined, [
+    { ...historyEntry, is_estimated: true },
+    { ...historyEntry, sequence: 2, admin: "Admin Bima" },
+  ]);
+  rerender(page());
+
+  expect(detail.queryByText("Belum ada history")).not.toBeInTheDocument();
+  expect(detail.getByText("FU-1")).toBeInTheDocument();
+  expect(detail.getByText("FU-2")).toBeInTheDocument();
+  expect(detail.getByText("Admin Bima")).toBeInTheDocument();
+  expect(detail.getAllByText("Perkiraan")).toHaveLength(1);
+});
+
+it("shows all three attempts and disables further follow-ups in FU 3", async () => {
+  const history = [1, 2, 3].map((sequence) => ({ ...historyEntry, sequence }));
+  renderFollowUp("followup-3", "in_progress", 3, history);
+  fireEvent.click(screen.getByRole("tab", { name: /^FU 3/ }));
+
+  expect(await screen.findByRole("button", { name: "Maksimal 3x" })).toBeDisabled();
+  expect(screen.getAllByText(/^FU-\d$/).map((label) => label.textContent)).toEqual(["FU-1", "FU-2", "FU-3"]);
 });
