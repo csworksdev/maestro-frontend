@@ -21,6 +21,8 @@ import {
 import { getUsersAll } from "@/axios/userManagement/user";
 import { useAutoFollowUpSocket } from "@/hooks/useAutoFollowUpSocket";
 
+import Dashboard from "./Dashboard";
+
 const STATUSES = [
   { key: "waiting", label: "Menunggu", dataKey: "pending", rowStatus: "waiting" },
   { key: "followup1", label: "FU 1", dataKey: "followup-1", rowStatus: "followup" },
@@ -238,6 +240,7 @@ const FollowUpHistory = ({ entries }) => entries.length ? (
 ) : <span className="text-sm italic text-slate-400">Belum ada history</span>;
 
 const AutoFollowUp = () => {
+  const [showDashboard, setShowDashboard] = useState(false);
   const [selectedIndex, setSelectedIndex] = useState(0);
   const [query, setQuery] = useState("");
   const [selectedRowId, setSelectedRowId] = useState(null);
@@ -880,10 +883,15 @@ const AutoFollowUp = () => {
   ], [activeStatus, handleClaim, handleComplete, handleCopyPhone, handleCopyStudentName, handleDetail, handleEditNote, handleHold, handleRecordFollowUp, handleResume, processingIds, selectedStatus.key]);
 
   const hasLoadedActiveStatus = Object.prototype.hasOwnProperty.call(dataByStatus, selectedStatus.dataKey);
+  if (showDashboard) return <Dashboard onBack={() => setShowDashboard(false)} />;
   if (isLoading && !hasLoadedActiveStatus) return <Loading />;
 
   return <div className="grid grid-cols-1 justify-end">
-    <Card title="Follow Up">
+    <Card title="Follow Up" headerslot={
+      <button type="button" className="btn btn-sm btn-primary" onClick={() => setShowDashboard(true)}>
+        Dashboard
+      </button>
+    }>
       <div className="mb-5 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-5">
         {summaryCards.map((item) => (
           <div
