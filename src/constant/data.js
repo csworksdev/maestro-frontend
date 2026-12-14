@@ -262,12 +262,21 @@ export const menuTrainer = [
 export const menuAdminNew = [
   {
     isHeadr: true,
-    title: "Administrasi",
+    title: "Dashboard",
   },
   {
     title: "Dashboard Penjualan",
     icon: "heroicons-outline:chart-bar",
     link: "dashboard",
+  },
+  {
+    title: "Dashboard Follow Up",
+    icon: "heroicons-outline:presentation-chart-bar",
+    link: "dashboard-follow-up",
+  },
+  {
+    isHeadr: true,
+    title: "Administrasi",
   },
   {
     title: "Order",
@@ -283,11 +292,6 @@ export const menuAdminNew = [
     title: "Follow Up",
     icon: "heroicons-outline:chat-bubble-left-right",
     link: "follow-up",
-  },
-  {
-    title: "Dashboard Follow Up",
-    icon: "heroicons-outline:presentation-chart-bar",
-    link: "dashboard-follow-up",
   },
   // {
   //   title: "Pengajuan Izin",
