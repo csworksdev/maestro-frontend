@@ -33,7 +33,7 @@ const resolveFollowupStage = (row) => {
     Array.isArray(row?.attempts) ? row.attempts.length : null,
     0,
   ));
-  return Math.min(3, Math.max(1, (Number.isFinite(attemptCount) ? attemptCount : 0) + 1));
+  return Math.min(3, Math.max(1, Number.isFinite(attemptCount) ? attemptCount : 0));
 };
 
 const sendAllLists = (socket, page, pageSize) => LIST_REQUESTS.forEach(({ status, followupStage, requestId }) => {

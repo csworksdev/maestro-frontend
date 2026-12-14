@@ -61,14 +61,14 @@ it("hides history in the Pending tab", async () => {
   expect(screen.queryByText("FU-1")).not.toBeInTheDocument();
 });
 
-it("hides the history column in FU 1 and records a follow-up immediately", async () => {
+it("shows the claim in FU 1 and records FU 2", async () => {
   recordAutoFollowUpAttempt.mockResolvedValueOnce({});
   const feedback = vi.spyOn(Swal, "fire").mockResolvedValue({});
-  renderFollowUp("followup-1", "in_progress", 1, []);
+  renderFollowUp("followup-1", "in_progress", 1);
   fireEvent.click(screen.getByRole("tab", { name: /^FU 1/ }));
 
   expect(await screen.findByText("Alya Putri")).toBeInTheDocument();
-  expect(screen.queryByText("History Follow Up")).not.toBeInTheDocument();
+  expect(screen.getByText("FU-1")).toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Follow Up" }));
 
   expect(recordAutoFollowUpAttempt).toHaveBeenCalledTimes(1);
@@ -77,7 +77,7 @@ it("hides the history column in FU 1 and records a follow-up immediately", async
   expect(feedback).toHaveBeenCalledWith(expect.objectContaining({
     toast: true,
     showConfirmButton: false,
-    text: "Follow up ke-1 berhasil dicatat.",
+    text: "Follow up ke-2 berhasil dicatat.",
   }));
 });
 
@@ -92,12 +92,20 @@ it.each([
   renderFollowUp(key, status, stage);
   fireEvent.click(screen.getByRole("tab", { name: new RegExp(`^${tab}`) }));
 
-  if (key !== "followup-1") expect(await screen.findByText("FU-1")).toBeInTheDocument();
+  expect(await screen.findByText("FU-1")).toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Detail Paket" }));
 
   const detail = within(await screen.findByRole("dialog"));
   expect(detail.getByText("FU-1")).toBeInTheDocument();
   expect(detail.getByText("Admin Alya")).toBeInTheDocument();
   expect(detail.getByText(/10\.30 WIB/)).toBeInTheDocument();
-  expect(detail.getByText("Orang tua akan memberi kabar hari Jumat.")).toBeInTheDocument();
+  expect(detail.queryByText("Perkiraan")).not.toBeInTheDocument();
+});
+
+it("labels estimated history in the table and detail", async () => {
+  renderFollowUp("hold", "hold", null, [{ ...historyEntry, is_estimated: true }]);
+  fireEvent.click(screen.getByRole("tab", { name: /^Menunggu Keputusan/ }));
+  expect(await screen.findByText("Perkiraan")).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Detail Paket" }));
+  expect(within(await screen.findByRole("dialog")).getByText("Perkiraan")).toBeInTheDocument();
 });

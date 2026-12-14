@@ -128,7 +128,7 @@ const normalizeRow = (row, fallbackStatus, index) => {
   const explicitFollowUpStage = Number(firstValue(row?.followup_stage, row?.follow_up_stage, row?.stage));
   const followUpStage = [1, 2, 3].includes(explicitFollowUpStage)
     ? explicitFollowUpStage
-    : Math.min(3, Math.max(1, (Number(followUpCount) || 0) + 1));
+    : Math.min(3, Math.max(1, Number(followUpCount) || 0));
   const followUpDate = formatDate(firstValue(row?.progress_date, row?.follow_up_date, row?.followup_date, row?.next_follow_up_at, row?.follow_up_at, row?.claimed_at, row?.in_progress_date));
   const historySource = [row?.history_followup, row?.follow_up_history, row?.followup_history, row?.history, row?.attempts].find(Array.isArray) ?? [];
   const followUpHistory = historySource.map((item, historyIndex) => {
@@ -142,7 +142,7 @@ const normalizeRow = (row, fallbackStatus, index) => {
       date: formatDate(historyDate),
       day: formatFollowUpDay(historyDate),
       time: formatFollowUpTime(historyDate),
-      note: firstValue(item?.catatan, item?.note, item?.notes) ?? "",
+      estimated: item?.is_estimated === true,
     };
   });
   const studentId = firstValue(
@@ -182,7 +182,7 @@ const normalizeRow = (row, fallbackStatus, index) => {
     time: String(displayValue(row?.time, row?.schedule_time, row?.jam, schedule?.time, schedule?.jam)).replace(":", ".").slice(0, 5),
     followUp: followUpCount,
     followUpStage,
-    followUpHistory: followUpHistory.length ? followUpHistory : Number(followUpCount) > 0 ? [{ id: "current", number: followUpCount, adminId, admin: adminName, date: followUpDate }] : [],
+    followUpHistory,
     lastMeet: formatDate(firstValue(row?.latest_meet, row?.last_meeting, row?.last_meet, row?.last_session_at, row?.last_schedule_date, row?.in_progress_date, row?.completed_at)),
     followUpDate,
     note: firstValue(row?.note, row?.notes, row?.rejection_note, row?.reject_note, row?.catatan) ?? "",
@@ -224,10 +224,13 @@ const FollowUpHistory = ({ entries }) => entries.length ? (
   <div className="mx-auto divide-y divide-slate-100 overflow-hidden rounded-lg border border-slate-200 bg-slate-50/70 text-left dark:divide-slate-700 dark:border-slate-700 dark:bg-slate-800/50">
     {entries.map((item) => (
       <div key={item.id} className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 px-3 py-2.5">
-        <span className={`${item.note ? "row-span-4" : "row-span-3"} inline-flex h-7 min-w-[2.25rem] items-center justify-center rounded-md bg-primary-500/10 px-2 text-xs font-bold text-primary-600 dark:text-primary-300`}>
+        <span className="row-span-3 inline-flex h-7 min-w-[2.25rem] items-center justify-center rounded-md bg-primary-500/10 px-2 text-xs font-bold text-primary-600 dark:text-primary-300">
           FU-{item.number}
         </span>
-        <span className="truncate text-xs font-semibold text-slate-700 dark:text-slate-200">{item.admin}</span>
+        <span className="flex min-w-0 flex-wrap items-center gap-x-2 text-xs font-semibold text-slate-700 dark:text-slate-200">
+          <span className="truncate">{item.admin}</span>
+          {item.estimated && <span className="text-xs text-amber-700 dark:text-amber-300" title="Berdasarkan PIC dan tanggal klaim">Perkiraan</span>}
+        </span>
         <span className="text-[11px] text-slate-500 dark:text-slate-400">{item.date}</span>
         <span className="flex items-center gap-1 text-[11px] font-medium text-slate-500 dark:text-slate-400">
           <Icon icon="heroicons-outline:clock" width={12} />
@@ -241,7 +244,7 @@ const FollowUpHistory = ({ entries }) => entries.length ? (
 const AutoFollowUp = () => {
   const [selectedIndex, setSelectedIndex] = useState(0);
   const [query, setQuery] = useState("");
-  const [selectedRow, setSelectedRow] = useState(null);
+  const [selectedRowId, setSelectedRowId] = useState(null);
   const [pageIndex, setPageIndex] = useState(0);
   const [pageSize, setPageSize] = useState(10);
   const [processingIds, setProcessingIds] = useState({});
@@ -291,6 +294,7 @@ const AutoFollowUp = () => {
       admin: adminNames[adminKey] ?? "Nama admin tidak tersedia",
     };
   }), [adminNames, localNotes, socketData]);
+  const selectedRow = rows.find((row) => row.id === selectedRowId);
   const activeStatus = selectedStatus.rowStatus;
 
   const counts = useMemo(() => Object.fromEntries(
@@ -396,11 +400,11 @@ const AutoFollowUp = () => {
       showLoadingToast("Sedang memproses", "Mohon tunggu, permintaan Anda sedang diproses.");
     }
     try {
-      await action(row.orderId);
+      const response = await action(row.orderId);
       await showToast({
         icon: "success",
         title: "Berhasil",
-        text: successMessage,
+        text: typeof successMessage === "function" ? successMessage(response?.data) : successMessage,
         timer: 1500,
       });
       refresh();
@@ -437,7 +441,7 @@ const AutoFollowUp = () => {
     );
   }, [runMutation]);
 
-  const handleDetail = useCallback((row) => setSelectedRow(row), []);
+  const handleDetail = useCallback((row) => setSelectedRowId(row.id), []);
 
   const handleCopyPhone = useCallback(async (phone) => {
     try {
@@ -497,7 +501,7 @@ const AutoFollowUp = () => {
     await runMutation(
       row,
       recordAutoFollowUpAttempt,
-      `Follow up ke-${followUpTotal + 1} berhasil dicatat.`,
+      (data) => `Follow up ke-${data?.followup_number ?? followUpTotal + 1} berhasil dicatat.`,
       { showLoading: false },
     );
   }, [runMutation]);
@@ -738,7 +742,7 @@ const AutoFollowUp = () => {
         </div>
       ),
     },
-    ...(activeStatus !== "waiting" && selectedStatus.key !== "followup1" ? [{
+    ...(activeStatus !== "waiting" ? [{
       Header: "History Follow Up",
       accessor: "followUpHistory",
       minWidth: 260,
@@ -973,7 +977,7 @@ const AutoFollowUp = () => {
       </Tab.Group>
     </Card>
 
-    <Modal activeModal={Boolean(selectedRow)} onClose={() => setSelectedRow(null)} title="Detail Follow Up" centered className="max-w-lg">
+    <Modal activeModal={Boolean(selectedRow)} onClose={() => setSelectedRowId(null)} title="Detail Follow Up" centered className="max-w-lg">
       {selectedRow && <div className="space-y-6">
         <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
           {[
@@ -1002,7 +1006,7 @@ const AutoFollowUp = () => {
           <FollowUpHistory entries={selectedRow.followUpHistory} />
         </section>}
         <div className="flex justify-end border-t border-slate-100 pt-4 dark:border-slate-700">
-          <button type="button" onClick={() => setSelectedRow(null)} className="btn btn-dark">Tutup</button>
+          <button type="button" onClick={() => setSelectedRowId(null)} className="btn btn-dark">Tutup</button>
         </div>
       </div>}
     </Modal>
