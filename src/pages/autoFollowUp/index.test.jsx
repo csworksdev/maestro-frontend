@@ -110,12 +110,17 @@ it.each([
   expect(detail.queryByText("Perkiraan")).not.toBeInTheDocument();
 });
 
-it("labels estimated history in the table and detail", async () => {
+it("keeps legacy history visible without an estimate label in the table and detail", async () => {
   renderFollowUp("hold", "hold", null, [{ ...historyEntry, is_estimated: true }]);
   fireEvent.click(screen.getByRole("tab", { name: /^Menunggu Keputusan/ }));
-  expect(await screen.findByText("Perkiraan")).toBeInTheDocument();
+  expect(await screen.findByText("Admin Alya")).toBeInTheDocument();
+  expect(screen.getByText("FU-1")).toBeInTheDocument();
+  expect(screen.queryByText("Perkiraan")).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Detail Paket" }));
-  expect(within(await screen.findByRole("dialog")).getByText("Perkiraan")).toBeInTheDocument();
+  const detail = within(await screen.findByRole("dialog"));
+  expect(detail.getByText("Admin Alya")).toBeInTheDocument();
+  expect(detail.getByText(/10\.30 WIB/)).toBeInTheDocument();
+  expect(detail.queryByText("Perkiraan")).not.toBeInTheDocument();
 });
 
 it("uses the recorded number from the API when the displayed count is stale", async () => {
@@ -149,7 +154,7 @@ it("updates open order details when the socket supplies missing history", async 
   expect(detail.getByText("FU-1")).toBeInTheDocument();
   expect(detail.getByText("FU-2")).toBeInTheDocument();
   expect(detail.getByText("Admin Bima")).toBeInTheDocument();
-  expect(detail.getAllByText("Perkiraan")).toHaveLength(1);
+  expect(detail.queryByText("Perkiraan")).not.toBeInTheDocument();
 });
 
 it("shows all three attempts and disables further follow-ups in FU 3", async () => {

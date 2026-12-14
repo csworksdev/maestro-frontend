@@ -142,7 +142,6 @@ const normalizeRow = (row, fallbackStatus, index) => {
       date: formatDate(historyDate),
       day: formatFollowUpDay(historyDate),
       time: formatFollowUpTime(historyDate),
-      estimated: item?.is_estimated === true,
     };
   });
   const studentId = firstValue(
@@ -227,10 +226,7 @@ const FollowUpHistory = ({ entries }) => entries.length ? (
         <span className="row-span-3 inline-flex h-7 min-w-[2.25rem] items-center justify-center rounded-md bg-primary-500/10 px-2 text-xs font-bold text-primary-600 dark:text-primary-300">
           FU-{item.number}
         </span>
-        <span className="flex min-w-0 flex-wrap items-center gap-x-2 text-xs font-semibold text-slate-700 dark:text-slate-200">
-          <span className="truncate">{item.admin}</span>
-          {item.estimated && <span className="text-xs text-amber-700 dark:text-amber-300" title="Berdasarkan PIC dan tanggal klaim">Perkiraan</span>}
-        </span>
+        <span className="truncate text-xs font-semibold text-slate-700 dark:text-slate-200">{item.admin}</span>
         <span className="text-[11px] text-slate-500 dark:text-slate-400">{item.date}</span>
         <span className="flex items-center gap-1 text-[11px] font-medium text-slate-500 dark:text-slate-400">
           <Icon icon="heroicons-outline:clock" width={12} />
