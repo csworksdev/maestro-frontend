@@ -1,11 +1,12 @@
 import React, { useState } from "react";
+import ActivityChart from "./ActivityChart";
 import Card from "@/components/ui/Card";
 import { useDashboard, usePeriod } from "./useDashboard";
 
 const metrics = [
-  { key: "followups", bar: "bg-primary-500", label: "Follow Up", color: "text-primary-600 dark:text-primary-400" },
-  { key: "renewed", bar: "bg-emerald-500", label: "Perpanjang", color: "text-emerald-600 dark:text-emerald-400" },
-  { key: "rejected", bar: "bg-rose-500", label: "Menolak", color: "text-rose-600 dark:text-rose-400" },
+  { key: "followups", fill: "#4669fa", label: "Follow Up", color: "text-primary-600 dark:text-primary-400" },
+  { key: "renewed", fill: "#10b981", label: "Perpanjang", color: "text-emerald-600 dark:text-emerald-400" },
+  { key: "rejected", fill: "#f43f5e", label: "Menolak", color: "text-rose-600 dark:text-rose-400" },
 ];
 
 const picKey = (row) => row.pic_id ?? "unassigned";
@@ -20,35 +21,6 @@ const periods = [
 const displayDate = (date) => new Date(date).toLocaleDateString("id-ID", {
   timeZone: "Asia/Jakarta", day: "numeric", month: "short", year: "numeric",
 });
-
-const AdminChart = ({ rows }) => {
-  const maximum = Math.max(0, ...rows.flatMap((row) => metrics.map(({ key }) => row[key])));
-  return <figure aria-label="Grafik aktivitas per admin" className="rounded-xl border border-slate-200 p-4 dark:border-slate-700">
-    <figcaption className="mb-4 flex flex-wrap items-center justify-between gap-3">
-      <span className="font-semibold">Aktivitas per admin</span>
-      <span className="flex flex-wrap gap-3 text-xs">
-        {metrics.map(({ key, label, bar }) => <span key={key} className="flex items-center gap-1.5">
-          <span className={`h-2.5 w-2.5 rounded-sm ${bar}`} />{label}
-        </span>)}
-      </span>
-    </figcaption>
-    {maximum === 0 ? <p className="py-6 text-center">Belum ada aktivitas pada periode ini.</p> :
-      <div className="max-h-96 divide-y divide-slate-100 overflow-y-auto pr-2 dark:divide-slate-700">
-        {rows.map((row) => <div key={picKey(row)} className="grid items-center gap-2 py-3 sm:grid-cols-[10rem_1fr]">
-          <span className="break-words font-medium">{row.name}</span>
-          <div className="space-y-1">
-            {metrics.map(({ key, bar, label }) => <div key={key} className="flex items-center gap-2 text-xs">
-              <span className="sr-only">{label}</span>
-              <div className="h-2.5 flex-1 rounded-sm bg-slate-100 dark:bg-slate-700" title={label}>
-                <div className={`h-full rounded-sm ${bar}`} style={{ width: `${100 * row[key] / maximum}%` }} />
-              </div>
-              <span className="w-12 text-right tabular-nums">{format(row[key])}</span>
-            </div>)}
-          </div>
-        </div>)}
-      </div>}
-  </figure>;
-};
 
 const Dashboard = () => {
   const [period, setPeriod] = useState("today");
@@ -111,7 +83,7 @@ const Dashboard = () => {
               </div>
             ))}
           </dl>
-          <AdminChart rows={visible} />
+          <ActivityChart rows={visible} start={start} end={end} metrics={metrics} />
           <div className="overflow-x-auto rounded-lg border border-slate-200 dark:border-slate-700">
             <table aria-label="Rekap per admin" className="w-full whitespace-nowrap text-right tabular-nums">
               <thead className="bg-slate-100 dark:bg-slate-900">
