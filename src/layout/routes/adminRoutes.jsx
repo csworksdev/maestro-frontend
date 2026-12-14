@@ -169,6 +169,7 @@ const AdminRoutes = () => {
         }
       >
         <Route index element={<Navigate to="order" replace />} />
+        <Route path="notifications" element={<NotificationPage />} />
         <Route path="dashboard">
           //#region Dashboar operasional
           {/* <Route element={<Dashboard />} /> */}

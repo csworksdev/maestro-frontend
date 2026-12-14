@@ -231,7 +231,7 @@ const FinanceRoutes = () => {
           />
           <Route path="balance" element={<XenditBalance />} />
         </Route>
-        <Route index path="notifications" element={<NotificationPage />} />
+        <Route path="notifications" element={<NotificationPage />} />
         <Route path="role-menu" element={<RoleMenuBuilder />} />
         <Route path="role-user">
           <Route index element={<RoleUser />} />

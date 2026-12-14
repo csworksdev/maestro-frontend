@@ -11,7 +11,7 @@ import {
 const getMenuByRole = (role = "") => {
   switch (role) {
     case "Admin":
-      return [...menuAdminNew];
+      return menuAdminNew.filter((item) => item.link !== "blogs");
     case "Finance":
       return [...menuFinance];
     case "Coach":
