@@ -172,7 +172,7 @@ const OpxRoutes = () => {
             element={<RekruitmenDetail />}
           />
         </Route>
-        <Route index path="notifications" element={<NotificationPage />} />
+        <Route path="notifications" element={<NotificationPage />} />
         <Route path="*" element={<ErrorPage />} />
       </Route>
     </Routes>

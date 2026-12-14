@@ -112,7 +112,7 @@ const ChiefRoutes = () => {
         <Route path="finance/expense" element={<ExpensePage />} />
         <Route path="finance/expense/add" element={<ExpenseAddPage />} />
         <Route path="finance/expense/edit" element={<ExpenseEditPage />} />
-        <Route index path="notifications" element={<NotificationPage />} />
+        <Route path="notifications" element={<NotificationPage />} />
         <Route path="role-menu" element={<RoleMenuBuilder />} />
         <Route path="role-user">
           <Route index element={<RoleUser />} />

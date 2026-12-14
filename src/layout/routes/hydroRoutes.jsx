@@ -175,7 +175,7 @@ const HydroRoutes = () => {
           <Route path="add" element={<EditTrainer />} />
           <Route path="Edit" element={<EditTrainer />} />
         </Route>
-        <Route index path="notifications" element={<NotificationPage />} />
+        <Route path="notifications" element={<NotificationPage />} />
         <Route path="role-menu" element={<RoleMenuBuilder />} />
         <Route path="role-user">
           <Route index element={<RoleUser />} />
