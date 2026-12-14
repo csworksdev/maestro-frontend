@@ -31,3 +31,6 @@ export const completeAutoFollowUp = (orderId, isRenew) =>
 export const deleteAutoFollowUp = (orderId) =>
   axiosConfig.delete(buildAutoFollowUpPath(orderId));
 
+
+export const getAutoFollowUpDashboard = (params, signal) =>
+  axiosConfig.get("/admin/auto-followup/v2/dashboard/", { params, signal });

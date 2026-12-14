@@ -30,6 +30,7 @@ const EditOrder = lazy(() => import("@/pages/order/active/edit"));
 const DetailOrder = lazy(() => import("@/pages/order/active/detail"));
 const CekJadwal = lazy(() => import("@/pages/order/cekJadwal/cekJadwal"));
 const Broadcast = lazy(() => import("@/pages/broadcast"));
+const FollowUpDashboard = lazy(() => import("@/pages/autoFollowUp/Dashboard"));
 const AutoFollowUp = lazy(() => import("@/pages/autoFollowUp"));
 
 // Xendit
@@ -124,6 +125,7 @@ const routeAliases = [
   { path: "order/expired", element: <OrderExpired /> },
   { path: "order/waitinglist", element: <Waitinglist /> },
   { path: "cek-jadwal", element: <CekJadwal /> },
+  { path: "dashboard-follow-up", element: <FollowUpDashboard /> },
   { path: "follow-up", element: <AutoFollowUp /> },
   { path: "broadcast", element: <Broadcast /> },
   { path: "xendit/transaction", element: <XenditTransaction /> },
@@ -218,6 +220,7 @@ const AdminRoutes = () => {
         <Route path="cek-jadwal">
           <Route index element={<CekJadwal />} />
         </Route>
+        <Route path="dashboard-follow-up" element={<FollowUpDashboard />} />
         <Route path="follow-up" element={<AutoFollowUp />} />
         <Route path="broadcast">
           <Route index element={<Broadcast />} />
