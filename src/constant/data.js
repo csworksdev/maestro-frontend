@@ -284,6 +284,11 @@ export const menuAdminNew = [
     icon: "heroicons-outline:chat-bubble-left-right",
     link: "follow-up",
   },
+  {
+    title: "Dashboard Follow Up",
+    icon: "heroicons-outline:presentation-chart-bar",
+    link: "dashboard-follow-up",
+  },
   // {
   //   title: "Pengajuan Izin",
   //   icon: "heroicons-outline:queue-list",

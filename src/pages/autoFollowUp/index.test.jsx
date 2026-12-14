@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import { Provider } from "react-redux";
 import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import Swal from "sweetalert2";
-import { getAutoFollowUpDashboard, recordAutoFollowUpAttempt } from "@/axios/autoFollowUp";
+import { recordAutoFollowUpAttempt } from "@/axios/autoFollowUp";
 import { useAutoFollowUpSocket } from "@/hooks/useAutoFollowUpSocket";
 import store from "@/store";
 import AutoFollowUp from "./index";
@@ -12,7 +12,6 @@ vi.mock("@/hooks/useAutoFollowUpSocket", () => ({ useAutoFollowUpSocket: vi.fn()
 vi.mock("@/axios/userManagement/user", () => ({ getUsersAll: async () => ({ data: [] }) }));
 vi.mock("@/axios/autoFollowUp", async (importOriginal) => ({
   ...await importOriginal(),
-  getAutoFollowUpDashboard: vi.fn(),
   recordAutoFollowUpAttempt: vi.fn(),
 }));
 
@@ -165,31 +164,4 @@ it("shows all three attempts and disables further follow-ups in FU 3", async () 
 
   expect(await screen.findByRole("button", { name: "Maksimal 3x" })).toBeDisabled();
   expect(screen.getAllByText(/^FU-\d$/).map((label) => label.textContent)).toEqual(["FU-1", "FU-2", "FU-3"]);
-});
-
-it("filters dashboard totals by PIC and requests the selected WIB dates", async () => {
-  getAutoFollowUpDashboard.mockResolvedValue({ data: [
-    { pic_id: "a", name: "Alya", followups: 5, renewed: 2, rejected: 1 },
-    { pic_id: "b", name: "Budi", followups: 3, renewed: 0, rejected: 2 },
-  ] });
-  renderFollowUp("pending", "pending");
-  fireEvent.click(screen.getByRole("button", { name: "Dashboard" }));
-  const table = await screen.findByRole("table", { name: "Rekap per admin" });
-  expect(within(table).getByText("Budi")).toBeInTheDocument();
-  const totals = () => screen.getAllByRole("definition").map((cell) => cell.textContent);
-  expect(totals()).toEqual(["8", "2", "3"]);
-  fireEvent.change(screen.getByLabelText("PIC"), { target: { value: "a" } });
-  expect(within(table).queryByText("Budi")).not.toBeInTheDocument();
-  expect(totals()).toEqual(["5", "2", "1"]);
-  fireEvent.change(screen.getByLabelText("Dari tanggal"), { target: { value: "2026-01-10" } });
-  fireEvent.change(screen.getByLabelText("Sampai tanggal"), { target: { value: "2026-01-09" } });
-  expect(screen.getByRole("alert")).toBeInTheDocument();
-  fireEvent.change(screen.getByLabelText("Sampai tanggal"), { target: { value: "2026-01-10" } });
-  await screen.findByRole("table", { name: "Rekap per admin" });
-  expect(getAutoFollowUpDashboard).toHaveBeenLastCalledWith(
-    { start_date: "2026-01-10", end_date: "2026-01-10" }, expect.anything(),
-  );
-  expect(totals()).toEqual(["5", "2", "1"]);
-  fireEvent.click(screen.getByRole("button", { name: "Kembali ke daftar" }));
-  expect(await screen.findByText("Alya Putri")).toBeInTheDocument();
 });
