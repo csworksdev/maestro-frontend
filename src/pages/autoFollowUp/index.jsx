@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { Tab } from "@headlessui/react";
 import Swal from "sweetalert2";
 import { showLoadingToast, showToast } from "@/utils/showToast";
+import OrderMeetings from "@/components/OrderMeetings";
 import Card from "@/components/ui/Card";
 import Icon from "@/components/ui/Icon";
 import Modal from "@/components/ui/Modal";
@@ -182,6 +183,8 @@ const normalizeRow = (row, fallbackStatus, index) => {
     followUp: followUpCount,
     followUpStage,
     followUpHistory,
+    productName: displayValue(row?.product_name, order?.product_name),
+    meetings: row?.meetings ?? [],
     lastMeet: formatDate(firstValue(row?.latest_meet, row?.last_meeting, row?.last_meet, row?.last_session_at, row?.last_schedule_date, row?.in_progress_date, row?.completed_at)),
     followUpDate,
     note: firstValue(row?.note, row?.notes, row?.rejection_note, row?.reject_note, row?.catatan) ?? "",
@@ -727,6 +730,7 @@ const AutoFollowUp = () => {
         </div>
       ),
     },
+    { Header: "Nama Produk", accessor: "productName", minWidth: 160 },
     {
       Header: "Jadwal",
       accessor: "schedule",
@@ -744,7 +748,12 @@ const AutoFollowUp = () => {
       minWidth: 260,
       Cell: ({ cell }) => <FollowUpHistory entries={cell.value} />,
     }] : []),
-    { Header: "Terakhir Latihan", accessor: "lastMeet", minWidth: 140 },
+    {
+      Header: "Pertemuan",
+      accessor: "meetings",
+      minWidth: 200,
+      Cell: ({ cell }) => <OrderMeetings meetings={cell.value} />,
+    },
     ...(activeStatus === "followup" ? [{ Header: "Tanggal Follow Up", accessor: "followUpDate", minWidth: 140 }] : []),
     ...(["hold", "rejected"].includes(activeStatus) ? [{
       Header: "Catatan",

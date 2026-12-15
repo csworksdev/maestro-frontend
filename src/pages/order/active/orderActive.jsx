@@ -17,7 +17,7 @@ import TableAction from "@/components/globals/table/tableAction";
 import Modal from "@/components/ui/Modal";
 import DetailOrder from "./detail";
 import { Icon } from "@iconify/react";
-import Tooltip from "@/components/ui/Tooltip";
+import OrderMeetings from "@/components/OrderMeetings";
 import { DateTime } from "luxon";
 import { toProperCase } from "@/utils";
 import EditModal from "./editModal";
@@ -608,83 +608,7 @@ const OrderActive = ({ is_finished = null }) => {
       accessor: "detail",
       id: "detail",
       width: 200,
-      Cell: (row) => {
-        let data = row?.cell?.value;
-        const unique = [
-          ...data.reduce((a, c) => a.set(c.meet, c), new Map()).values(),
-        ];
-
-        return (
-          <div className="flex flex-col">
-            {unique
-              .sort((a, b) => a.meet - b.meet)
-              .map((item, index) => (
-                <div
-                  className="flex flex-row text-center justify-center text-nowrap items-center gap-1"
-                  key={index}
-                >
-                  {item.real_date !== null ? (
-                    <>
-                      <span>
-                        {item.meet}. {item.real_date}
-                      </span>
-                      <span>
-                        {item.is_presence ? (
-                          <Tooltip
-                            placement="top"
-                            arrow
-                            content={"Sudah Absen"}
-                          >
-                            <div
-                              className={`w-full border-b border-b-gray-500 border-opacity-10 py-2 text-sm last:mb-0 cursor-pointer 
-                      first:rounded-t last:rounded-b flex space-x-2 items-center rtl:space-x-reverse
-                    `}
-                              key={index}
-                            >
-                              <span className="text-base">
-                                <Icon
-                                  icon="heroicons-outline:check"
-                                  color="green"
-                                  style={{ height: "20px", width: "20px" }}
-                                />
-                              </span>
-                            </div>
-                          </Tooltip>
-                        ) : null}
-                      </span>
-                      <span>
-                        {item.is_paid ? (
-                          <Tooltip
-                            placement="top"
-                            arrow
-                            content={"Sudah dibayar"}
-                          >
-                            <div
-                              className={`w-full border-b border-b-gray-500 border-opacity-10 py-2 text-sm last:mb-0 cursor-pointer 
-                        first:rounded-t last:rounded-b flex space-x-2 items-center rtl:space-x-reverse
-                      `}
-                              key={index}
-                            >
-                              <span className="text-base">
-                                <Icon
-                                  icon="heroicons-outline:currency-dollar"
-                                  color="green"
-                                  style={{ height: "20px", width: "20px" }}
-                                />
-                              </span>
-                            </div>
-                          </Tooltip>
-                        ) : null}
-                      </span>
-                    </>
-                  ) : (
-                    "[...]"
-                  )}
-                </div>
-              ))}
-          </div>
-        );
-      },
+      Cell: ({ cell }) => <OrderMeetings meetings={cell.value} />,
     },
     {
       Header: "action",
