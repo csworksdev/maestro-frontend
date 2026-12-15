@@ -17,7 +17,7 @@ import TableAction from "@/components/globals/table/tableAction";
 import Modal from "@/components/ui/Modal";
 import DetailOrder from "./detail";
 import { Icon } from "@iconify/react";
-import OrderMeetings from "@/components/OrderMeetings";
+import { orderMeetingsColumn } from "@/components/OrderMeetings";
 import { DateTime } from "luxon";
 import { toProperCase } from "@/utils";
 import EditModal from "./editModal";
@@ -603,13 +603,7 @@ const OrderActive = ({ is_finished = null }) => {
         return <span>{row?.cell?.value}</span>;
       },
     },
-    {
-      Header: "Pertemuan",
-      accessor: "detail",
-      id: "detail",
-      width: 200,
-      Cell: ({ cell }) => <OrderMeetings meetings={cell.value} />,
-    },
+    orderMeetingsColumn("detail"),
     {
       Header: "action",
       accessor: "action",

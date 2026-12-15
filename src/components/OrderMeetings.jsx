@@ -4,9 +4,15 @@ import Tooltip from "@/components/ui/Tooltip";
 
 const MeetingStatus = ({ label, icon }) => (
   <Tooltip placement="top" arrow content={label}>
-    <span className="flex items-center py-2" role="img" aria-label={label}>
-      <Icon icon={icon} color="green" width={20} height={20} />
-    </span>
+    <div
+      className="w-full border-b border-b-gray-500 border-opacity-10 py-2 text-sm last:mb-0 cursor-pointer first:rounded-t last:rounded-b flex space-x-2 items-center rtl:space-x-reverse"
+      role="img"
+      aria-label={label}
+    >
+      <span className="text-base">
+        <Icon icon={icon} color="green" style={{ height: "20px", width: "20px" }} />
+      </span>
+    </div>
   </Tooltip>
 );
 
@@ -17,12 +23,12 @@ export default function OrderMeetings({ meetings }) {
   return (
     <div className="flex flex-col">
       {[...unique.values()].sort((a, b) => a.meet - b.meet).map((item) => (
-        <div key={item.meet} className="flex items-center justify-center gap-1 whitespace-nowrap">
+        <div key={item.meet} className="flex flex-row text-center justify-center text-nowrap items-center gap-1">
           {item.real_date ? (
             <>
               <span>{item.meet}. {item.real_date}</span>
-              {item.is_presence && <MeetingStatus label="Sudah Absen" icon="heroicons-outline:check" />}
-              {item.is_paid && <MeetingStatus label="Sudah dibayar" icon="heroicons-outline:currency-dollar" />}
+              <span>{item.is_presence && <MeetingStatus label="Sudah Absen" icon="heroicons-outline:check" />}</span>
+              <span>{item.is_paid && <MeetingStatus label="Sudah dibayar" icon="heroicons-outline:currency-dollar" />}</span>
             </>
           ) : "[...]"}
         </div>
@@ -30,3 +36,13 @@ export default function OrderMeetings({ meetings }) {
     </div>
   );
 }
+
+export const orderMeetingsColumn = (accessor) => ({
+  Header: "Pertemuan",
+  accessor,
+  width: 200,
+  maxWidth: 320,
+  tightHorizontalSpacing: false,
+  bodyCellAlign: "left",
+  Cell: ({ cell }) => <OrderMeetings meetings={cell.value} />,
+});

@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { Tab } from "@headlessui/react";
 import Swal from "sweetalert2";
 import { showLoadingToast, showToast } from "@/utils/showToast";
-import OrderMeetings from "@/components/OrderMeetings";
+import { orderMeetingsColumn } from "@/components/OrderMeetings";
 import Card from "@/components/ui/Card";
 import Icon from "@/components/ui/Icon";
 import Modal from "@/components/ui/Modal";
@@ -748,12 +748,7 @@ const AutoFollowUp = () => {
       minWidth: 260,
       Cell: ({ cell }) => <FollowUpHistory entries={cell.value} />,
     }] : []),
-    {
-      Header: "Pertemuan",
-      accessor: "meetings",
-      minWidth: 200,
-      Cell: ({ cell }) => <OrderMeetings meetings={cell.value} />,
-    },
+    orderMeetingsColumn("meetings"),
     ...(activeStatus === "followup" ? [{ Header: "Tanggal Follow Up", accessor: "followUpDate", minWidth: 140 }] : []),
     ...(["hold", "rejected"].includes(activeStatus) ? [{
       Header: "Catatan",
