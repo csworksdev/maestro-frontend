@@ -4,6 +4,7 @@ import { Provider } from "react-redux";
 import { afterEach, expect, it } from "vitest";
 import store from "@/store";
 import Table from "./table";
+import { orderMeetingsColumn } from "@/components/OrderMeetings";
 import TableXendit from "./tableXendit";
 
 afterEach(cleanup);
@@ -71,4 +72,29 @@ it("keeps the Xendit table wider than a mobile viewport inside its scroll area",
   expect(scrollArea).toHaveClass("overflow-x-auto");
   expect(scrollArea.querySelector("table")).toHaveClass("table-auto");
   expect(scrollArea.querySelector("table")).toHaveStyle("min-width: 640px");
+});
+
+it("renders the same meeting header and cells in Order and Follow Up", () => {
+  const meetings = [
+    { meet: 1, real_date: "2026-12-02", is_presence: true, is_paid: true },
+    { meet: 2, real_date: null },
+  ];
+  const renderColumn = (accessor, props) => (
+    <Provider store={store}>
+      <Table
+        {...props}
+        isAction={false}
+        listData={{ count: 1, results: [{ [accessor]: meetings }] }}
+        listColumn={[orderMeetingsColumn(accessor)]}
+      />
+    </Provider>
+  );
+  const { rerender } = render(renderColumn("detail", {}));
+  const header = screen.getByRole("columnheader", { name: "Pertemuan" }).outerHTML;
+  const cell = screen.getByText("1. 2026-12-02").closest("td").outerHTML;
+  rerender(renderColumn("meetings", {
+    tightHorizontalSpacing: true, autoColumnMaxWidth: 280, bodyCellAlign: "center",
+  }));
+  expect(screen.getByRole("columnheader", { name: "Pertemuan" }).outerHTML).toEqual(header);
+  expect(screen.getByText("1. 2026-12-02").closest("td").outerHTML).toEqual(cell);
 });

@@ -155,18 +155,18 @@ const Table = ({
       (isCheckbox ? selectionColumnWidth : 0),
   );
 
-  const headerDensityClass = fitToContainer
+  const headerDensityClass = (tight = tightHorizontalSpacing) => fitToContainer
     ? "text-[11px] !px-2 !py-3"
     : density === "compact"
-      ? `text-[11px] ${tightHorizontalSpacing ? "!px-2" : "!px-3"} !py-3`
-      : `text-xs ${tightHorizontalSpacing ? "!px-3" : "!px-4"} !py-4`;
-  const cellDensityClass = fitToContainer
+      ? `text-[11px] ${tight ? "!px-2" : "!px-3"} !py-3`
+      : `text-xs ${tight ? "!px-3" : "!px-4"} !py-4`;
+  const cellDensityClass = (tight = tightHorizontalSpacing) => fitToContainer
     ? "text-xs !px-2 !py-3"
     : density === "compact"
-      ? `text-xs ${tightHorizontalSpacing ? "!px-2" : "!px-3"} !py-2.5`
-      : `text-sm ${tightHorizontalSpacing ? "!px-3" : "!px-4"} !py-4`;
-  const bodyCellAlignClass =
-    bodyCellAlign === "center" ? "text-center" : "text-left";
+      ? `text-xs ${tight ? "!px-2" : "!px-3"} !py-2.5`
+      : `text-sm ${tight ? "!px-3" : "!px-4"} !py-4`;
+  const bodyCellAlignClass = (align = bodyCellAlign) =>
+    align === "center" ? "text-center" : "text-left";
   const bodyCellSpacingClass =
     !fitToContainer && density === "comfortable"
       ? comfortableBodyCellClassName
@@ -377,7 +377,7 @@ const Table = ({
     >
       {fixed ? (
         <th
-          className={`table-th text-center text-nowrap bg-slate-50 dark:bg-slate-900 ${headerDensityClass}`}
+          className={`table-th text-center text-nowrap bg-slate-50 dark:bg-slate-900 ${headerDensityClass()}`}
         >
           {headerGroup.headers.find(isActionColumn)?.render("Header")}
         </th>
@@ -400,7 +400,7 @@ const Table = ({
               <th
                 {...col.getHeaderProps(col.getSortByToggleProps())}
                 style={col.autoWidthStyle}
-                className={`table-th whitespace-normal break-words text-center bg-slate-50 dark:bg-slate-900 ${headerDensityClass} ${
+                className={`table-th whitespace-normal break-words text-center bg-slate-50 dark:bg-slate-900 ${headerDensityClass(col.tightHorizontalSpacing)} ${
                   col.canSort
                     ? "cursor-pointer select-none hover:text-slate-900 dark:hover:text-slate-100"
                     : ""
@@ -447,7 +447,7 @@ const Table = ({
       >
       {fixed ? (
           <td
-            className={`table-td text-nowrap align-middle ${cellDensityClass} ${bodyCellSpacingClass}`}
+            className={`table-td text-nowrap align-middle ${cellDensityClass()} ${bodyCellSpacingClass}`}
           >
             {row.cells.find((cell) => isActionColumn(cell.column))?.render("Cell")}
           </td>
@@ -462,7 +462,7 @@ const Table = ({
                   ...cell.column.autoWidthStyle,
                   textTransform: "none",
                 }}
-                className={`table-td whitespace-normal break-words align-middle transition-colors ${cellDensityClass} ${bodyCellAlignClass} ${bodyCellSpacingClass}`}
+                className={`table-td whitespace-normal break-words align-middle transition-colors ${cellDensityClass(cell.column.tightHorizontalSpacing)} ${bodyCellAlignClass(cell.column.bodyCellAlign)} ${bodyCellSpacingClass}`}
               >
                 <div
                   className="max-w-full whitespace-normal break-words"

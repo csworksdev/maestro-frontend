@@ -42,6 +42,12 @@ const setSocketRows = (key, status, followupStage, history, count = history.leng
       [key]: [{
         order_id: "order-1",
         student_name: "Alya Putri",
+        product_name: "Privat 2x",
+        meetings: [
+          { meet: 2, real_date: "2026-12-09", is_presence: true, is_paid: true },
+          { meet: 1, real_date: "2026-12-02" },
+          { meet: 1, real_date: "2026-12-02" },
+        ],
         status_followup: status,
         followup_stage: followupStage,
         followup_number: count,
@@ -61,10 +67,22 @@ const renderFollowUp = (key, status, stage, history = [historyEntry], count) => 
   return render(page());
 };
 
+const expectOrderColumns = () => {
+  expect(screen.getByText("Nama Produk")).toBeInTheDocument();
+  expect(screen.getByText("Privat 2x")).toBeInTheDocument();
+  expect(screen.getByText("Pertemuan")).toBeInTheDocument();
+  expect(screen.queryByText("Terakhir Latihan")).not.toBeInTheDocument();
+  expect(screen.getAllByText(/^\d\. 2026-/).map((item) => item.textContent))
+    .toEqual(["1. 2026-12-02", "2. 2026-12-09"]);
+  expect(screen.getByLabelText("Sudah Absen")).toBeInTheDocument();
+  expect(screen.getByLabelText("Sudah dibayar")).toBeInTheDocument();
+};
+
 it("hides history in the Pending tab", async () => {
   renderFollowUp("pending", "pending");
 
   expect(await screen.findByText("Alya Putri")).toBeInTheDocument();
+  expectOrderColumns();
   expect(screen.queryByText("History Follow Up")).not.toBeInTheDocument();
   expect(screen.queryByText("FU-1")).not.toBeInTheDocument();
 });
@@ -101,6 +119,7 @@ it.each([
   fireEvent.click(screen.getByRole("tab", { name: new RegExp(`^${tab}`) }));
 
   expect(await screen.findByText("FU-1")).toBeInTheDocument();
+  expectOrderColumns();
   fireEvent.click(screen.getByRole("button", { name: "Detail Paket" }));
 
   const detail = within(await screen.findByRole("dialog"));
