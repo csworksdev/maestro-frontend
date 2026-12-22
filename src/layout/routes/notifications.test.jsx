@@ -10,7 +10,6 @@ import { useSubdomainStore } from "@/redux/slicers/subdomainSlice";
 vi.mock("@/hooks/useFCMToken", () => ({ useFcmToken: () => ({}) }));
 vi.mock("@/components/Loading", () => ({ default: () => null }));
 vi.mock("@/components/ui/Dropdown", () => ({ default: ({ children }) => children }));
-vi.mock("@/pages/invoice", () => ({ default: () => null }));
 
 vi.mock("../Layout", async () => ({
   default: (await import("react-router-dom")).Outlet,
@@ -52,3 +51,16 @@ it.each(["admin", "chief", "finance", "opx", "hydro"])(
     expect(axiosConfig).toHaveBeenCalledWith("/api/notifications/");
   }
 );
+
+it.each(["admin", "finance"])("rejects old payment routes on %s", (subdomain) => {
+  useSubdomainStore.setState({ subdomain });
+  for (const path of ["/invoices", "/xendit/balance", "/xendit/transaction", "/xendit/invoice-history", "/xendit/invoice-history/test"]) {
+    const view = render(
+      <MemoryRouter initialEntries={[path]}>
+        <App />
+      </MemoryRouter>
+    );
+    expect(screen.getByText("404")).toBeInTheDocument();
+    view.unmount();
+  }
+});

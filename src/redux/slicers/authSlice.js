@@ -1,3 +1,4 @@
+import { availableMenus } from "@/utils/availableMenus";
 import { create } from "zustand";
 import {
   clearAuthCookies,
@@ -93,7 +94,7 @@ const loadInitialState = () => {
     isAuth: !!access,
     rememberMe: rememberFromCookie ?? (!!access || false),
     roleIds: accessCache?.roleIds || [],
-    menus: accessCache?.menus || [],
+    menus: availableMenus(accessCache?.menus || []),
     roleMenuPreview: storedRoleMenuPreview.menus,
     roleMenuPreviewRoleId: storedRoleMenuPreview.roleId,
     permissions: accessCache?.permissions || [],
@@ -208,12 +209,13 @@ export const useAuthStore = create((set, get) => ({
   },
   setAccessData: ({
     roleIds = [],
-    menus = [],
+    menus: incomingMenus = [],
     permissions = [],
     permissionCodes = [],
     accessError = null,
   } = {}) => {
     const { rememberMe, data } = get();
+    const menus = availableMenus(incomingMenus);
     const accessData = {
       user_id: data?.user_id,
       roleIds,

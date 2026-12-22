@@ -39,15 +39,6 @@ const FinanceDashboard = lazy(() => import("@/pages/dashboard/finance"));
 const Siswa = lazy(() => import("@/pages/masterdata/siswa"));
 const EditSiswa = lazy(() => import("@/pages/masterdata/siswa/edit"));
 
-// Xendit
-const XenditTransaction = lazy(() => import("@/pages/xendit/transaction"));
-const XenditInvoiceHistory = lazy(
-  () => import("@/pages/xendit/invoice-history"),
-);
-const XenditInvoiceHistoryPreview = lazy(
-  () => import("@/pages/xendit/invoice-history-preview"),
-);
-const XenditBalance = lazy(() => import("@/pages/xendit/saldo"));
 
 const NotificationPage = lazy(() => import("@/pages/utility/notifications"));
 
@@ -56,7 +47,6 @@ const ErrorPage = lazy(() => import("@/pages/404"));
 
 import { Routes } from "react-router-dom";
 import { Navigate } from "react-router-dom";
-import Invoice from "@/pages/invoice";
 const RoleMenuBuilder = lazy(() => import("@/pages/usermanagement/menu"));
 const RoleUser = lazy(() => import("@/pages/usermanagement/role"));
 const EditRoleUser = lazy(() => import("@/pages/usermanagement/role/edit"));
@@ -100,7 +90,6 @@ const routeAliases = [
   { path: "produk", element: <Produk /> },
   { path: "produk/add", element: <EditProduk /> },
   { path: "produk/Edit", element: <EditProduk /> },
-  { path: "invoices", element: <Invoice /> },
   { path: "dashboard", element: <FinanceDashboard /> },
   { path: "order", element: <Order /> },
   { path: "order/detail", element: <DetailOrder /> },
@@ -115,13 +104,6 @@ const routeAliases = [
   { path: "rekap-bulanan", element: <RekapBulanan /> },
   { path: "rekap-bulanan/detailorderpelatih", element: <DetailOrder /> },
   { path: "rekap-pelatih", element: <RekapPelatih /> },
-  { path: "xendit/transaction", element: <XenditTransaction /> },
-  { path: "xendit/invoice-history", element: <XenditInvoiceHistory /> },
-  {
-    path: "xendit/invoice-history/:invoice_id",
-    element: <XenditInvoiceHistoryPreview />,
-  },
-  { path: "xendit/balance", element: <XenditBalance /> },
   { path: "notifications", element: <NotificationPage /> },
   { path: "role-menu", element: <RoleMenuBuilder /> },
   { path: "role-user", element: <RoleUser /> },
@@ -187,9 +169,6 @@ const FinanceRoutes = () => {
           <Route path="add" element={<EditProduk />} />
           <Route path="Edit" element={<EditProduk />} />
         </Route>
-        <Route path="invoices">
-          <Route index element={<Invoice />} />
-        </Route>
         {/*  */}
         <Route path="dashboard">
           <Route index element={<FinanceDashboard />} />
@@ -222,15 +201,6 @@ const FinanceRoutes = () => {
           <Route index element={<RekapPelatih />} />
         </Route>
 
-        <Route path="xendit">
-          <Route path="transaction" element={<XenditTransaction />} />
-          <Route path="invoice-history" element={<XenditInvoiceHistory />} />
-          <Route
-            path="invoice-history/:invoice_id"
-            element={<XenditInvoiceHistoryPreview />}
-          />
-          <Route path="balance" element={<XenditBalance />} />
-        </Route>
         <Route path="notifications" element={<NotificationPage />} />
         <Route path="role-menu" element={<RoleMenuBuilder />} />
         <Route path="role-user">

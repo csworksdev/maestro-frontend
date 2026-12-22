@@ -48,7 +48,6 @@ const RekapBulanan = lazy(
   () => import("@/pages/finance/rekapBulanan/rekapBulanan"),
 );
 
-// Xendit
 
 // Wati
 

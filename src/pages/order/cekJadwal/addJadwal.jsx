@@ -9,7 +9,6 @@ import Button from "@/components/ui/Button";
 import Icons from "@/components/ui/Icon";
 import { DateTime } from "luxon";
 import Select from "@/components/ui/Select";
-import Textarea from "@/components/ui/Textarea";
 import {
   AddSiswa,
   CheckDuplicateSiswa,
@@ -18,10 +17,7 @@ import {
 } from "@/axios/masterdata/siswa";
 import Loading from "@/components/Loading";
 import { AddOrder } from "@/axios/masterdata/order";
-import { XenditCreatePaymentLink } from "@/axios/xendit";
-import { toProperCase, toNormalizePhone } from "@/utils";
-import { generateExternalId } from "@/utils/xendit-uuid";
-import InputGroup from "@/components/ui/InputGroup";
+import { toProperCase } from "@/utils";
 import Flatpickr from "react-flatpickr";
 import AsyncSelect from "react-select/async";
 import { showToast } from "@/utils/showToast";
@@ -74,30 +70,15 @@ const AddJadwal = ({
   // const [loadingError, setLoadingError] = useState(null);
   const FormValidationSchema = yup
     .object({
-      order_date: yup.date().when("$isInvoice", {
-        is: true,
-        then: (schema) => schema.required("tanggal is required"),
-        otherwise: (schema) => schema.notRequired(),
-      }),
-      // payment_date: yup.date().when("$isInvoice", {
-      //   is: true,
-      //   then: (schema) => schema.required("tanggal is required"),
-      //   otherwise: (schema) => schema.notRequired(),
-      // }),
+      order_date: yup.date().nullable().required("Tanggal order wajib diisi"),
     })
     .required();
   const [inputValue, setInputValue] = useState(params);
   const [selectedProduct, setSelectedProduct] = useState([]); // Initialize as an empty array for product objects
   const [isLoadingCheckDuplicate, setIsLoadingCheckDuplicate] = useState(false);
   const [selectedStudents, setSelectedStudents] = useState([]);
-  const { user_id, roles, username } = useAuthStore((state) => state.data);
-  const [keterangan, setKeterangan] = useState(
-    "test Privat 1 4x pertemuan A.n Anaknya Chandra ( Lagi ngetest ) (C.Aryaaa)",
-  );
-  const [parent, setParent] = useState([]);
+  const { user_id } = useAuthStore((state) => state.data);
   const [, forceUpdate] = useReducer((x) => x + 1, 0);
-  const [isSplitInvoice, setIsSplitInvoice] = useState(false);
-  const [isInvoice, setIsInvoice] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   // fetch old students
@@ -190,34 +171,6 @@ const AddJadwal = ({
         }
       }
 
-      // Buat parent unik baru
-      const uniqueParentsMap = new Map();
-      parsedRows.forEach((item) => {
-        const parentName =
-          item.parent && item.parent !== "-" && item.parent !== ""
-            ? item.parent
-            : item.fullname;
-
-        const key = `${parentName}-${item.phone}`;
-        if (item.phone && !uniqueParentsMap.has(key)) {
-          uniqueParentsMap.set(key, {
-            name: toProperCase(parentName),
-            phone: item.phone,
-            keterangan: "",
-            products: [],
-          });
-        }
-      });
-
-      const parentList = Array.from(uniqueParentsMap.values());
-
-      // 🟢 GABUNGKAN dengan parent lama
-      setParent((prev) => {
-        const prevMap = new Map(prev.map((p) => [`${p.name}-${p.phone}`, p]));
-        parentList.forEach((p) => prevMap.set(`${p.name}-${p.phone}`, p));
-        return Array.from(prevMap.values());
-      });
-
       // 🟢 GABUNGKAN student lama dengan yang baru
       setSelectedStudents((prev) => [...prev, ...oldStudents]);
 
@@ -239,12 +192,6 @@ const AddJadwal = ({
           reg_stat: row.reg_stat,
           istrial: false,
         });
-
-        setValue(
-          "namapelanggan",
-          row.parent === "-" || row.parent === "" ? row.fullname : row.parent,
-        );
-        setValue("phonepelanggan", toNormalizePhone(row.phone));
       });
     } catch (error) {
       console.log(error);
@@ -289,15 +236,8 @@ const AddJadwal = ({
     return await Promise.all(promises);
   };
 
-  const createInvoice = async (newData) => {
+  const createOrders = async (newData) => {
     try {
-      const invoiceExternalId = generateExternalId();
-      const totalOrdersToCreate = selectedProduct.reduce(
-        (sum, product) => sum + (parseInt(product.qty, 10) || 0),
-        0,
-      );
-      let completedOrders = 0;
-
       for (const product of selectedProduct) {
         const quantity = parseInt(product.qty, 10) || 0;
         for (let index = 0; index < quantity; index++) {
@@ -320,14 +260,9 @@ const AddJadwal = ({
             create_by: user_id,
             created_at: DateTime.now(),
             is_finish: false,
-            is_paid: isInvoice ? "pending" : "paid",
+            is_paid: "paid",
             start_date: DateTime.now().plus({ days: 7 }).toFormat("yyyy-MM-dd"),
-            order_date: isInvoice
-              ? DateTime.now().toFormat("yyyy-MM-dd")
-              : DateTime.fromJSDate(newData.order_date).toFormat("yyyy-MM-dd"),
-            // payment_date: isInvoice
-            //   ? DateTime.now().toFormat("yyyy-MM-dd")
-            //   : DateTime.fromJSDate(newData.order_date).toFormat("yyyy-MM-dd"),
+            order_date: DateTime.fromJSDate(newData.order_date).toFormat("yyyy-MM-dd"),
             students:
               product.package_name === "trial"
                 ? newData.updatedStudents
@@ -343,80 +278,7 @@ const AddJadwal = ({
             invoice_id: null,
           };
 
-          const res = await AddOrder(updatedData);
-
-          if (res) {
-            completedOrders += 1;
-          }
-        }
-        // else {
-
-        // }
-      }
-
-      if (isInvoice && completedOrders === totalOrdersToCreate) {
-        const totalProductAmount = selectedProduct.reduce(
-          (sum, p) =>
-            sum +
-            (parseInt(p.qty, 10) || 0) *
-              (p.package_name === "trial" ? 1 : formList.length) *
-              p.sellprice,
-          0,
-        );
-        const registrationAmount = Object.values(grouped).reduce(
-          (sum, value) => sum + value.total,
-          0,
-        );
-        const invoiceItems = [
-          ...selectedProduct.map((p) => ({
-            name: p.name,
-            quantity: parseInt(p.qty, 10) || 0,
-            price: parseInt(p.sellprice, 10),
-          })),
-          ...Object.entries(grouped)
-            .filter(([key]) => key !== "extend")
-            .map(([key, value]) => ({
-              name: "Registrasi " + value.count,
-              quantity: value.count,
-              price: parseInt(value.total, 10),
-            })),
-        ].filter((item) => item.quantity > 0);
-        const invoiceAmount = totalProductAmount + registrationAmount;
-
-        if (invoiceItems.length === 0) {
-          return;
-        }
-
-        if (!isSplitInvoice) {
-          let paramxendit = {
-            external_id: invoiceExternalId,
-            amount: invoiceAmount,
-            admin: username,
-            // order_id: res2.data.order_id,
-            description: newData.keteranganpelanggan,
-            customer_name: newData.namapelanggan,
-            customer_phone: newData.phonepelanggan,
-            items: invoiceItems,
-          };
-          await XenditCreatePaymentLink(paramxendit);
-        } else {
-          const splitCustomers = newData.splitCustomers || [];
-          await Promise.all(
-            parent.map(async (item, idx) => {
-              const customer = splitCustomers[idx];
-              if (!customer) return;
-              let paramxendit = {
-                external_id: `${invoiceExternalId}-${idx + 1}`,
-                amount: parseInt(customer.tagihan, 10) || 0,
-                description: customer.keterangan,
-                customer_name: customer.name,
-                customer_phone: customer.phone, // fix typo
-                items: invoiceItems,
-              };
-
-              await XenditCreatePaymentLink(paramxendit);
-            }),
-          );
+          await AddOrder(updatedData);
         }
       }
     } catch (error) {
@@ -466,9 +328,9 @@ const AddJadwal = ({
 
       setSelectedStudents(allStudents); // update state global
 
-      await createInvoice({ ...newData, updatedStudents });
+      await createOrders({ ...newData, updatedStudents });
     } catch (err) {
-      console.error("Gagal submit atau membuat invoice:", err);
+      console.error("Gagal membuat order:", err);
     } finally {
       setIsSubmitting(false);
     }
@@ -599,155 +461,6 @@ const AddJadwal = ({
     });
   }, [formList, product, setSelectedProduct]);
 
-  useEffect(() => {
-    if (selectedProduct.length === 0 || formList.length === 0) {
-      return;
-    }
-
-    // Kelompokkan siswa berdasarkan parent
-    const groupedByParent = formList.reduce((acc, student) => {
-      const parentName = student.parent || "Unknown Parent";
-      if (!acc[parentName]) acc[parentName] = [];
-      acc[parentName].push(student); // Simpan objek, bukan hanya fullname
-      return acc;
-    }, {});
-
-    // Bangun deskripsi per parent
-    const deskripsiPerParent = Object.entries(groupedByParent).map(
-      ([parentName, studentList]) => {
-        const parentProper = toProperCase(parentName);
-
-        const produkDesc = selectedProduct
-          .map((p) => {
-            const isTrial = p.package_name.toLowerCase().includes("trial");
-
-            // Filter siswa berdasarkan apakah produk trial
-            const filteredStudents = studentList
-              .filter((s) => (isTrial ? s.istrial : true))
-              .map((s) => toProperCase(s.fullname));
-
-            if (filteredStudents.length === 0) return null; // Lewati jika tidak ada siswa
-
-            const studentsProper = filteredStudents.join(", ");
-
-            return ` (${p.name}) ${toProperCase(p.package_name)} ${
-              p.meetings
-            }x Pertemuan A.n ${studentsProper} (${toProperCase(
-              inputValue.trainer.fullname,
-            )})`;
-          })
-          .filter(Boolean) // Buang produk yang tidak punya siswa relevan
-          .join("\n");
-
-        return `Orang Tua: ${parentProper}\n${produkDesc}`;
-      },
-    );
-
-    // Gabungkan semua deskripsi per parent dengan baris kosong sebagai pemisah
-    const finalDeskripsi = deskripsiPerParent.join("\n\n");
-
-    // Update form field splitCustomers[n].keterangan untuk tiap parent jika kamu pakai splitInvoice
-    if (isSplitInvoice) {
-      Object.entries(groupedByParent).forEach(
-        ([parentName, studentList], idx) => {
-          let totalbayar = 0;
-
-          // total of registrasi
-          let total_reg = 0;
-          studentList.forEach((element) => {
-            const x = allStatus.find((s) => s.value === element.reg_stat);
-            total_reg += parseInt(x?.price || 0);
-          });
-
-          // total of trial
-          let total_trial = selectedProduct
-            .filter((p) => p.package_name === "trial")
-            .reduce((acc, x) => {
-              let filteredStudents = studentList.filter(
-                (sl) => sl.istrial === true,
-              );
-              if (filteredStudents.length === 0) return acc;
-              else return acc + x.sellprice * filteredStudents.length;
-            }, 0);
-
-          // total of main product
-          let total_main = selectedProduct
-            .filter((p) => p.package_name !== "trial")
-            .reduce((acc, x) => {
-              return acc + x.sellprice * studentList.length;
-            }, 0);
-
-          totalbayar =
-            parseInt(total_reg) + parseInt(total_trial) + parseInt(total_main);
-          // const numericValue = new Intl.NumberFormat("id-ID").format(
-          //   totalbayar
-          // );
-
-          const produkDesc = selectedProduct
-            .map((p) => {
-              const isTrial = p.package_name.toLowerCase().includes("trial");
-              let filteredStudents = studentList.filter((s) =>
-                isTrial ? s.istrial : true,
-              );
-
-              if (filteredStudents.length === 0) return null;
-
-              const studentsProper = filteredStudents
-                .map((item) => {
-                  return item.fullname;
-                })
-                .join(", ");
-
-              return `${toProperCase(p.package_name)} ${
-                p.meetings
-              }x Pertemuan A.n ${studentsProper} (${toProperCase(
-                inputValue.trainer.fullname,
-              )})`;
-            })
-            .filter(Boolean)
-            .join("\n");
-
-          setValue(`splitCustomers[${idx}].tagihan`, totalbayar, {
-            shouldValidate: true,
-            shouldDirty: true,
-          });
-
-          setValue(`splitCustomers[${idx}].keterangan`, produkDesc, {
-            shouldValidate: true,
-            shouldDirty: true,
-          });
-        },
-      );
-    } else {
-      setValue("keteranganpelanggan", finalDeskripsi);
-    }
-  }, [selectedProduct, formList, inputValue.trainer, setValue, isSplitInvoice]);
-
-  useEffect(() => {
-    const uniqueParentsMap = new Map();
-
-    formList.forEach((item) => {
-      const parentName =
-        item.parent && item.parent !== "-" && item.parent !== ""
-          ? item.parent
-          : item.fullname;
-
-      const key = `${parentName}-${item.phone}`;
-      if (item.phone && !uniqueParentsMap.has(key)) {
-        uniqueParentsMap.set(key, {
-          name: toProperCase(parentName),
-          phone: item.phone,
-          keterangan: "",
-          products: [],
-        });
-      }
-    });
-
-    const parentList = Array.from(uniqueParentsMap.values());
-    setParent(parentList);
-    // setListParent(parsedRows);
-  }, [formList]);
-
   // tarik data khusus Siswa
   // #region
   const handleStudentChange = (selectedOptions) => {
@@ -818,12 +531,6 @@ const AddJadwal = ({
         reg_stat: "extend",
       });
 
-      setValue(
-        "namapelanggan",
-        row.parent === "-" || row.parent === "" ? row.label : row.parent,
-      );
-      setValue("phonepelanggan", toNormalizePhone(row.phone));
-
       return {
         student_id: row.value,
         fullname: row.label,
@@ -878,30 +585,10 @@ const AddJadwal = ({
     }
   };
 
-  const grouped = formList.reduce((acc, curr) => {
-    const key = curr.reg_stat;
-    const statusMeta = allStatus.find((s) => s.value === key);
-
-    if (!acc[key]) {
-      acc[key] = {
-        label: statusMeta?.label || key,
-        count: 0,
-        total: 0,
-      };
-    }
-
-    acc[key].count += 1;
-    acc[key].total += statusMeta?.price || 0;
-
-    return acc;
-  }, {});
-
   return (
     <>
       <form
-        onSubmit={handleSubmit(onSubmit, (errors) =>
-          console.log("Form errors:", errors),
-        )}
+        onSubmit={handleSubmit(onSubmit)}
         className="space-y-4"
       >
         {/* {loadingError && (
@@ -926,31 +613,6 @@ const AddJadwal = ({
           }
           headerslot={
             <div className="flex flex-row gap-5 items-start">
-              <div className="flex p-3 border-2 border-green-500 border-solid rounded-md h-auto">
-                <Checkbox
-                  name="buatXendit"
-                  label={"Buat Xendit"}
-                  value={isInvoice}
-                  onChange={(e) => {
-                    const checked = e.target.checked;
-                    setIsInvoice(checked);
-
-                    if (checked) {
-                      // kalau buat xendit diaktifkan → set tanggal order ke hari ini
-                      setValue("order_date", new Date(), {
-                        shouldValidate: true,
-                      });
-                      // setValue("payment_date", new Date(), {
-                      //   shouldValidate: true,
-                      // });
-                    } else {
-                      // kalau tidak buat xendit → hapus nilainya supaya nggak divalidasi
-                      setValue("order_date", null, { shouldValidate: true });
-                      // setValue("payment_date", null, { shouldValidate: true });
-                    }
-                  }}
-                />
-              </div>
               <div className="grid grid-cols-[auto_minmax(0,400px)] gap-4 items-center border border-blue-400 p-4 rounded">
                 <label>Siswa Baru</label>
                 <Button
@@ -999,63 +661,36 @@ const AddJadwal = ({
           }
         >
           <div className="flex flex-col gap-4">
-            {/* tanggal order akan muncul jika is invoice di centang */}
-            {!isInvoice ? (
-              <Card
-                bodyClass="p-3 flex flex-col gap-4"
-                className="border-dashed border-2 border-gray-300"
-              >
-                <div className="flex flex-row items-center">
-                  <label className="form-label basis-1/5" htmlFor="order_date">
-                    Tanggal Order
-                  </label>
-                  <Controller
-                    name="order_date"
-                    control={control}
-                    defaultValue={null}
-                    render={({ field }) => (
-                      <Flatpickr
-                        {...field}
-                        options={{
-                          disableMobile: true,
-                          allowInput: true,
-                          altInput: true,
-                          altFormat: "d F Y",
-                        }}
-                        className="form-control py-2 bg-white basis-1/4"
-                        onChange={(date) => field.onChange(date[0])}
-                      />
-                    )}
-                  />
-                </div>
-                {/* <div className="flex flex-row items-center">
-                  <label
-                    className="form-label basis-1/5"
-                    htmlFor="payment_date"
-                  >
-                    Tanggal Pembayaran
-                  </label>
-                  <Controller
-                    name="payment_date"
-                    control={control}
-                    defaultValue={null}
-                    render={({ field }) => (
-                      <Flatpickr
-                        {...field}
-                        options={{
-                          disableMobile: true,
-                          allowInput: true,
-                          altInput: true,
-                          altFormat: "d F Y",
-                        }}
-                        className="form-control py-2 bg-white basis-1/4"
-                        onChange={(date) => field.onChange(date[0])}
-                      />
-                    )}
-                  />
-                </div> */}
-              </Card>
-            ) : null}
+            <Card
+              bodyClass="p-3 flex flex-col gap-4"
+              className="border-dashed border-2 border-gray-300"
+            >
+              <div className="flex flex-row items-center">
+                <label className="form-label basis-1/5" htmlFor="order_date">
+                  Tanggal Order
+                </label>
+                <Controller
+                  name="order_date"
+                  control={control}
+                  defaultValue={null}
+                  render={({ field }) => (
+                    <Flatpickr
+                      {...field}
+                      options={{
+                        disableMobile: true,
+                        allowInput: true,
+                        altInput: true,
+                        altFormat: "d F Y",
+                      }}
+                      className="form-control py-2 bg-white basis-1/4"
+                      onChange={(date) => field.onChange(date[0])}
+                    />
+                  )}
+                />
+              </div>
+              {errors.order_date && <p className="text-danger-500">{errors.order_date.message}</p>}
+              <p>Order ini akan dicatat sebagai lunas.</p>
+            </Card>
             <div className="grid grid-cols-[auto_auto] gap-5 mb-5">
               {/* Product Section */}
               {product && product.length !== 0 && (
@@ -1272,215 +907,6 @@ const AddJadwal = ({
             </div>
           </div>
         </Card>
-        {/* summary */}
-        {isInvoice && selectedProduct.length > 0 && (
-          // <SummarySection
-          //   selectedProduct={selectedProduct}
-          //   formList={formList}
-          //   grouped={grouped}
-          // />
-          <Card title={"Ringkasan"}>
-            {/* Produk */}
-            <div className="mb-10">
-              <span className="text-xl font-semibold mb-2">Produk</span>
-              <div className="lg:grid-cols-4 md:grid-cols-4 grid-cols-1 grid gap-4 last:mb-10">
-                <>
-                  <span className="col-span-2 font-medium">Nama Produk</span>
-                  <span className="text-left font-medium">Jumlah</span>
-                  <span className="text-left font-medium">Harga</span>
-                </>
-                {/* untuk produk yang dipilih */}
-                {selectedProduct.length > 0 &&
-                  selectedProduct.map((p) => (
-                    <>
-                      <span className="col-span-2">{p.name}</span>
-                      <span className="text-left">{p.qty}</span>
-                      <div className="flex justify-between">
-                        <span>IDR</span>
-                        <span>
-                          {(
-                            p.qty *
-                            (p.package_name === "trial" ? 1 : formList.length) *
-                            p.sellprice
-                          ).toLocaleString()}
-                        </span>
-                      </div>
-                    </>
-                  ))}
-                {/* untuk registrasi */}
-                {Object.entries(grouped)
-                  .filter(([key]) => key !== "extend")
-                  .map(([key, value]) => (
-                    <React.Fragment key={`reg-${key}`}>
-                      <span className="col-span-2">Reg. {value.label}</span>
-                      <span className="text-left">{value.count}</span>
-                      <div className="flex justify-between">
-                        <span>IDR</span>
-                        <span>{value.total.toLocaleString()}</span>
-                      </div>
-                    </React.Fragment>
-                  ))}
-
-                {/* Subtotal Section */}
-                <React.Fragment key="subtotal">
-                  {/* Optional: Top border line */}
-                  <div className="col-span-4 border-t-2 border-black mt-2" />
-
-                  <span className="col-span-2 text-right font-bold">
-                    Subtotal
-                  </span>
-                  <span></span>
-                  <div className="flex justify-between font-bold">
-                    <span>IDR</span>
-                    <span>
-                      {(
-                        selectedProduct.reduce(
-                          (sum, p) =>
-                            sum +
-                            p.qty *
-                              (p.package_name === "trial"
-                                ? 1
-                                : formList.length) *
-                              p.sellprice,
-                          0,
-                        ) +
-                        Object.values(grouped).reduce(
-                          (sum, value) => sum + value.total,
-                          0,
-                        )
-                      ).toLocaleString()}
-                    </span>
-                  </div>
-
-                  {/* Optional: Bottom border line */}
-                  <div className="col-span-4 border-b-2 border-black mt-1" />
-                </React.Fragment>
-              </div>
-            </div>
-          </Card>
-        )}
-        {/* Pelanggan Section */}
-        {isInvoice && parent ? (
-          // <CustomerSection
-          //   isSplitInvoice={isSplitInvoice}
-          //   setIsSplitInvoice={setIsSplitInvoice}
-          //   parent={parent}
-          //   control={control}
-          //   register={register}
-          //   setValue={setValue}
-          //   keterangan={keterangan}
-          // />
-          <Card
-            title={"Pelanggan"}
-            // di hide dulu, belum ada kebijakan split bill
-            // headerslot={
-            //   parent.length > 1 && (
-            //     <Checkbox
-            //       name="splitInvoice"
-            //       label={"Split Invoice"}
-            //       value={isSplitInvoice}
-            //       onChange={() => {
-            //         setIsSplitInvoice(!isSplitInvoice);
-            //       }}
-            //     />
-            //   )
-            // }
-          >
-            <div className="flex flex-col gap-3">
-              {!isSplitInvoice || parent.length == 1 ? (
-                <>
-                  <div className="flex flex-col">
-                    <label
-                      htmlFor="namapelanggan"
-                      className="text-sm font-medium mb-1"
-                    >
-                      Nama
-                    </label>
-                    <select
-                      id="namapelanggan"
-                      {...register("namapelanggan")}
-                      className="border rounded-md p-2"
-                      onChange={(e) => {
-                        const selected = parent.find(
-                          (p) => p.name === e.target.value,
-                        );
-                        setValue("namapelanggan", selected?.name || "");
-                        setValue(
-                          "phonepelanggan",
-                          toNormalizePhone(selected?.phone || ""),
-                        );
-                      }}
-                    >
-                      <option value="">Pilih Orang Tua</option>
-                      {parent.map((p, index) => (
-                        <option key={`${p.name}-${index}`} value={p.name}>
-                          {p.name} - {p.phone}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                  <Textinput
-                    name="phonepelanggan"
-                    label="Nomor Telepon"
-                    type="text"
-                    placeholder="Nomor WA"
-                    register={register}
-                  />
-                  <Textarea
-                    name="keteranganpelanggan"
-                    label="Keterangan"
-                    placeholder="Keterangan"
-                    register={register}
-                  ></Textarea>
-                </>
-              ) : (
-                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-2 gap-3 w-full">
-                  {parent.map((item, idx) => (
-                    <Card key={idx} className="flex-1 min-w-0">
-                      <div className="space-y-2">
-                        <Textinput
-                          name={`splitCustomers[${idx}].name`}
-                          label="Nama"
-                          type="text"
-                          placeholder="Nama"
-                          register={register}
-                          defaultValue={item.name}
-                          horizontal
-                        />
-                        <InputGroup
-                          name={`splitCustomers[${idx}].tagihan`}
-                          type="text"
-                          label="Tagihan"
-                          prepend="Rp."
-                          register={register}
-                          defaultValue={item.tagihan}
-                          horizontal
-                        />
-                        <Textinput
-                          name={`splitCustomers[${idx}].phone`}
-                          label="Telepon"
-                          type="text"
-                          placeholder="Nomor WA"
-                          register={register}
-                          defaultValue={item.phone}
-                          horizontal
-                        />
-                        <Textarea
-                          name={`splitCustomers[${idx}].keterangan`}
-                          label="Keterangan"
-                          placeholder="Keterangan"
-                          register={register}
-                          defaultValue={keterangan}
-                          horizontal
-                        />
-                      </div>
-                    </Card>
-                  ))}
-                </div>
-              )}
-            </div>
-          </Card>
-        ) : null}
         <div className="ltr:text-right rtl:text-left space-x-3">
           <div className="btn-group">
             <Button
@@ -1698,209 +1124,6 @@ function StudentSection({
         </>
       )}
     </div>
-  );
-}
-
-function SummarySection({ selectedProduct, formList, grouped }) {
-  return (
-    <Card title={"Ringkasan"}>
-      {/* Produk */}
-      <div className="mb-10">
-        <span className="text-xl font-semibold mb-2">Produk</span>
-        <div className="lg:grid-cols-4 md:grid-cols-4 grid-cols-1 grid gap-4 last:mb-10">
-          <>
-            <span className="col-span-2 font-medium">Nama Produk</span>
-            <span className="text-left font-medium">Jumlah</span>
-            <span className="text-left font-medium">Harga</span>
-          </>
-          {/* untuk produk yang dipilih */}
-          {selectedProduct.length > 0 &&
-            selectedProduct.map((p) => (
-              <>
-                <span className="col-span-2">{p.name}</span>
-                <span className="text-left">{p.qty}</span>
-                <div className="flex justify-between">
-                  <span>IDR</span>
-                  <span>
-                    {(
-                      p.qty *
-                      (p.package_name === "trial" ? 1 : formList.length) *
-                      p.sellprice
-                    ).toLocaleString()}
-                  </span>
-                </div>
-              </>
-            ))}
-          {/* untuk registrasi */}
-          {Object.entries(grouped)
-            .filter(([key]) => key !== "extend")
-            .map(([key, value]) => (
-              <React.Fragment key={key}>
-                <span className="col-span-2">Reg. {value.label}</span>
-                <span className="text-left">{value.count}</span>
-                <div className="flex justify-between">
-                  <span>IDR</span>
-                  <span>{value.total.toLocaleString()}</span>
-                </div>
-              </React.Fragment>
-            ))}
-
-          {/* Subtotal Section */}
-          <React.Fragment key="subtotal">
-            {/* Optional: Top border line */}
-            <div className="col-span-4 border-t-2 border-black mt-2" />
-
-            <span className="col-span-2 text-right font-bold">Subtotal</span>
-            <span></span>
-            <div className="flex justify-between font-bold">
-              <span>IDR</span>
-              <span>
-                {(
-                  selectedProduct.reduce(
-                    (sum, p) =>
-                      sum +
-                      p.qty *
-                        (p.package_name === "trial" ? 1 : formList.length) *
-                        p.sellprice,
-                    0,
-                  ) +
-                  Object.values(grouped).reduce(
-                    (sum, value) => sum + value.total,
-                    0,
-                  )
-                ).toLocaleString()}
-              </span>
-            </div>
-
-            {/* Optional: Bottom border line */}
-            <div className="col-span-4 border-b-2 border-black mt-1" />
-          </React.Fragment>
-        </div>
-      </div>
-    </Card>
-  );
-}
-
-function CustomerSection({
-  isSplitInvoice,
-  setIsSplitInvoice,
-  parent,
-  control,
-  register,
-  setValue,
-  keterangan,
-}) {
-  return (
-    <Card
-      title={"Pelanggan"}
-      // di hide dulu, belum ada kebijakan split bill
-      // headerslot={
-      //   parent.length > 1 && (
-      //     <Checkbox
-      //       name="splitInvoice"
-      //       label={"Split Invoice"}
-      //       value={isSplitInvoice}
-      //       onChange={() => {
-      //         setIsSplitInvoice(!isSplitInvoice);
-      //       }}
-      //     />
-      //   )
-      // }
-    >
-      <div className="flex flex-col gap-3">
-        {!isSplitInvoice || parent.length == 1 ? (
-          <>
-            <div className="flex flex-col">
-              <label
-                htmlFor="namapelanggan"
-                className="text-sm font-medium mb-1"
-              >
-                Nama
-              </label>
-              <select
-                id="namapelanggan"
-                {...register("namapelanggan")}
-                className="border rounded-md p-2"
-                onChange={(e) => {
-                  const selected = parent.find(
-                    (p) => p.name === e.target.value,
-                  );
-                  setValue("namapelanggan", selected?.name || "");
-                  setValue(
-                    "phonepelanggan",
-                    toNormalizePhone(selected?.phone || ""),
-                  );
-                }}
-              >
-                <option value="">Pilih Orang Tua</option>
-                {parent.map((p, index) => (
-                  <option key={`${p.name}-${index}`} value={p.name}>
-                    {p.name} - {p.phone}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <Textinput
-              name="phonepelanggan"
-              label="Nomor Telepon"
-              type="text"
-              placeholder="Nomor WA"
-              register={register}
-            />
-            <Textarea
-              name="keteranganpelanggan"
-              label="Keterangan"
-              placeholder="Keterangan"
-              register={register}
-            ></Textarea>
-          </>
-        ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-2 gap-3 w-full">
-            {parent.map((item, idx) => (
-              <Card key={idx} className="flex-1 min-w-0">
-                <div className="space-y-2">
-                  <Textinput
-                    name={`splitCustomers[${idx}].name`}
-                    label="Nama"
-                    type="text"
-                    placeholder="Nama"
-                    register={register}
-                    defaultValue={item.name}
-                    horizontal
-                  />
-                  <InputGroup
-                    name={`splitCustomers[${idx}].tagihan`}
-                    type="text"
-                    label="Tagihan"
-                    prepend="Rp."
-                    register={register}
-                    defaultValue={item.tagihan}
-                    horizontal
-                  />
-                  <Textinput
-                    name={`splitCustomers[${idx}].phone`}
-                    label="Telepon"
-                    type="text"
-                    placeholder="Nomor WA"
-                    register={register}
-                    defaultValue={item.phone}
-                    horizontal
-                  />
-                  <Textarea
-                    name={`splitCustomers[${idx}].keterangan`}
-                    label="Keterangan"
-                    placeholder="Keterangan"
-                    register={register}
-                    defaultValue={keterangan}
-                    horizontal
-                  />
-                </div>
-              </Card>
-            ))}
-          </div>
-        )}
-      </div>
-    </Card>
   );
 }
 

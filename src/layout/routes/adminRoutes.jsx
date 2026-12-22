@@ -33,15 +33,6 @@ const Broadcast = lazy(() => import("@/pages/broadcast"));
 const FollowUpDashboard = lazy(() => import("@/pages/autoFollowUp/Dashboard"));
 const AutoFollowUp = lazy(() => import("@/pages/autoFollowUp"));
 
-// Xendit
-const XenditTransaction = lazy(() => import("@/pages/xendit/transaction"));
-const XenditInvoiceHistory = lazy(
-  () => import("@/pages/xendit/invoice-history"),
-);
-const XenditInvoiceHistoryPreview = lazy(
-  () => import("@/pages/xendit/invoice-history-preview"),
-);
-const XenditBalance = lazy(() => import("@/pages/xendit/saldo"));
 
 // Wati
 const KontakWati = lazy(() => import("@/pages/wati/kontak"));
@@ -128,13 +119,6 @@ const routeAliases = [
   { path: "dashboard-follow-up", element: <FollowUpDashboard /> },
   { path: "follow-up", element: <AutoFollowUp /> },
   { path: "broadcast", element: <Broadcast /> },
-  { path: "xendit/transaction", element: <XenditTransaction /> },
-  { path: "xendit/invoice-history", element: <XenditInvoiceHistory /> },
-  {
-    path: "xendit/invoice-history/:invoice_id",
-    element: <XenditInvoiceHistoryPreview />,
-  },
-  { path: "xendit/balance", element: <XenditBalance /> },
   { path: "list-izin", element: <Leave /> },
   { path: "reschedule", element: <RescheduleApprovedAdmin /> },
   { path: "role-menu", element: <RoleMenuBuilder /> },
@@ -231,18 +215,6 @@ const AdminRoutes = () => {
           <Route path="detail" element={<DetailOrder />} />
         </Route> */}
         //#endregion
-        {/*  */}
-        //#region Xendit
-        <Route path="xendit">
-          {/* <Route index element={<Produk />} /> */}
-          <Route path="transaction" element={<XenditTransaction />} />
-          <Route path="invoice-history" element={<XenditInvoiceHistory />} />
-          <Route
-            path="invoice-history/:invoice_id"
-            element={<XenditInvoiceHistoryPreview />}
-          />
-          <Route path="balance" element={<XenditBalance />} />
-        </Route>
         <Route path="list-izin">
           <Route index element={<Leave />} />
         </Route>

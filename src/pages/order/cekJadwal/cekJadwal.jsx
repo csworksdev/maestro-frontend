@@ -53,7 +53,7 @@ import {
   writeScheduleCache,
 } from "@/utils/scheduleCache";
 
-const CreateInvoice = lazy(() => import("./addJadwal"));
+const CreateOrder = lazy(() => import("./addJadwal"));
 const LAST_SELECTION_STORAGE_PREFIX = "CekJadwalLastSelection";
 
 const getLastSelectionStorageKey = (userId) =>
@@ -1468,7 +1468,7 @@ const CekJadwal = () => {
 
       {activeView === "schedule" && detailModalVisible && (
         <Modal
-          title="Buat Invoice"
+          title="Buat Order"
           activeModal={detailModalVisible}
           onClose={() => setDetailModalVisible(false)}
           className="max-w-5xl"
@@ -1480,7 +1480,7 @@ const CekJadwal = () => {
               </div>
             }
           >
-            <CreateInvoice
+            <CreateOrder
               params={inputValue}
               product={productList}
               branch={selectedBranch}
