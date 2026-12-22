@@ -15,6 +15,7 @@ import {
   setAccessCache,
 } from "@/utils/accessControl";
 import { normalizeUserRoles } from "@/utils/authRoles";
+import { closeSessionSockets } from "@/utils/socketSession";
 import { clearScheduleCache } from "@/utils/scheduleCache";
 import { useSubdomainStore } from "./subdomainSlice";
 
@@ -152,6 +153,7 @@ export const useAuthStore = create((set, get) => ({
       (currentUserId && nextUserId && currentUserId !== nextUserId) ||
       (currentTenantId && nextTenantId && currentTenantId !== nextTenantId)
     ) {
+      closeSessionSockets();
       void clearScheduleCache();
     }
 
@@ -264,6 +266,7 @@ export const useAuthStore = create((set, get) => ({
   can: (permission) => hasPermission(get().permissionCodes, permission),
   canAny: (permissions) => hasAnyPermission(get().permissionCodes, permissions),
   logOut: () => {
+    closeSessionSockets();
     void clearScheduleCache();
     clearAuthCookies();
     clearAccessCache();
@@ -297,12 +300,13 @@ export const logOut = () => {
 };
 
 export const performLogout = async () => {
+  closeSessionSockets();
   let logout;
   try {
     ({ logout } = await import("@/axios/auth/auth"));
     await logout();
   } catch (error) {
-    console.error("Failed to logout:", error);
+    console.error("Logout failed");
   } finally {
     useAuthStore.getState().logOut();
   }

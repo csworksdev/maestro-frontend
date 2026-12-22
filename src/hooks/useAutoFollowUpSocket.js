@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useAuthStore } from "@/redux/slicers/authSlice";
+import { reconnectSocket } from "@/utils/reconnectSocket";
+import { openTicketSocket } from "@/utils/openSocket";
 import { buildWsUrl } from "@/utils/wsUrl";
 
 const NORMAL_CLOSE_CODE = 1000;
-const RECONNECT_DELAY = 3000;
 const LIST_REQUESTS = [
   { key: "pending", status: "pending", requestId: "tab-pending" },
   { key: "followup-1", status: "in_progress", followupStage: 1, requestId: "tab-followup-1" },
@@ -71,8 +72,6 @@ export const useAutoFollowUpSocket = ({ page = 1, pageSize = 10 } = {}) => {
   const [isConnected, setIsConnected] = useState(false);
   const [error, setError] = useState("");
   const socketRef = useRef(null);
-  const reconnectRef = useRef(null);
-  const shouldReconnectRef = useRef(true);
   const paginationRef = useRef({ page, pageSize });
   const previousPaginationRef = useRef({ page, pageSize });
   const dataFingerprintRef = useRef({});
@@ -81,26 +80,20 @@ export const useAutoFollowUpSocket = ({ page = 1, pageSize = 10 } = {}) => {
     const socket = socketRef.current;
     socketRef.current = null;
     if (!socket) return;
-    socket.onopen = null;
-    socket.onmessage = null;
-    socket.onerror = null;
-    socket.onclose = null;
-    if (socket.readyState === WebSocket.OPEN || socket.readyState === WebSocket.CONNECTING) {
-      socket.close(NORMAL_CLOSE_CODE);
-    }
+    socket.close(NORMAL_CLOSE_CODE);
   }, []);
 
   const connect = useCallback(() => {
+    setIsConnected(false);
     if (!token) {
       setLoadingByStatus(stopAllLoading);
       setError("Token autentikasi tidak tersedia.");
       return;
     }
-    if (reconnectRef.current) clearTimeout(reconnectRef.current);
     closeSocket();
     setError("");
 
-    const url = buildWsUrl(`/ws/auto-followup/v2/?${new URLSearchParams({ token })}`);
+    const url = buildWsUrl("/ws/auto-followup/v2/");
     if (!url) {
       setLoadingByStatus(stopAllLoading);
       setError("URL WebSocket Auto Follow Up tidak valid.");
@@ -109,9 +102,9 @@ export const useAutoFollowUpSocket = ({ page = 1, pageSize = 10 } = {}) => {
 
     let socket;
     try {
-      socket = new WebSocket(url);
-    } catch (connectionError) {
-      console.error("Unable to open Auto Follow Up WebSocket:", connectionError);
+      socket = reconnectSocket(openTicketSocket, url);
+    } catch {
+      console.error("Unable to open Auto Follow Up WebSocket");
       setLoadingByStatus(stopAllLoading);
       setError("Gagal membuka koneksi realtime Auto Follow Up.");
       return;
@@ -163,8 +156,8 @@ export const useAutoFollowUpSocket = ({ page = 1, pageSize = 10 } = {}) => {
           setError(firstValue(message?.detail, message?.error, payload?.detail, payload?.error, "Data Auto Follow Up tidak dapat dimuat."));
         }
         if (dataKey && rows) setError("");
-      } catch (parseError) {
-        console.error("Failed to parse Auto Follow Up payload:", parseError);
+      } catch {
+        console.error("Failed to parse Auto Follow Up payload");
         setLoadingByStatus(stopAllLoading);
         setError("Data realtime Auto Follow Up tidak dapat dibaca.");
       }
@@ -173,23 +166,15 @@ export const useAutoFollowUpSocket = ({ page = 1, pageSize = 10 } = {}) => {
       setLoadingByStatus(stopAllLoading);
       setError("Koneksi realtime Auto Follow Up bermasalah.");
     };
-    socket.onclose = (event) => {
-      if (socketRef.current === socket) socketRef.current = null;
+    socket.onclose = (_, retry) => {
       setIsConnected(false);
-      if (shouldReconnectRef.current && event.code !== NORMAL_CLOSE_CODE) {
-        reconnectRef.current = setTimeout(connect, RECONNECT_DELAY);
-      }
+      if (!retry) setLoadingByStatus(stopAllLoading);
     };
   }, [closeSocket, token]);
 
   useEffect(() => {
-    shouldReconnectRef.current = true;
     connect();
-    return () => {
-      shouldReconnectRef.current = false;
-      if (reconnectRef.current) clearTimeout(reconnectRef.current);
-      closeSocket();
-    };
+    return closeSocket;
   }, [closeSocket, connect]);
 
   useEffect(() => {

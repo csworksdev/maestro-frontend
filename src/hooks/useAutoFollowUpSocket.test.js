@@ -3,6 +3,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { useAutoFollowUpSocket } from "./useAutoFollowUpSocket";
 
 vi.mock("@/redux/slicers/authSlice", () => ({ useAuthStore: () => "test-token" }));
+vi.mock("@/utils/openSocket", () => ({ openTicketSocket: () => new WebSocket() }));
 vi.mock("@/utils/wsUrl", () => ({ buildWsUrl: (path) => path }));
 
 afterEach(() => {

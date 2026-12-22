@@ -27,6 +27,7 @@ import { showToast } from "@/utils/showToast";
 import ApprovedRescheduleTable from "@/components/custom/ApprovedRescheduleTable";
 import Select from "react-select";
 import { toProperCase } from "@/utils";
+import { openTicketSocket } from "@/utils/openSocket";
 import { buildWsUrl } from "@/utils/wsUrl";
 import { PerpanjangOrder } from "@/axios/masterdata/order";
 import { useAuthStore } from "@/redux/slicers/authSlice";
@@ -65,8 +66,8 @@ const readLastScheduleSelection = (userId) => {
   try {
     const storedValue = window.localStorage.getItem(storageKey);
     return storedValue ? JSON.parse(storedValue) : null;
-  } catch (error) {
-    console.warn("Pilihan terakhir Cek Jadwal tidak dapat dibaca:", error);
+  } catch {
+    console.warn("Pilihan terakhir Cek Jadwal tidak dapat dibaca");
     window.localStorage.removeItem(storageKey);
     return null;
   }
@@ -84,8 +85,8 @@ const writeLastScheduleSelection = (userId, selection) => {
         poolId: selection?.poolId ?? null,
       }),
     );
-  } catch (error) {
-    console.warn("Pilihan terakhir Cek Jadwal tidak dapat disimpan:", error);
+  } catch {
+    console.warn("Pilihan terakhir Cek Jadwal tidak dapat disimpan");
   }
 };
 
@@ -414,8 +415,8 @@ const CekJadwal = () => {
       const res = await getProdukPool(poolName);
 
       setProductList(res.data.results);
-    } catch (error) {
-      console.error(error);
+    } catch {
+      console.error("Failed to load data");
     }
   }, []);
 
@@ -529,9 +530,9 @@ const CekJadwal = () => {
 
     let ws;
     try {
-      ws = new WebSocket(wsUrl);
-    } catch (error) {
-      console.error("Unable to open trainer total order WebSocket:", error);
+      ws = openTicketSocket(wsUrl);
+    } catch {
+      console.error("Unable to open trainer total order WebSocket");
       return;
     }
     trainerTotalOrderSocketRef.current = ws;
@@ -544,13 +545,13 @@ const CekJadwal = () => {
         if (latestSchedule.dayName) {
           applyScheduleData(latestSchedule.data, latestSchedule.dayName);
         }
-      } catch (error) {
-        console.error("Failed to parse trainer total order payload:", error);
+      } catch {
+        console.error("Failed to parse trainer total order payload");
       }
     };
 
-    ws.onerror = (error) => {
-      console.error("Trainer total order websocket error:", error);
+    ws.onerror = () => {
+      console.error("Trainer total order websocket error");
     };
 
     ws.onclose = () => {
@@ -650,9 +651,9 @@ const CekJadwal = () => {
 
     let ws;
     try {
-      ws = new WebSocket(wsUrl);
-    } catch (error) {
-      console.error("Unable to open completed schedule WebSocket:", error);
+      ws = openTicketSocket(wsUrl);
+    } catch {
+      console.error("Unable to open completed schedule WebSocket");
       setIsCompletedScheduleLoading(false);
       return;
     }
@@ -671,11 +672,8 @@ const CekJadwal = () => {
           type: "completed",
           data: payload,
         });
-      } catch (error) {
-        console.error(
-          "Failed to parse completed schedule websocket payload:",
-          error,
-        );
+      } catch {
+        console.error("Failed to parse completed schedule websocket payload");
         setCompletedSchedules([]);
       } finally {
         if (completedScheduleSocketRef.current === ws) {
@@ -684,8 +682,8 @@ const CekJadwal = () => {
       }
     };
 
-    ws.onerror = (error) => {
-      console.error("Completed schedule websocket error:", error);
+    ws.onerror = () => {
+      console.error("Completed schedule websocket error");
       if (completedScheduleSocketRef.current === ws) {
         closeCompletedScheduleSocket();
         setIsCompletedScheduleLoading(false);
@@ -749,7 +747,7 @@ const CekJadwal = () => {
         });
         return true;
       } catch (error) {
-        console.error("Failed to fetch authoritative schedule:", error);
+        console.error("Failed to fetch authoritative schedule");
         if (
           fallbackPayload &&
           scheduleRequestRef.current.id === requestId
@@ -814,9 +812,9 @@ const CekJadwal = () => {
 
     let ws;
     try {
-      ws = new WebSocket(wsUrl);
-    } catch (error) {
-      console.error("Unable to open schedule WebSocket:", error);
+      ws = openTicketSocket(wsUrl);
+    } catch {
+      console.error("Unable to open schedule WebSocket");
       setIsScheduleLoading(false);
       setIsScheduleSyncing(false);
       setScheduleSyncError(true);
@@ -839,14 +837,14 @@ const CekJadwal = () => {
               : null;
 
         if (!payload) {
-          console.warn("Unknown schedule websocket payload:", message);
+          console.warn("Unknown schedule websocket payload");
           return;
         }
 
         if (scheduleRequestRef.current.id !== requestId) return;
         await applyAuthoritativeSchedule(payload);
-      } catch (error) {
-        console.error("Failed to parse schedule websocket payload:", error);
+      } catch {
+        console.error("Failed to parse schedule websocket payload");
       } finally {
         if (scheduleRequestRef.current.id === requestId) {
           setIsScheduleLoading(false);
@@ -855,8 +853,8 @@ const CekJadwal = () => {
       }
     };
 
-    ws.onerror = (error) => {
-      console.error("Schedule websocket error:", error);
+    ws.onerror = () => {
+      console.error("Schedule websocket error");
       if (scheduleSocketRef.current === ws) {
         closeScheduleSocket();
         setIsScheduleLoading(false);
@@ -1008,8 +1006,8 @@ const CekJadwal = () => {
       if (poolName) {
         loadProduct(poolName);
       }
-    } catch (error) {
-      console.error("An error occurred while loading the schedule:", error);
+    } catch {
+      console.error("An error occurred while loading the schedule");
     }
   };
 
@@ -1025,8 +1023,8 @@ const CekJadwal = () => {
         loadSchedule(selectedBranch, poolName, dayName);
         loadCompletedSchedule(selectedBranch, poolName, dayName);
       }
-    } catch (error) {
-      console.error("An error occurred while loading the schedule:", error);
+    } catch {
+      console.error("An error occurred while loading the schedule");
     }
   };
 

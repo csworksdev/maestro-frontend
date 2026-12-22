@@ -10,6 +10,8 @@ import Card from "@/components/ui/Card";
 import Table from "@/components/globals/table/table";
 import Icon from "@/components/ui/Icon";
 import PaginationComponent from "@/components/globals/table/pagination";
+import { reconnectSocket } from "@/utils/reconnectSocket";
+import { openTicketSocket } from "@/utils/openSocket";
 import { buildWsUrl } from "@/utils/wsUrl";
 import FilterSidebar from "@/components/ui/FilterSidebar";
 
@@ -28,7 +30,6 @@ const formatTime = (value) => {
 };
 
 const WS_CLOSE_CODE_NORMAL = 1000;
-const WS_RECONNECT_DELAY = 3000;
 
 const extractReschedulePayload = (message) => {
   const queue = [message, message?.payload, message?.data];
@@ -92,7 +93,6 @@ const ApprovedRescheduleTable = ({
   const [lastUpdated, setLastUpdated] = useState("");
   const [isFilterOpen, setIsFilterOpen] = useState(false);
   const socketRef = useRef(null);
-  const reconnectTimeoutRef = useRef(null);
   const wsEndpoint = useMemo(() => {
     const params = new URLSearchParams({
       page: String(pageIndex + 1),
@@ -126,10 +126,7 @@ const ApprovedRescheduleTable = ({
       const payload = message?.payload ?? message?.data ?? message ?? {};
       const extractedPayload = extractReschedulePayload(payload);
       if (!extractedPayload) {
-        console.warn(
-          "Ignored unknown approved reschedule websocket payload:",
-          message,
-        );
+        console.warn("Ignored unknown approved reschedule websocket payload");
         return;
       }
 
@@ -165,31 +162,11 @@ const ApprovedRescheduleTable = ({
   );
 
   const closeSocket = useCallback(() => {
-    if (!socketRef.current) {
-      return;
-    }
-
-    const ws = socketRef.current;
+    socketRef.current?.close(WS_CLOSE_CODE_NORMAL);
     socketRef.current = null;
-    ws.onopen = null;
-    ws.onmessage = null;
-    ws.onerror = null;
-    ws.onclose = null;
-
-    if (
-      ws.readyState === WebSocket.OPEN ||
-      ws.readyState === WebSocket.CONNECTING
-    ) {
-      ws.close(WS_CLOSE_CODE_NORMAL);
-    }
   }, []);
 
   const connectSocket = useCallback(() => {
-    if (reconnectTimeoutRef.current) {
-      clearTimeout(reconnectTimeoutRef.current);
-      reconnectTimeoutRef.current = null;
-    }
-
     setIsLoading(true);
     setErrorMessage("");
     closeSocket();
@@ -201,41 +178,33 @@ const ApprovedRescheduleTable = ({
       return;
     }
 
-    const ws = new WebSocket(wsUrl);
+    const ws = reconnectSocket(openTicketSocket, wsUrl);
     socketRef.current = ws;
 
     ws.onmessage = (event) => {
       try {
         const message = JSON.parse(event.data);
         applyReschedulePayload(message);
-      } catch (error) {
-        console.error(
-          "Failed to parse approved reschedule websocket payload:",
-          error,
-        );
+      } catch {
+        console.error("Failed to parse approved reschedule websocket payload");
         setErrorMessage("Gagal membaca data websocket reschedule.");
       } finally {
         setIsLoading(false);
       }
     };
 
-    ws.onerror = (error) => {
-      console.error("Approved reschedule websocket error:", error);
+    ws.onerror = () => {
+      console.error("Approved reschedule websocket error");
       setIsLoading(false);
       setErrorMessage("Koneksi websocket reschedule bermasalah.");
     };
 
-    ws.onclose = (event) => {
-      if (socketRef.current === ws) {
-        socketRef.current = null;
-      }
-
-      if (event.code !== WS_CLOSE_CODE_NORMAL) {
-        reconnectTimeoutRef.current = setTimeout(
-          () => connectSocket(),
-          WS_RECONNECT_DELAY,
-        );
-      }
+    ws.onconnecting = () => {
+      setIsLoading(true);
+      setErrorMessage("");
+    };
+    ws.onclose = (_, retry) => {
+      if (!retry) setIsLoading(false);
     };
   }, [applyReschedulePayload, closeSocket, wsEndpoint]);
 
@@ -248,9 +217,6 @@ const ApprovedRescheduleTable = ({
   useEffect(() => {
     connectSocket();
     return () => {
-      if (reconnectTimeoutRef.current) {
-        clearTimeout(reconnectTimeoutRef.current);
-      }
       closeSocket();
     };
   }, [closeSocket, connectSocket]);

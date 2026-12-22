@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { getAutoFollowUpDashboard } from "@/axios/autoFollowUp";
 import { useAuthStore } from "@/redux/slicers/authSlice";
+import { reconnectSocket } from "@/utils/reconnectSocket";
+import { openTicketSocket } from "@/utils/openSocket";
 import { buildWsUrl } from "@/utils/wsUrl";
 
 const todayWib = () => new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Jakarta" }).format(new Date());
@@ -59,51 +61,33 @@ export const useDashboard = (period, { start, end, live }) => {
       return () => controller.abort();
     }
 
-    let socket;
-    let retry;
-    let timeout;
-    const connect = () => {
+    const url = buildWsUrl("/ws/auto-followup/v2/");
+    if (!token || !url) return fail();
+    const socket = reconnectSocket(openTicketSocket, url, { timeoutMs: 15000 });
+    socket.onopen = () => socket.send(JSON.stringify({ action: "dashboard", params: { period } }));
+    socket.onmessage = ({ data }) => {
+      if (controller.signal.aborted) return;
       try {
-        const url = buildWsUrl(`/ws/auto-followup/v2/?${new URLSearchParams({ token })}`);
-        if (!token || !url) return fail();
-        socket = new WebSocket(url);
-        timeout = setTimeout(() => socket.close(), 15000);
-        socket.onopen = () => socket.send(JSON.stringify({ action: "dashboard", params: { period } }));
-        socket.onmessage = ({ data }) => {
-          if (controller.signal.aborted) return;
-          try {
-            const message = JSON.parse(data);
-            if (message.topic === "auto_followup_v2.dashboard") {
-              clearTimeout(timeout);
-              receive(message.payload);
-            } else if (message.topic === "auto_followup_v2.error") {
-              socket.close(1000);
-              fail();
-            }
-          } catch {
-            fail();
-          }
-        };
-        socket.onclose = ({ code }) => {
-          clearTimeout(timeout);
-          if (controller.signal.aborted) return;
-          if ([4401, 4403, 1000].includes(code)) return fail();
-          setStatus("reconnecting");
-          retry = setTimeout(connect, 3000);
-        };
+        const message = JSON.parse(data);
+        if (message.topic === "auto_followup_v2.dashboard") {
+          socket.acknowledge();
+          receive(message.payload);
+        } else if (message.topic === "auto_followup_v2.error") {
+          socket.close(1000);
+          fail();
+        }
       } catch {
+        socket.close();
         fail();
       }
     };
-    connect();
+    socket.onclose = (_, retry) => {
+      if (retry) setStatus("reconnecting");
+      else fail();
+    };
     return () => {
       controller.abort();
-      clearTimeout(retry);
-      clearTimeout(timeout);
-      if (socket) {
-        socket.onopen = null;
-        socket.close(1000);
-      }
+      socket.close();
     };
   }, [valid, start, end, live, period, revision, token]);
 

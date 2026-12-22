@@ -64,7 +64,7 @@ describe("cek jadwal filtered API", () => {
     );
   });
 
-  it("membentuk endpoint websocket jadwal dengan token", () => {
+  it("membentuk endpoint websocket jadwal tanpa menyertakan token di URL", () => {
     const endpoint = buildScheduleWebSocketEndpoint({
       branch: "branch-1",
       pool: "Pool Utama",
@@ -73,7 +73,7 @@ describe("cek jadwal filtered API", () => {
     });
 
     expect(endpoint).toBe(
-      "/ws/schedule/?branch=branch-1&pool=Pool+Utama&day=Senin&token=access%2B%2F%3Dtoken",
+      "/ws/schedule/?branch=branch-1&pool=Pool+Utama&day=Senin",
     );
   });
 
@@ -88,13 +88,13 @@ describe("cek jadwal filtered API", () => {
     ).toBeNull();
   });
 
-  it("membentuk endpoint trainer total order hanya dengan token", () => {
+  it("membentuk endpoint trainer total order tanpa menyertakan token di URL", () => {
     expect(
       buildTrainerTotalOrderWebSocketEndpoint({ token: "access+/=token" }),
-    ).toBe("/ws/trainer-total-order/?token=access%2B%2F%3Dtoken");
+    ).toBe("/ws/trainer-total-order/");
   });
 
-  it("membentuk endpoint websocket completed schedule dengan token", () => {
+  it("membentuk endpoint websocket completed schedule tanpa menyertakan token di URL", () => {
     const endpoint = buildCompletedScheduleWebSocketEndpoint({
       branch: "branch-1",
       pool: "Pool Utama",
@@ -103,7 +103,7 @@ describe("cek jadwal filtered API", () => {
     });
 
     expect(endpoint).toBe(
-      "/ws/completed-schedule/?branch=branch-1&pool=Pool+Utama&day=Senin&token=access%2B%2F%3Dtoken",
+      "/ws/completed-schedule/?branch=branch-1&pool=Pool+Utama&day=Senin",
     );
   });
 
