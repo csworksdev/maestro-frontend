@@ -75,9 +75,8 @@ const UnderConstructionPage = lazy(
   () => import("@/pages/utility/under-construction"),
 );
 
-const OpxRoutes = () => {
-  return (
-    <Routes>
+export const routeElements = (
+    <>
       {/* Public Routes for Admin */}
       {/* <Route
         path="/auth"
@@ -174,8 +173,9 @@ const OpxRoutes = () => {
         <Route path="notifications" element={<NotificationPage />} />
         <Route path="*" element={<ErrorPage />} />
       </Route>
-    </Routes>
-  );
-};
+    </>
+);
+
+const OpxRoutes = () => <Routes>{routeElements}</Routes>;
 
 export default OpxRoutes;

@@ -1,0 +1,112 @@
+import { orderPrefix } from "@/utils/authRoles";
+import { createRoutesFromElements } from "react-router-dom";
+import { routeElements as admin } from "./adminRoutes";
+import { routeElements as chief } from "./chiefRoutes";
+import { routeElements as finance } from "./financeRoutes";
+import { routeElements as opx } from "./operationalRoutes";
+import { routeElements as hydro } from "./hydroRoutes";
+import { getPermissionCodes, mapBackendMenuToSidebar } from "@/utils/accessControl";
+import { availableMenus } from "@/utils/availableMenus";
+import { getRoutePermissionCandidates } from "@/utils/permissionRoutes";
+
+// Keep the original page components and parameter names, but never inherit
+// legacy redirects, public routes or wildcard/preview aliases.
+function pages(routes, parent = "") {
+  return routes.flatMap(({ path, element, children }) => {
+    const full = [parent, path].filter(Boolean).join("/");
+    if (!full || full.includes("*")) return [];
+    return children ? pages(children, full) : element ? [{ path: full, element }] : [];
+  });
+}
+
+const byRole = new Map();
+for (const [role, elements] of Object.entries({
+  Admin: admin, Chief: chief, Finance: finance, Opx: opx, Hydro: hydro,
+})) {
+  const root = createRoutesFromElements(elements).find((route) => route.path === "/");
+  byRole.set(role, pages(root.children));
+}
+
+const dashboards = {
+  "dashboard-penjualan": "Admin",
+  "dashboard-ceo": "Chief",
+  "dashboard-keuangan": "Finance",
+  "dashboard-hydro": "Hydro",
+  operational: "Opx",
+};
+const aliases = new Map(Object.entries({
+  role: "role-user", "kontak-wati": "kontakwati", periode: "periodisasi",
+  pelatih: "trainer", "pengajuan-izin": "list-izin", expense: "finance/expense",
+  "dashboard-cfo": "dashboard/cfo", "dashboard-karir": "karir/dashboard",
+  "hydro-chart": "dashboard/chart", okupansi: "dashboard/operasional/okupansi",
+}));
+const managementOnly = /^(user|role-user|role-menu|permissions)(\/|$)/;
+function registry(role) {
+  const routes = new Map();
+  const add = ({ path, element }) => {
+    const key = path.toLowerCase();
+    if (managementOnly.test(key) && role !== "Superuser") return;
+    if (/^order(\/|$)/.test(key) && !orderPrefix(role)) return;
+    if (!routes.has(key)) routes.set(key, { path, element });
+  };
+  // Conflicting paths must resolve in the active workspace, never by role order.
+  for (const page of byRole.get(role) || []) add(page);
+  for (const list of byRole.values()) {
+    for (const page of list) {
+      if (role !== "Superuser" && /^(dashboard$|loker|rekruitmen|reschedule)/i.test(page.path)) continue;
+      add(page);
+    }
+  }
+  for (const [path, owner] of Object.entries(dashboards)) {
+    const page = byRole.get(owner).find((item) => item.path === "dashboard");
+    if (page) add({ ...page, path });
+  }
+  return routes;
+}
+
+export function buildWorkspace(group, permissions) {
+  const role = group.role_name;
+  const routes = registry(role);
+  const codes = getPermissionCodes(permissions);
+  const paths = new Set();
+  function allowed(path) {
+    if (!/(^|\/)(add|edit)$/i.test(path) || role === "Superuser") return true;
+    return getRoutePermissionCandidates(path).some((code) => codes.includes(code));
+  }
+  function filterMenu(items) {
+    return items.flatMap((item) => {
+      const children = item.child ? "child" : item.multi_menu ? "multi_menu" : null;
+      if (children) {
+        const visible = filterMenu(item[children]);
+        return visible.length ? [{ ...item, [children]: visible }] : [];
+      }
+      const key = item.link ? "link" : item.childlink ? "childlink" : "multiLink";
+      const link = item[key]?.replace(/\/+$/, "").toLowerCase();
+      const path = aliases.get(link) || link;
+      if (!routes.has(path) || path.includes(":") || !allowed(path)) return [];
+      paths.add(path);
+      return [{ ...item, [key]: path }];
+    });
+  }
+  const menus = filterMenu(availableMenus(mapBackendMenuToSidebar(group.menus)));
+  if (role === "Superuser") {
+    for (const [link, title] of [["role-user", "Role"], ["role-menu", "Menu per role"], ["permissions", "Hak akses"]]) {
+      if (!paths.has(link)) menus.push({ title, link, icon: "heroicons-outline:lock-closed" });
+      paths.add(link);
+    }
+  }
+  const home = paths.values().next().value;
+  if (!home) return null;
+  const visible = [...routes].filter(([path]) => {
+    if (path === "notifications" || paths.has(path)) return true;
+    // Only explicit subordinate screens inherit a menu. A parent dashboard
+    // must not grant unrelated dashboards or finance reports.
+    const parent = path.slice(0, path.lastIndexOf("/"));
+    if (path === "blogs/:blogid/edit") return paths.has("blogs") && allowed(path);
+    if (/\/(add|edit|detail|detailorderpelatih)$/.test(path)) return paths.has(parent) && allowed(path);
+    if (path.endsWith("/:applicationid")) return paths.has(parent.replace(/\/detail$/, ""));
+    if (path.startsWith("dashboard/operasional/okupansi/")) return paths.has("dashboard/operasional/okupansi");
+    return false;
+  }).map(([, page]) => page);
+  return { role, id: String(group.role_id), menus, permissions, codes, home, routes: visible };
+}

@@ -14,6 +14,7 @@ import { useFcmToken } from "./hooks/useFCMToken";
 import Redir from "./pages/redir";
 import { useSubdomainStore } from "./redux/slicers/subdomainSlice";
 
+const ManagementRoutes = lazy(() => import("./layout/routes/managementRoutes"));
 const LoginAdmin = lazy(() => import("@/pages/auth/login"));
 const LoginCoach = lazy(() => import("@/pages/auth/login2"));
 const RegisterAdmin = lazy(() => import("@/pages/auth/register"));
@@ -36,6 +37,7 @@ const App = () => {
   }, [fcmToken]);
 
   const routesMap = {
+    management: <ManagementRoutes />,
     admin: <AdminRoutes />,
     chief: <ChiefRoutes />,
     finance: <FinanceRoutes />,

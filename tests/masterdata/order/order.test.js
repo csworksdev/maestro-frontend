@@ -32,6 +32,10 @@ vi.mock("../../../src/axios/config", () => {
   };
 });
 
+vi.mock("../../../src/redux/slicers/authSlice", () => ({
+  useAuthStore: { getState: () => ({ data: { roles: "Finance" } }) },
+}));
+
 vi.mock("../../../src/redux/slicers/subdomainSlice", () => ({
   getSubdomain: () => "/api",
 }));

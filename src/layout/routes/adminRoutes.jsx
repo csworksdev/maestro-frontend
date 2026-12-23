@@ -142,9 +142,8 @@ const routeAliases = [
   ...recruitmentStageRouteAliases,
 ];
 
-const AdminRoutes = () => {
-  return (
-    <Routes>
+export const routeElements = (
+    <>
       {/* Authenticated Routes for Admin */}
       <Route
         path="/"
@@ -288,8 +287,9 @@ const AdminRoutes = () => {
           }
         />
       </Route>
-    </Routes>
-  );
-};
+    </>
+);
+
+const AdminRoutes = () => <Routes>{routeElements}</Routes>;
 
 export default AdminRoutes;

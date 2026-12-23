@@ -20,7 +20,7 @@ import Info from "@/components/partials/info";
 import useScrollRestoration from "@/hooks/useScrollRestoration";
 import { useAuthStore } from "@/redux/slicers/authSlice";
 
-const Layout = () => {
+const Layout = ({ management = false }) => {
   const { width, breakpoints } = useWidth();
   const [collapsed] = useSidebar();
   const isAuth = useAuthStore((state) => state.isAuth);
@@ -113,7 +113,7 @@ const Layout = () => {
         </div>
       </div>
 
-      {width < breakpoints.md ? (
+      {!management && width < breakpoints.md ? (
         roles == "Coach" ? (
           <MobileFooterCoach />
         ) : (

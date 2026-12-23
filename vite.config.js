@@ -23,7 +23,7 @@ export default defineConfig(({ mode = "production", command }) => {
       throw new Error("Development deployment must use api-dev.maestroswim.com");
     }
   }
-  const apiProxyTarget = env.VITE_API_URL ||
+  const apiProxyTarget = (isDevelopmentServer && env.VITE_LOCAL_API_URL) || env.VITE_API_URL ||
     (isDevelopmentServer ? "http://127.0.0.1:8000" : undefined);
   const storageProxyTarget = apiProxyTarget;
   const careerExportProxyTarget = apiProxyTarget;

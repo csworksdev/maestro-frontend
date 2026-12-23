@@ -10,6 +10,7 @@
     "build": "vite build --mode production",
     "build:dev": "vite build --mode development",
     "preview": "vite preview",
+    "start-management": "vite --mode development --host management.localhost --port 3003",
     "start-admin": "vite --host admin.localhost --port 3001",
     "start-coach": "vite --host coach.localhost --port 3002",
     "clean:debug": "rimraf .vscode/chrome || true",

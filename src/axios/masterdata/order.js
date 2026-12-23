@@ -1,9 +1,20 @@
 import { axiosConfig } from "../config";
 import { getSubdomain } from "@/redux/slicers/subdomainSlice";
+import { orderPrefix } from "@/utils/authRoles";
+import { useAuthStore } from "@/redux/slicers/authSlice";
+
+export const orderDomain = () => {
+  const domain = getSubdomain();
+  if (domain !== "management") return domain;
+  const role = useAuthStore.getState().data?.roles;
+  const prefix = orderPrefix(role);
+  if (!prefix) throw new Error("Role ini tidak memiliki jalur API Order.");
+  return prefix;
+};
 
 export const getOrderAll = async (data) => {
   try {
-    let response = await axiosConfig.get(getSubdomain() + "/order/", {
+    let response = await axiosConfig.get(orderDomain() + "/order/", {
       params: data,
     });
     return response;
@@ -14,7 +25,7 @@ export const getOrderAll = async (data) => {
 
 export const getOrderById = async (id) => {
   try {
-    let response = await axiosConfig.get(getSubdomain() + "/order/" + id + "/");
+    let response = await axiosConfig.get(orderDomain() + "/order/" + id + "/");
     return response;
   } catch (error) {
     console.error("Error fetching data:", error);
@@ -25,7 +36,7 @@ export const migrasiOrderById = async (orderId, key, value, meet) => {
     const body = { order_id: orderId, key, value };
     if (meet !== undefined && meet !== null) body.meet = meet;
     let response = await axiosConfig.put(
-      getSubdomain() + "/order/migrasi/",
+      orderDomain() + "/order/migrasi/",
       body,
     );
     return response;
@@ -37,7 +48,7 @@ export const migrasiOrderById = async (orderId, key, value, meet) => {
 
 export const getOrderExpired = async (data) => {
   try {
-    let response = await axiosConfig.get(getSubdomain() + "/order/expired/", {
+    let response = await axiosConfig.get(orderDomain() + "/order/expired/", {
       params: data,
     });
     return response;
@@ -49,7 +60,7 @@ export const getOrderExpired = async (data) => {
 export const FindAvailableTrainer = async (data) => {
   try {
     let response = await axiosConfig.get(
-      getSubdomain() + "/orderfindtrainer/",
+      orderDomain() + "/orderfindtrainer/",
       {
         params: data,
       },
@@ -72,7 +83,7 @@ export const AddOrder = async (data) => {
 export const EditOrder = async (id, data) => {
   try {
     let response = await axiosConfig.put(
-      getSubdomain() + "/order/" + id + "/",
+      orderDomain() + "/order/" + id + "/",
       data,
     );
     return response;
@@ -84,7 +95,7 @@ export const EditOrder = async (id, data) => {
 export const DeleteOrder = async (id) => {
   try {
     const response = await axiosConfig.delete(
-      getSubdomain() + "/order/" + id + "/",
+      orderDomain() + "/order/" + id + "/",
     );
     return response;
   } catch (error) {
@@ -96,7 +107,7 @@ export const DeleteOrder = async (id) => {
 export const PerpanjangOrder = async (id, order_date) => {
   try {
     const response = await axiosConfig.post(
-      getSubdomain() + "/order/" + id + "/perpanjang/",
+      orderDomain() + "/order/" + id + "/perpanjang/",
       {
         order_date: order_date,
       },
@@ -111,7 +122,7 @@ export const PerpanjangOrder = async (id, order_date) => {
 export const getOrderFrequency = async (orderId) => {
   try {
     return await axiosConfig.get(
-      getSubdomain() + `/order/${orderId}/frequency/`,
+      orderDomain() + `/order/${orderId}/frequency/`,
     );
   } catch (error) {
     console.error("Error fetching order frequency:", error);
@@ -122,7 +133,7 @@ export const getOrderFrequency = async (orderId) => {
 export const updateOrderFrequency = async (orderId, data) => {
   try {
     return await axiosConfig.post(
-      getSubdomain() + `/order/${orderId}/frequency/`,
+      orderDomain() + `/order/${orderId}/frequency/`,
       data,
     );
   } catch (error) {
@@ -134,7 +145,7 @@ export const updateOrderFrequency = async (orderId, data) => {
 export const SettleOrder = async (orderId) => {
   try {
     return await axiosConfig.post(
-      getSubdomain() + `/order/${orderId}/settled/`,
+      orderDomain() + `/order/${orderId}/settled/`,
     );
   } catch (error) {
     console.error("Error settling order:", error);

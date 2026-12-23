@@ -34,6 +34,9 @@ const normalizeRoleValue = (role) => {
 
 export const normalizeUserRoles = (roles, domain = "") => {
   const normalizedDomain = (domain || "").toLowerCase();
+  if (normalizedDomain === "management") {
+    return Array.isArray(roles) ? roles.map(normalizeRoleValue).filter(Boolean) : normalizeRoleValue(roles);
+  }
   const allowedRoles = ROLE_DOMAIN_MAP[normalizedDomain] || [];
 
   if (!Array.isArray(roles)) {
@@ -72,3 +75,8 @@ export const normalizeUserRoles = (roles, domain = "") => {
 
   return matchingRoles;
 };
+
+const orderRoles = new Map([
+  ["Admin", "admin"], ["Superuser", "admin"], ["Finance", "finance"], ["Opx", "opx"],
+]);
+export const orderPrefix = (role) => orderRoles.get(role);

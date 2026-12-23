@@ -80,9 +80,8 @@ const routeAliases = [
   ...recruitmentStageRouteAliases,
 ];
 
-const ChiefRoutes = () => {
-  return (
-    <Routes>
+export const routeElements = (
+    <>
       <Route
         path="/auth"
         element={
@@ -160,8 +159,9 @@ const ChiefRoutes = () => {
           }
         />
       </Route>
-    </Routes>
-  );
-};
+    </>
+);
+
+const ChiefRoutes = () => <Routes>{routeElements}</Routes>;
 
 export default ChiefRoutes;

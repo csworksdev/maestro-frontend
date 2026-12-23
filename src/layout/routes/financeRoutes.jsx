@@ -126,10 +126,8 @@ const routeAliases = [
   ...recruitmentStageRouteAliases,
 ];
 
-const FinanceRoutes = () => {
-  //   console.log(data.roles);
-  return (
-    <Routes>
+export const routeElements = (
+    <>
       {/* Public Routes for Admin */}
       <Route
         path="/auth"
@@ -250,8 +248,9 @@ const FinanceRoutes = () => {
           }
         />
       </Route>
-    </Routes>
-  );
-};
+    </>
+);
+
+const FinanceRoutes = () => <Routes>{routeElements}</Routes>;
 
 export default FinanceRoutes;

@@ -7,6 +7,7 @@ import useSidebar from "@/hooks/useSidebar";
 import useSemiDark from "@/hooks/useSemiDark";
 import useSkin from "@/hooks/useSkin";
 import Menu from "@/constant/menu";
+import { useSubdomainStore } from "@/redux/slicers/subdomainSlice";
 import { useAuthStore } from "@/redux/slicers/authSlice";
 
 const Sidebar = () => {
@@ -20,12 +21,15 @@ const Sidebar = () => {
     ? roles.join("|")
     : roles?.toString?.() || "";
 
+  const management = useSubdomainStore((state) => state.subdomain === "management");
+  const assignedMenus = useAuthStore((state) => state.menus);
   const menuItems = useMemo(() => {
+    if (management) return assignedMenus;
     if (!roleSignature) {
       return [];
     }
     return Menu(roles);
-  }, [Menu, roleSignature, roles]);
+  }, [management, assignedMenus, roleSignature, roles]);
 
   useEffect(() => {
     if (menuItems.length) {

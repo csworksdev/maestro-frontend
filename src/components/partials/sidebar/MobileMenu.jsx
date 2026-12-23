@@ -16,6 +16,7 @@ import MobileLogoWhite from "@/assets/images/logo/logo-c-white.svg";
 import svgRabitImage from "@/assets/images/svg/rabit.svg";
 import { performLogout, useAuthStore } from "@/redux/slicers/authSlice";
 import Menu from "@/constant/menu";
+import { useSubdomainStore } from "@/redux/slicers/subdomainSlice";
 
 const MobileMenu = ({ className = "custom-class" }) => {
   const scrollableNodeRef = useRef();
@@ -27,12 +28,15 @@ const MobileMenu = ({ className = "custom-class" }) => {
     ? roles.join("|")
     : roles?.toString?.() || "";
 
+  const management = useSubdomainStore((state) => state.subdomain === "management");
+  const assignedMenus = useAuthStore((state) => state.menus);
   const menuItems = useMemo(() => {
+    if (management) return assignedMenus;
     if (!roleSignature) {
       return [];
     }
     return Menu(roles);
-  }, [Menu, roleSignature, roles]);
+  }, [management, assignedMenus, roleSignature, roles]);
 
   useEffect(() => {
     if (menuItems.length) {

@@ -121,9 +121,8 @@ const routeAliases = [
   ...recruitmentStageRouteAliases,
 ];
 
-const HydroRoutes = () => {
-  return (
-    <Routes>
+export const routeElements = (
+    <>
       {/* <Route path="/hydro/dashboard/chart/" element={<HydroDashboardChart />} /> */}
       {/* Public Routes for Admin */}
       {/* <Route
@@ -222,8 +221,9 @@ const HydroRoutes = () => {
           }
         />
       </Route>
-    </Routes>
-  );
-};
+    </>
+);
+
+const HydroRoutes = () => <Routes>{routeElements}</Routes>;
 
 export default HydroRoutes;
