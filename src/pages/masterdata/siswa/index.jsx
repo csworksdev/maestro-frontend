@@ -1,3 +1,4 @@
+import { useFeatureActions } from "@/utils/useFeatureActions";
 import React, { useState } from "react";
 import Card from "@/components/ui/Card";
 import Table from "@/components/globals/table/table";
@@ -16,6 +17,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 const Siswa = () => {
   const navigate = useNavigate();
+  const grants = useFeatureActions("student");
   const [pageIndex, setPageIndex] = useState(0);
   const [pageSize, setPageSize] = useState(10);
   const [searchQuery, setSearchQuery] = useState("");
@@ -165,7 +167,7 @@ const Siswa = () => {
       Cell: (row) => {
         return (
           <div className="flex flex-wrap gap-2 justify-center items-center">
-            {(roles === "Admin" ? actionsAdmin : actions).map(
+            {(roles === "Admin" ? actionsAdmin : actions).filter((action) => action.name === "Delete" ? grants.delete : grants.change).map(
               (action, index) => (
                 <TableAction
                   key={action.id || index} // 👈 key unik di sini
@@ -184,7 +186,7 @@ const Siswa = () => {
     <div className="grid grid-cols-1 justify-end">
       <Card
         title="Siswa"
-        headerslot={
+        headerslot={grants.add &&
           <Button className="btn-primary ">
             <Link to="add" isupdate="false">
               Tambah

@@ -1,3 +1,4 @@
+import { useFeatureActions } from "@/utils/useFeatureActions";
 import React, { useEffect, useMemo, useState } from "react";
 import Card from "@/components/ui/Card";
 import Table from "@/components/globals/table/table";
@@ -33,6 +34,7 @@ const fetchBranchOptions = async () => {
 
 const Produk = () => {
   const navigate = useNavigate();
+  const grants = useFeatureActions("product");
   const queryClient = useQueryClient();
 
   const [pageIndex, setPageIndex] = useState(0);
@@ -222,7 +224,7 @@ const Produk = () => {
       sticky: "right",
       Cell: (row) => (
         <div className="flex flex-wrap gap-2 justify-center items-center">
-          {actions.map((action, index) => (
+          {actions.filter((action) => action.name === "Delete" ? grants.delete : grants.change).map((action, index) => (
             <TableAction key={action.id || index} action={action} row={row} />
           ))}
         </div>
@@ -289,11 +291,11 @@ const Produk = () => {
                       ) : (
                         <>
                           <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between mb-4">
-                            <Button className="btn-primary h-auto w-max">
+                            {grants.add && <Button className="btn-primary h-auto w-max">
                               <Link to="add" isupdate="false">
                                 Tambah
                               </Link>
-                            </Button>
+                            </Button>}
                             <Search
                               className="w-full md:w-1/3"
                               onSearch={handleSearch}

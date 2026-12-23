@@ -1,3 +1,4 @@
+import { useFeatureActions } from "@/utils/useFeatureActions";
 import React, { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import Swal from "sweetalert2";
@@ -28,6 +29,7 @@ const formatDateTime = (value) => {
 
 const Department = () => {
   const navigate = useNavigate();
+  const grants = useFeatureActions("department");
   const [isLoading, setIsLoading] = useState(true);
   const [listData, setListData] = useState({ count: 0, results: [] });
   const [pageIndex, setPageIndex] = useState(0);
@@ -148,7 +150,7 @@ const Department = () => {
       sticky: "right",
       Cell: (row) => (
         <div className="flex flex-wrap gap-2 justify-center items-center">
-          {actions.map((action, index) => (
+          {actions.filter((action) => action.name === "Delete" ? grants.delete : grants.change).map((action, index) => (
             <TableAction key={action.id || index} action={action} row={row} />
           ))}
         </div>
@@ -162,7 +164,7 @@ const Department = () => {
     <div className="grid grid-cols-1 justify-end">
       <Card
         title="Department"
-        headerslot={
+        headerslot={grants.add &&
           <Button className="btn-primary ">
             <Link to="add" isupdate="false">
               Tambah

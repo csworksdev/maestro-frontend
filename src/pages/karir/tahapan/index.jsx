@@ -1,3 +1,4 @@
+import { useFeatureActions } from "@/utils/useFeatureActions";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLocation, useNavigate } from "react-router-dom";
@@ -757,6 +758,9 @@ export const findDefaultOpxDepartmentId = (departments = []) =>
   )?.value ?? "";
 
 const Tahapan = () => {
+  const grants = useFeatureActions("stage");
+  const applications = useFeatureActions("jobapplication");
+  const canProcess = applications.can("process");
   const stageFormRef = useRef(null);
   const processFormRef = useRef(null);
   const hasInitializedDepartmentRef = useRef(false);
@@ -1946,7 +1950,7 @@ const Tahapan = () => {
 
               return (
                 <div className="flex min-w-0 flex-col items-center gap-2">
-                  <button
+                  {applications.change && <button
                     type="button"
                     onClick={() => openCustomDataModal(row.original)}
                     disabled={isSavingRow}
@@ -1987,7 +1991,7 @@ const Tahapan = () => {
                           : "Belum diisi"}
                       </span>
                     </span>
-                  </button>
+                  </button>}
                   {isSavingRow ? (
                     <div
                       className="flex w-full min-w-0 items-center justify-center gap-2 rounded-md bg-primary-50 px-3 py-3 text-xs font-semibold text-primary-600 dark:bg-primary-500/10 dark:text-primary-300"
@@ -2222,18 +2226,18 @@ const Tahapan = () => {
                 </span>
               ) : (
                 <>
-            <ActionTooltipButton
+            {canProcess && <ActionTooltipButton
               icon="heroicons-outline:check-circle"
               tooltip="Lanjut"
               onClick={() => openProcessModal(row.original, "next")}
               className="border-success-100 bg-success-50 text-success-600 hover:border-success-200 hover:bg-success-100"
-            />
-            <ActionTooltipButton
+            />}
+            {canProcess && <ActionTooltipButton
               icon="heroicons-outline:x-circle"
               tooltip="Tolak"
               onClick={() => openProcessModal(row.original, "reject")}
               className="border-danger-100 bg-danger-50 text-danger-600 hover:border-danger-200 hover:bg-danger-100"
-            />
+            />}
             <ActionTooltipButton
               icon="heroicons-outline:eye"
               tooltip="Detail"
@@ -2254,6 +2258,7 @@ const Tahapan = () => {
       },
     ];
   }, [
+    canProcess, applications.change,
     activeStage?.customFields,
     activeStageId,
     customDataMutation.isPending,
@@ -2425,14 +2430,14 @@ const Tahapan = () => {
                   {stages.length} stage
                 </p>
               </div>
-              <button
+              {grants.add && <button
                 type="button"
                 onClick={openCreateStageModal}
                 className="inline-flex h-9 w-9 items-center justify-center rounded-md bg-primary-500 text-white shadow-sm transition hover:bg-primary-600"
                 title="Tambah tahapan"
               >
                 <Icon icon="heroicons-outline:plus" width={18} />
-              </button>
+              </button>}
             </div>
           </div>
 
@@ -2494,7 +2499,7 @@ const Tahapan = () => {
           </div>
 
           <div className="grid grid-cols-2 gap-2 border-t border-slate-200 p-4 dark:border-slate-700">
-            <button
+            {grants.change && <button
               type="button"
               onClick={() => openEditStageModal(activeStage)}
               disabled={!activeStage || isStageMutating}
@@ -2502,8 +2507,8 @@ const Tahapan = () => {
             >
               <Icon icon="heroicons:pencil-square" width={16} />
               Edit
-            </button>
-            <button
+            </button>}
+            {grants.delete && <button
               type="button"
               onClick={() => handleDeleteStage(activeStage)}
               disabled={!activeStage || isStageMutating}
@@ -2511,7 +2516,7 @@ const Tahapan = () => {
             >
               <Icon icon="heroicons-outline:trash" width={16} />
               Hapus
-            </button>
+            </button>}
           </div>
         </Card>
 
@@ -2715,7 +2720,7 @@ const Tahapan = () => {
 
                       {(showDocumentColumn || customFields.length > 0) && (
                         <div className="mt-4 flex flex-wrap gap-2">
-                          {customFields.length > 0 && (
+                          {applications.change && customFields.length > 0 && (
                             <button
                               type="button"
                               onClick={() => openCustomDataModal(application)}
@@ -2791,7 +2796,7 @@ const Tahapan = () => {
                         </div>
                       ) : (
                       <div className="mt-4 grid grid-cols-3 gap-2">
-                        <button
+                        {canProcess && <button
                           type="button"
                           onClick={() => openProcessModal(application, "next")}
                           className="inline-flex min-h-11 items-center justify-center gap-1 rounded-md border border-success-100 bg-success-50 px-2 text-xs font-bold text-success-600"
@@ -2801,8 +2806,8 @@ const Tahapan = () => {
                             width={16}
                           />{" "}
                           Lanjut
-                        </button>
-                        <button
+                        </button>}
+                        {canProcess && <button
                           type="button"
                           onClick={() =>
                             openProcessModal(application, "reject")
@@ -2811,7 +2816,7 @@ const Tahapan = () => {
                         >
                           <Icon icon="heroicons-outline:x-circle" width={16} />{" "}
                           Tolak
-                        </button>
+                        </button>}
                         <button
                           type="button"
                           onClick={() =>

@@ -1,3 +1,4 @@
+import { useFeatureActions } from "@/utils/useFeatureActions";
 import React, { useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import Swal from "sweetalert2";
@@ -163,6 +164,7 @@ const CvLink = ({ href }) => {
 };
 
 const RecruitmentStagePage = ({ stageKey }) => {
+  const grants = useFeatureActions("jobapplication");
   const params = useParams();
   const navigate = useNavigate();
   const activeStage = getRecruitmentStageDefinition(
@@ -421,7 +423,7 @@ const RecruitmentStagePage = ({ stageKey }) => {
 
         return (
           <div className="flex justify-center gap-1">
-            {rowActions.map((action, index) => (
+            {rowActions.filter(({ name }) => name === "Detail" || (name === "Mulai" ? grants.change : grants.can("process"))).map((action, index) => (
               <TableAction key={action.id || index} action={action} row={row} />
             ))}
           </div>

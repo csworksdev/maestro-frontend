@@ -1,3 +1,4 @@
+import { useFeatureActions } from "@/utils/useFeatureActions";
 import React, { useEffect, useMemo, useState } from "react";
 import Swal from "sweetalert2";
 import { showToast } from "@/utils/showToast";
@@ -97,6 +98,7 @@ const getApiErrorMessage = (error, fallback) => {
 };
 
 const Dokumen = ({ trainerId }) => {
+  const grants = useFeatureActions("trainer");
   const [documents, setDocuments] = useState([]);
   const [documentCount, setDocumentCount] = useState(0);
   const [isLoading, setIsLoading] = useState(true);
@@ -432,7 +434,7 @@ const Dokumen = ({ trainerId }) => {
               }}
               row={row}
             />
-            <TableAction
+            {grants.change && <TableAction
               action={{
                 name: "Edit",
                 icon:
@@ -447,8 +449,8 @@ const Dokumen = ({ trainerId }) => {
                   "border-amber-200 bg-amber-50 text-amber-600 hover:border-amber-500 hover:bg-amber-500 hover:text-white dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300",
               }}
               row={row}
-            />
-            <TableAction
+            />}
+            {grants.delete && <TableAction
               action={{
                 name: "Delete",
                 icon:
@@ -465,12 +467,12 @@ const Dokumen = ({ trainerId }) => {
                   "border-danger-200 bg-danger-50 text-danger-500 hover:bg-danger-500 hover:text-white dark:border-danger-500/30 dark:bg-danger-500/10",
               }}
               row={row}
-            />
+            />}
           </div>
         ),
       },
     ],
-    [activeAction, trainerId],
+    [grants.change, grants.delete, activeAction, trainerId],
   );
 
   return (
@@ -518,7 +520,7 @@ const Dokumen = ({ trainerId }) => {
           icon="heroicons-outline:plus"
           className="btn-primary"
           onClick={handleAdd}
-          disabled={!trainerId}
+          disabled={!trainerId || !grants.add}
         />
       </div>
 

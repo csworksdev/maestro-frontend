@@ -1,3 +1,4 @@
+import { useFeatureActions } from "@/utils/useFeatureActions";
 import React, { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { showToast } from "@/utils/showToast";
@@ -29,6 +30,7 @@ const formatBytes = (bytes = 0) => {
   return `${(bytes / 1024 ** index).toFixed(index ? 1 : 0)} ${units[index]}`;
 };
 const BlogMedia = () => {
+  const grants = useFeatureActions("media");
   const queryClient = useQueryClient();
   const [pageIndex, setPageIndex] = useState(0);
   const [pageSize, setPageSize] = useState(20);
@@ -161,7 +163,7 @@ const BlogMedia = () => {
   return (
     <Card
       title="Blog Media"
-      headerslot={<Button text="Upload Media" icon="heroicons-outline:arrow-up-tray" className="btn-primary" onClick={() => setUploadOpen(true)} />}
+      headerslot={grants.add && <Button text="Upload Media" icon="heroicons-outline:arrow-up-tray" className="btn-primary" onClick={() => setUploadOpen(true)} />}
     >
       <form
         className="mb-5 flex flex-col gap-3 sm:flex-row"
@@ -205,10 +207,10 @@ const BlogMedia = () => {
                     <button type="button" className="action-btn bg-info-500 bg-opacity-30 text-info-500 hover:bg-opacity-100 hover:text-white" onClick={() => handleCopy(item.url)} aria-label={`Salin URL ${item.original_name}`}><Icon icon="heroicons-outline:link" /></button>
                   </Tooltip>
                   <Tooltip content="Edit" placement="top" arrow>
-                    <button type="button" className="action-btn bg-primary-500 bg-opacity-30 text-primary-500 hover:bg-opacity-100 hover:text-white" onClick={() => openEdit(item)} aria-label={`Edit alt text ${item.original_name}`}><Icon icon="heroicons:pencil-square" /></button>
+                    {grants.change && <button type="button" className="action-btn bg-primary-500 bg-opacity-30 text-primary-500 hover:bg-opacity-100 hover:text-white" onClick={() => openEdit(item)} aria-label={`Edit alt text ${item.original_name}`}><Icon icon="heroicons:pencil-square" /></button>}
                   </Tooltip>
                   <Tooltip content="Hapus" placement="top" arrow>
-                    <button type="button" className="action-btn bg-danger-500 bg-opacity-30 text-danger-500 hover:bg-opacity-100 hover:text-white" onClick={() => handleDelete(item)} disabled={deleteMutation.isPending} aria-label={`Hapus ${item.original_name}`}><Icon icon="heroicons-outline:trash" /></button>
+                    {grants.delete && <button type="button" className="action-btn bg-danger-500 bg-opacity-30 text-danger-500 hover:bg-opacity-100 hover:text-white" onClick={() => handleDelete(item)} disabled={deleteMutation.isPending} aria-label={`Hapus ${item.original_name}`}><Icon icon="heroicons-outline:trash" /></button>}
                   </Tooltip>
                 </div>
               </div>

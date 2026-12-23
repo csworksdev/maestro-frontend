@@ -71,18 +71,25 @@ export function menuRouteChecker(role) {
     const [mapped] = availableMenus(mapBackendMenuToSidebar([menu]));
     const link = mapped?.link?.replace(/\/+$/, "").toLowerCase();
     const path = aliases.get(link) || link;
-    return routes.has(path) && !path.includes(":");
+    return routes.has(path) && !path.includes(":") && !/\/(add|edit)$/.test(path);
   };
 }
 
 export function buildWorkspace(group, permissions) {
   const role = group.role_name;
   const routes = registry(role);
-  const codes = getPermissionCodes(permissions);
+  // Never interpret a display name or a disabled permission as a grant.
+  const codes = getPermissionCodes(permissions.filter((grant) =>
+    grant?.is_active !== false && (grant?.permission || grant?.codename)
+  ));
   const paths = new Set();
   function allowed(path) {
-    if (!/(^|\/)(add|edit)$/i.test(path) || role === "Superuser") return true;
-    return getRoutePermissionCandidates(path).some((code) => codes.includes(code));
+    if (role === "Superuser") return true;
+    if (path === "list-izin" && !["Admin", "Opx"].includes(role)) return false;
+    if (/^(follow-up|dashboard-follow-up)$/.test(path) && role !== "Admin") return false;
+    const candidates = getRoutePermissionCandidates(path);
+    if (!candidates.length) return path === "notifications";
+    return candidates.some((code) => codes.includes(code));
   }
   function filterMenu(items) {
     return items.flatMap((item) => {
@@ -94,7 +101,7 @@ export function buildWorkspace(group, permissions) {
       const key = item.link ? "link" : item.childlink ? "childlink" : "multiLink";
       const link = item[key]?.replace(/\/+$/, "").toLowerCase();
       const path = aliases.get(link) || link;
-      if (!routes.has(path) || path.includes(":") || !allowed(path)) return [];
+      if (!routes.has(path) || path.includes(":") || /\/(add|edit)$/.test(path) || !allowed(path)) return [];
       paths.add(path);
       return [{ ...item, [key]: path }];
     });
@@ -109,12 +116,13 @@ export function buildWorkspace(group, permissions) {
   const home = paths.values().next().value;
   if (!home) return null;
   const visible = [...routes].filter(([path]) => {
+    if (!allowed(path)) return false;
     if (path === "notifications" || paths.has(path)) return true;
     // Only explicit subordinate screens inherit a menu. A parent dashboard
     // must not grant unrelated dashboards or finance reports.
     const parent = path.slice(0, path.lastIndexOf("/"));
-    if (path === "blogs/:blogid/edit") return paths.has("blogs") && allowed(path);
-    if (/\/(add|edit|detail|detailorderpelatih)$/.test(path)) return paths.has(parent) && allowed(path);
+    if (path === "blogs/:blogid/edit") return paths.has("blogs");
+    if (/\/(add|edit|detail|detailorderpelatih)$/.test(path)) return paths.has(parent);
     if (path.endsWith("/:applicationid")) return paths.has(parent.replace(/\/detail$/, ""));
     if (path.startsWith("dashboard/operasional/okupansi/")) return paths.has("dashboard/operasional/okupansi");
     return false;

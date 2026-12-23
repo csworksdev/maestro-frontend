@@ -1,3 +1,4 @@
+import { useFeatureActions } from "@/utils/useFeatureActions";
 import React, { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import Card from "@/components/ui/Card";
@@ -29,6 +30,7 @@ const ExpensePage = () => {
   const [pageSize, setPageSize] = useState(10);
   const [isFilterOpen, setIsFilterOpen] = useState(false);
   const navigate = useNavigate();
+  const grants = useFeatureActions("expense");
 
   const fetchData = async () => {
     setLoading(true);
@@ -174,7 +176,7 @@ const ExpensePage = () => {
         sticky: "right",
         Cell: (row) => (
           <div className="flex flex-wrap gap-2 justify-center items-center">
-            {actions.map((action, idx) => (
+            {actions.filter((action) => action.name === "Delete" ? grants.delete : grants.change).map((action, idx) => (
               <TableAction key={idx} action={action} row={row} />
             ))}
           </div>
@@ -215,13 +217,13 @@ const ExpensePage = () => {
               </div>
             </div>
           </div>
-          <Button
+          {grants.add && <Button
             icon="heroicons-outline:plus"
             className="bg-white text-slate-900 hover:bg-slate-100 shadow-md"
             onClick={() => navigate("add")}
           >
             Tambah pengeluaran
-          </Button>
+          </Button>}
         </div>
       </div>
 

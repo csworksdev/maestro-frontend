@@ -1,3 +1,4 @@
+import { useFeatureActions } from "@/utils/useFeatureActions";
 import React, { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { showToast } from "@/utils/showToast";
@@ -23,6 +24,7 @@ import {
 import { formatBlogDate, getBlogCollection, getBlogPageCount } from "./blogUtils";
 
 const BlogTags = () => {
+  const grants = useFeatureActions("tag");
   const queryClient = useQueryClient();
   const [pageIndex, setPageIndex] = useState(0);
   const [pageSize, setPageSize] = useState(20);
@@ -208,7 +210,7 @@ const BlogTags = () => {
           const tag = row.original;
           return (
             <div className="flex items-center justify-center gap-2">
-              <TableAction
+              {grants.change && <TableAction
                 action={{
                   name: "Edit",
                   icon: "heroicons:pencil-square",
@@ -217,8 +219,8 @@ const BlogTags = () => {
                   onClick: () => openEdit(tag),
                 }}
                 row={tag}
-              />
-              <TableAction
+              />}
+              {grants.delete && <TableAction
                 action={{
                   name: "Delete",
                   icon: "heroicons-outline:trash",
@@ -228,19 +230,19 @@ const BlogTags = () => {
                   onClick: () => handleDelete(tag),
                 }}
                 row={tag}
-              />
+              />}
             </div>
           );
         },
       },
     ],
-    [deleteMutation.isPending],
+    [grants.change, grants.delete, deleteMutation.isPending],
   );
 
   return (
     <Card
       title="Blog Tags"
-      headerslot={
+      headerslot={grants.add &&
         <Button
           text="Tambah Tag"
           icon="heroicons-outline:plus"

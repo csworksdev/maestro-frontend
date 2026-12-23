@@ -32,6 +32,23 @@ describe("deployed API clients", () => {
     vi.unstubAllGlobals();
   });
 
+  it("uses the selected management role per request without combining memberships", async () => {
+    window.location.hostname = "management.localhost";
+    const { axiosConfig } = await import("@/axios/config");
+    const seen = [];
+    axiosConfig.defaults.adapter = async (config) => {
+      seen.push(config.headers.get("X-Maestro-Role"));
+      return { status: 200, data: {}, config };
+    };
+    await axiosConfig.get("/api/pool/");
+    auth.state.accessLoaded = true;
+    for (const role_id of [7, 22]) {
+      auth.state.data = { role_id, role_ids: [7, 22] };
+      await axiosConfig.get("/api/pool/");
+    }
+    expect(seen).toEqual(["0", "7", "22"]);
+  });
+
   it("sends login and access management to DEV without changing payload or auth headers", async () => {
     const { axiosConfig, axiosAccessMutationConfig } = await import("@/axios/config");
     const requests = [];

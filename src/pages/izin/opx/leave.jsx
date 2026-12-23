@@ -1,3 +1,4 @@
+import { useFeatureActions } from "@/utils/useFeatureActions";
 import React, { useEffect, useState } from "react";
 import Card from "@/components/ui/Card";
 import Loading from "@/components/Loading";
@@ -12,6 +13,7 @@ import { useLeaveSocket } from "@/hooks/useLeaveSocket";
 import { useAuthStore } from "@/redux/slicers/authSlice";
 
 const Leave = () => {
+  const grants = useFeatureActions("trainerleaverequest");
   const [listData, setListData] = useState({ count: 0, results: [] });
   const [pageIndex, setPageIndex] = useState(0);
   const [pageSize, setPageSize] = useState(10);
@@ -166,22 +168,22 @@ const Leave = () => {
                                   </div>
                                   {selectStatus === "pending" && (
                                     <div className="flex flex-col gap-3">
-                                      <Button
+                                      {grants.can("approve") && <Button
                                         icon="heroicons-outline:check"
                                         text="Accept"
                                         className="btn-success  rounded-[999px] p-2"
                                         onClick={() => {
                                           handleApproval(item.leave_id, true);
                                         }}
-                                      />
-                                      <Button
+                                      />}
+                                      {grants.can("reject") && <Button
                                         icon="heroicons-outline:x-mark"
                                         text="Reject"
                                         className="btn-danger  rounded-[999px] p-2"
                                         onClick={() => {
                                           handleApproval(item.leave_id, false);
                                         }}
-                                      />
+                                      />}
                                     </div>
                                   )}
                                 </div>

@@ -1,3 +1,4 @@
+import { useFeatureActions } from "@/utils/useFeatureActions";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { Tab } from "@headlessui/react";
 import Swal from "sweetalert2";
@@ -241,6 +242,7 @@ const FollowUpHistory = ({ entries }) => entries.length ? (
 ) : <span className="text-sm italic text-slate-400">Belum ada history</span>;
 
 const AutoFollowUp = () => {
+  const grants = useFeatureActions("autofollowupv2");
   const [selectedIndex, setSelectedIndex] = useState(0);
   const [query, setQuery] = useState("");
   const [selectedRowId, setSelectedRowId] = useState(null);
@@ -759,7 +761,7 @@ const AutoFollowUp = () => {
           <p className={`whitespace-pre-wrap break-words [overflow-wrap:anywhere] text-sm leading-5 ${row.original.note ? "text-slate-600 dark:text-slate-300" : "italic text-slate-400"}`}>
             {row.original.note || "Belum ada catatan"}
           </p>
-          <button
+          {grants.change && <button
             type="button"
             onClick={(event) => {
               event.stopPropagation();
@@ -769,7 +771,7 @@ const AutoFollowUp = () => {
           >
             <Icon icon={row.original.note ? "heroicons-outline:pencil-square" : "heroicons-outline:plus"} width={14} />
             {row.original.note ? "Edit Catatan" : "Tambah Catatan"}
-          </button>
+          </button>}
         </div>
       ),
     }] : []),
@@ -850,6 +852,7 @@ const AutoFollowUp = () => {
             },
           ],
         };
+        if (!grants.change) return <TableAction action={detailAction} row={row} />;
         const actions = actionsByStatus[data.status] ?? [];
 
         if (data.status === "followup") {
@@ -881,7 +884,7 @@ const AutoFollowUp = () => {
         </div>;
       },
     },
-  ], [activeStatus, handleClaim, handleComplete, handleCopyPhone, handleCopyStudentName, handleDetail, handleEditNote, handleHold, handleRecordFollowUp, handleResume, processingIds, selectedStatus.key]);
+  ], [grants.change, activeStatus, handleClaim, handleComplete, handleCopyPhone, handleCopyStudentName, handleDetail, handleEditNote, handleHold, handleRecordFollowUp, handleResume, processingIds, selectedStatus.key]);
 
   const hasLoadedActiveStatus = Object.prototype.hasOwnProperty.call(dataByStatus, selectedStatus.dataKey);
   if (isLoading && !hasLoadedActiveStatus) return <Loading />;

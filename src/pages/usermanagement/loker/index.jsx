@@ -1,3 +1,4 @@
+import { useFeatureActions } from "@/utils/useFeatureActions";
 import React, { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import Swal from "sweetalert2";
@@ -40,6 +41,7 @@ const extractResults = (response) => {
 
 const Loker = () => {
   const navigate = useNavigate();
+  const grants = useFeatureActions("job");
   const [isLoading, setIsLoading] = useState(true);
   const [isDropdownLoading, setIsDropdownLoading] = useState(false);
   const [listData, setListData] = useState({ count: 0, results: [] });
@@ -277,7 +279,7 @@ const Loker = () => {
       sticky: "right",
       Cell: (row) => (
         <div className="flex flex-wrap gap-2 justify-center items-center">
-          {actions.map((action, index) => (
+          {actions.filter((action) => action.name === "Delete" ? grants.delete : grants.change).map((action, index) => (
             <TableAction key={action.id || index} action={action} row={row} />
           ))}
         </div>
@@ -291,7 +293,7 @@ const Loker = () => {
     <div className="grid grid-cols-1 justify-end">
       <Card
         title="Loker"
-        headerslot={
+        headerslot={grants.add &&
           <Button className="btn-primary ">
             <Link to="add" isupdate="false">
               Tambah

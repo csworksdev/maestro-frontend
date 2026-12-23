@@ -1,3 +1,4 @@
+import { useFeatureActions } from "@/utils/useFeatureActions";
 import React, { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Button from "@/components/ui/Button";
@@ -17,6 +18,7 @@ const isImage = (item) => {
 };
 
 const BlogMediaPicker = ({ open, onClose, onSelect }) => {
+  const grants = useFeatureActions("media");
   const queryClient = useQueryClient();
   const [search, setSearch] = useState("");
   const [selectedFile, setSelectedFile] = useState(null);
@@ -32,7 +34,7 @@ const BlogMediaPicker = ({ open, onClose, onSelect }) => {
           ordering: "-created_at",
         })
       ).data,
-    enabled: open,
+    enabled: open && grants.can("view"),
   });
   const images = useMemo(() => {
     const keyword = search.trim().toLowerCase();
@@ -153,7 +155,7 @@ const BlogMediaPicker = ({ open, onClose, onSelect }) => {
           </div>
         </section>
 
-        <aside className="border-t border-slate-200 pt-5 dark:border-slate-700 lg:border-l lg:border-t-0 lg:pl-6 lg:pt-0">
+        {grants.add && <aside className="border-t border-slate-200 pt-5 dark:border-slate-700 lg:border-l lg:border-t-0 lg:pl-6 lg:pt-0">
           <h3 className="mb-1 text-sm font-semibold text-slate-800 dark:text-slate-100">
             Upload Gambar Baru
           </h3>
@@ -198,7 +200,7 @@ const BlogMediaPicker = ({ open, onClose, onSelect }) => {
               isLoading={uploadMutation.isPending}
             />
           </div>
-        </aside>
+        </aside>}
       </div>
     </Modal>
   );

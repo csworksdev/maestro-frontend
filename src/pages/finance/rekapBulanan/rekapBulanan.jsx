@@ -1,3 +1,4 @@
+import { useFeatureActions } from "@/utils/useFeatureActions";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import Card from "@/components/ui/Card";
 import Table from "@/components/globals/table/table";
@@ -186,6 +187,7 @@ const parseHonorValue = (value) => {
 };
 
 const RekapBulanan = () => {
+  const grants = useFeatureActions("order");
   const [isLoading, setIsLoading] = useState(false);
   const [listData, setListData] = useState({ results: [] });
   const [listDataBase, setListDataBase] = useState({ results: [] });
@@ -693,7 +695,7 @@ const RekapBulanan = () => {
       sticky: "right",
       Cell: (row) => (
         <div className="flex flex-wrap gap-2 justify-center items-center">
-          {actions.map((action, index) => (
+          {actions.filter(({ name }) => name === "Detail" || (name === "Bayar" ? grants.can("pay") : grants.change)).map((action, index) => (
             <TableAction
               key={action.id || index} // 👈 kasih key DI SINI
               action={action}
@@ -847,7 +849,7 @@ const RekapBulanan = () => {
             icon={isThisMeetingLoading ? "heroicons-outline:arrow-path" : "heroicons-outline:banknotes"}
             color="green"
             className={`h-6 w-6 ${isThisMeetingLoading ? "animate-spin" : ""}`}
-            onClick={() => handleBayarPerPertemuan(order_detail_id)}
+            onClick={grants.can("pay") ? () => handleBayarPerPertemuan(order_detail_id) : undefined}
           />
         </div>
       </Tooltip>
@@ -1403,7 +1405,7 @@ const RekapBulanan = () => {
                   <div className="w-5 h-5 border-4 border-t-blue-500 border-gray-300 rounded-full animate-spin"></div>
                 </div>
               ) : (
-                <button
+                grants.can("export") && <button
                   type="button"
                   className="btn btn-success text-center h-9 py-1 px-5 w-max "
                   onClick={() => downloadExcelFile()}
@@ -1422,7 +1424,7 @@ const RekapBulanan = () => {
             </div>
             {listDataBase.results.length > 0 ? (
               <div className="flex flex-row-reverse content-end pt-3 flex-1">
-                <button
+                {grants.can("pay") && <button
                   type="button"
                   className="btn text-center border border-black-500 rounded p-4 disabled:cursor-not-allowed disabled:opacity-60"
                   onClick={() => handleBayarSemua()}
@@ -1449,7 +1451,7 @@ const RekapBulanan = () => {
                       </span>
                     </div>
                   </div>
-                </button>
+                </button>}
               </div>
             ) : null}
           </div>

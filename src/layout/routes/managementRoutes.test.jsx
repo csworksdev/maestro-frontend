@@ -28,7 +28,7 @@ const group = (role_id, role_name, ...links) => ({
 function setup(groups) {
   getAuthenticatedMenus.mockResolvedValue({ data: { data: groups } });
   getAuthenticatedPermissions.mockResolvedValue({ data: { data: groups.map(({ role_id, role_name }) =>
-    ({ role_id, role_name, permissions: [] })) } });
+    ({ role_id, role_name, permissions: [{ permission: "order.view_order" }, { permission: "pool.view_pool" }] })) } });
 }
 function open(path) {
   render(
@@ -104,7 +104,7 @@ it("blocks failed loads and supports retry", async () => {
 
 it("requires a matching role and action permission for edit", async () => {
   getAuthenticatedPermissions.mockResolvedValue({ data: { data: [
-    { role_id: 1, role_name: "Admin", permissions: [{ permission: "pool.change_pool" }] },
+    { role_id: 1, role_name: "Admin", permissions: [{ permission: "order.view_order" }, { permission: "pool.view_pool" }, { permission: "pool.change_pool" }] },
   ] } });
   open("/kolam/edit");
   expect(await screen.findByText("Edit kolam")).toBeTruthy();
@@ -125,8 +125,8 @@ it("never sends Order requests to management or an unknown API prefix", () => {
 
 it("does not combine menu and edit grants from different roles", async () => {
   getAuthenticatedPermissions.mockResolvedValue({ data: { data: [
-    { role_id: 1, role_name: "Admin", permissions: [] },
-    { role_id: 2, role_name: "Finance", permissions: [{ permission: "pool.change_pool" }] },
+    { role_id: 1, role_name: "Admin", permissions: [{ permission: "order.view_order" }, { permission: "pool.view_pool" }] },
+    { role_id: 2, role_name: "Finance", permissions: [{ permission: "order.view_order" }, { permission: "pool.view_pool" }, { permission: "pool.change_pool" }] },
   ] } });
   open("/kolam/edit");
   expect(await screen.findByRole("alert")).toBeTruthy();
@@ -143,7 +143,41 @@ it.each([
   ["Chief", "dashboard-ceo"], ["Hydro", "dashboard-hydro"],
   ["Opx", "dashboard"], ["Finance", "dashboard-keuangan"], ["Admin", "dashboard-penjualan"],
 ])("resolves the dashboard for %s", (role, link) => {
-  const workspace = buildWorkspace(group(1, role, link), []);
+  const workspace = buildWorkspace(group(1, role, link), [{ permission: "order.view_order" }]);
   expect(workspace.home).toBe(link);
   expect(workspace.routes.some((route) => route.path === link)).toBe(true);
+});
+
+it.each([["cabang", "branch"], ["kolam", "pool"], ["siswa", "student"], ["produk", "product"], ["blogs", "post"]])(
+  "requires separate read and write grants for %s", (path, model) => {
+    const menus = group(1, "Opx", path);
+    const workspace = (...actions) => buildWorkspace(menus, actions.map((action) => ({
+      permission: `${model}.${action}_${model}`,
+    })));
+    expect(workspace()).toBeNull();
+    expect(workspace("change")).toBeNull();
+    const paths = (...actions) => workspace(...actions).routes.map((page) => page.path.toLowerCase());
+    expect(paths("view")).toContain(path);
+    expect(paths("view")).not.toContain(path + "/edit");
+    expect(paths("view", "add")).toContain(path + "/add");
+    expect(paths("view", "add")).not.toContain(path + "/edit");
+    expect(paths("view", "change")).toContain(path === "blogs" ? "blogs/:blogid/edit" : path + "/edit");
+  },
+);
+
+it("revokes access while a previously allowed page is open", async () => {
+  open("/kolam");
+  expect(await screen.findByText("Daftar kolam")).toBeTruthy();
+  getAuthenticatedPermissions.mockResolvedValue({ data: { data: [
+    { role_id: 1, role_name: "Admin", permissions: [{ permission: "order.view_order" }] },
+  ] } });
+  fireEvent(window, new Event("maestro:access-changed"));
+  expect(await screen.findByRole("alert")).toBeTruthy();
+  expect(screen.queryByText("Daftar kolam")).toBeNull();
+});
+
+it("does not use display names, disabled grants or standalone form menus", () => {
+  const grants = [{ name: "view_pool" }, { permission: "pool.view_pool", is_active: false }];
+  expect(buildWorkspace(group(1, "Admin", "kolam"), grants)).toBeNull();
+  expect(buildWorkspace(group(1, "Admin", "kolam/add"), [{ permission: "pool.add_pool" }])).toBeNull();
 });

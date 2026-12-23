@@ -1,3 +1,4 @@
+import { useFeatureActions } from "@/utils/useFeatureActions";
 import React, { useEffect, useMemo, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import Swal from "sweetalert2";
@@ -105,6 +106,7 @@ const getErrorMessage = (error) =>
   "Gagal memproses pelamar.";
 
 const RekruitmenDetail = () => {
+  const grants = useFeatureActions("jobapplication");
   const navigate = useNavigate();
   const location = useLocation();
   const { applicationId } = useParams();
@@ -197,22 +199,22 @@ const RekruitmenDetail = () => {
           onClick={() => navigate(-1)}
         />
         <div className="flex flex-wrap gap-2">
-          <Button
+          {grants.can("process") && <Button
             text="Approve Tahap Selanjutnya"
             type="button"
             className="bg-success-500 text-white"
             icon="heroicons-outline:check-circle"
             disabled={isProcessing}
             onClick={() => handleDecision("approved")}
-          />
-          <Button
+          />}
+          {grants.can("process") && <Button
             text="Tolak"
             type="button"
             className="bg-danger-500 text-white"
             icon="heroicons-outline:x-circle"
             disabled={isProcessing}
             onClick={() => handleDecision("rejected")}
-          />
+          />}
         </div>
       </div>
 

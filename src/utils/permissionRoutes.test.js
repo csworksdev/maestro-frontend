@@ -118,3 +118,17 @@ describe("permissionRoutes", () => {
     ).toBe(false);
   });
 });
+
+it.each(Object.entries({
+  "dashboard/cfo": "order", "dashboard-follow-up": "autofollowupv2",
+  "follow-up": "autofollowupv2", "list-izin": "trainerleaverequest", reschedule: "reschedule",
+  "finance/expense": "expense", "blogs/categories": "category", "blogs/media": "media",
+  "blogs/tags": "tag", blogs: "post", kontakwati: "newcontactmessage", broadcast: "student",
+  "karir/tahapan": "stage", "karir/rekruitmen": "jobapplication", "karir/loker": "job",
+  "tahapan/cek-cv": "jobapplication", "rekap-bulanan": "order", "cek-jadwal": "order",
+  cabang: "branch", kolam: "pool", produk: "product", spesialisasi: "specialization",
+  paket: "package", promo: "promo", periodisasi: "periodisasi", departments: "department",
+  trainer: "trainer", siswa: "student",
+}))("uses the exact dashboard model for %s", (path, model) => {
+  expect(getRoutePermissionCandidates(path)).toEqual(["view_" + model]);
+});

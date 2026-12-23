@@ -1,3 +1,4 @@
+import { useFeatureActions } from "@/utils/useFeatureActions";
 import React, { useMemo, useState } from "react";
 import Card from "@/components/ui/Card";
 import Table from "@/components/globals/table/table";
@@ -145,6 +146,7 @@ const DetailModalContent = ({ trainer, selectedPeriode }) => {
 // ─── Main Page ───────────────────────────────────────────────────────────────
 
 const RekapPelatih = () => {
+  const grants = useFeatureActions("order");
   const [selectedPeriode, setSelectedPeriode] = useState(null);
   const [isFilterOpen, setIsFilterOpen] = useState(false);
   const [submittedPeriode, setSubmittedPeriode] = useState(null);
@@ -270,13 +272,13 @@ const RekapPelatih = () => {
             </button>
           </Tooltip>
           <Tooltip placement="top" arrow content="Bayar Semua Honor">
-            <button
+            {grants.can("pay") && <button
               className="btn p-2 bg-amber-100 text-amber-600 hover:bg-amber-500 hover:text-white rounded transition-colors disabled:opacity-40"
               onClick={() => handleBayar(row.original)}
               disabled={payMutation.isPending}
             >
               <Icon icon="heroicons-outline:banknotes" className="h-5 w-5" />
-            </button>
+            </button>}
           </Tooltip>
         </div>
       ),

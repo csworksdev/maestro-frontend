@@ -1,3 +1,4 @@
+import { useFeatureActions } from "@/utils/useFeatureActions";
 import React, { useEffect, useState } from "react";
 import Card from "@/components/ui/Card";
 import Table from "@/components/globals/table/table";
@@ -21,13 +22,16 @@ const Cabang = () => {
   const [pageSize, setPageSize] = useState(10);
   const [searchQuery, setSearchQuery] = useState("");
 
+  const grants = useFeatureActions("branch");
   const actions = [
     {
+      allowed: grants.change,
       name: "Edit",
       icon: "heroicons:pencil-square",
       onClick: (row) => handleEdit(row.row.original),
     },
     {
+      allowed: grants.delete,
       name: "Delete",
       icon: "heroicons-outline:trash",
       onClick: (row) => handleDelete(row.row.original),
@@ -44,9 +48,10 @@ const Cabang = () => {
         page_size: size,
         search: query,
       };
-      getCabangAll(params)
+      (grants.management ? getCabangAll(params, true) : getCabangAll(params))
         .then((res) => {
-          setListData(res.data);
+          if (res) setListData(res.data);
+          else showToast("Gagal", "Data tidak dapat dimuat.", "error");
         })
         .finally(() => setIsLoading(false));
     } catch (error) {
@@ -83,7 +88,7 @@ const Cabang = () => {
     }).then((result) => {
       if (result.isConfirmed) {
         DeleteCabang(e.branch_id).then((res) => {
-          if (res.status) {
+          if (res?.status) {
             showToast("Deleted!", "Your file has been deleted.", "success");
             fetchData(pageIndex, pageSize, searchQuery);
           }
@@ -117,7 +122,7 @@ const Cabang = () => {
       Cell: (row) => {
         return (
           <div className="flex flex-wrap gap-2 justify-center items-center">
-            {actions.map((action, index) => (
+            {actions.filter((action) => action.allowed).map((action, index) => (
               <TableAction
                 key={action.id || index} // 👈 kasih key DI SINI
                 action={action}
@@ -134,7 +139,7 @@ const Cabang = () => {
     <div className="grid grid-cols-1 justify-end">
       <Card
         title="Cabang"
-        headerslot={
+        headerslot={grants.add &&
           <Button className="btn-primary ">
             <Link to="add" isupdate="false">
               Tambah

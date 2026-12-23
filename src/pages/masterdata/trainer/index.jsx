@@ -1,3 +1,4 @@
+import { useFeatureActions } from "@/utils/useFeatureActions";
 import React, { useEffect, useRef, useState } from "react";
 import Card from "@/components/ui/Card";
 import Button from "@/components/ui/Button";
@@ -222,6 +223,7 @@ const InfoItem = ({
 
 const Trainer = () => {
   const navigate = useNavigate();
+  const grants = useFeatureActions("trainer");
   const [pageIndex, setPageIndex] = useState(0);
   const [pageSize, setPageSize] = useState(10);
   const [searchQuery, setSearchQuery] = useState("");
@@ -491,7 +493,7 @@ const Trainer = () => {
     <div className="grid grid-cols-1 justify-end">
       <Card
         title="Trainer"
-        headerslot={
+        headerslot={grants.add &&
           <Button className="btn-primary ">
             <Link to="add" isupdate="false">
               Tambah
@@ -617,7 +619,7 @@ const Trainer = () => {
                         </div>
 
                         <div className="mt-auto flex items-center justify-between gap-2 border-t border-slate-100 pt-4 dark:border-slate-700">
-                          <button
+                          {grants.can("resign") && <button
                             type="button"
                             onClick={() => setResignTrainer(trainer)}
                             className="inline-flex h-9 items-center justify-center gap-1.5 rounded border border-blue-500/20 bg-blue-500/10 px-3 text-sm font-medium text-blue-600 transition-colors hover:border-blue-500/30 hover:bg-blue-500/20 dark:border-blue-400/30 dark:bg-blue-500/15 dark:text-blue-400 dark:hover:bg-blue-500/25"
@@ -625,9 +627,9 @@ const Trainer = () => {
                           >
                             <Icon icon="heroicons-outline:arrow-left-on-rectangle" />
                             Resign
-                          </button>
+                          </button>}
                           <div className="flex gap-2">
-                            <button
+                            {grants.can("reset_password") && <button
                               type="button"
                               onClick={() => setResetPasswordTrainer(trainer)}
                               className="inline-flex h-9 w-9 items-center justify-center rounded bg-amber-500/15 text-amber-600 transition-colors hover:bg-amber-500 hover:text-white dark:text-amber-400"
@@ -635,23 +637,23 @@ const Trainer = () => {
                               title="Reset password"
                             >
                               <Icon icon="heroicons-outline:key" />
-                            </button>
-                            <button
+                            </button>}
+                            {grants.change && <button
                               type="button"
                               onClick={() => handleEdit(trainer)}
                               className="inline-flex h-9 w-9 items-center justify-center rounded bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-slate-700 dark:text-slate-200"
                               aria-label={`Edit ${trainerName}`}
                             >
                               <Icon icon="heroicons:pencil-square" />
-                            </button>
-                            <button
+                            </button>}
+                            {grants.delete && <button
                               type="button"
                               onClick={() => handleDelete(trainer)}
                               className="inline-flex h-9 w-9 items-center justify-center rounded bg-danger-500 bg-opacity-20 text-danger-500 hover:bg-opacity-100 hover:text-white"
                               aria-label={`Hapus ${trainerName}`}
                             >
                               <Icon icon="heroicons-outline:trash" />
-                            </button>
+                            </button>}
                           </div>
                         </div>
                       </div>

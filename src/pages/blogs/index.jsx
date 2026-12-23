@@ -1,3 +1,4 @@
+import { useFeatureActions } from "@/utils/useFeatureActions";
 import React, { useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -41,6 +42,7 @@ const statusClasses = {
 
 const Blogs = () => {
   const navigate = useNavigate();
+  const grants = useFeatureActions("post");
   const queryClient = useQueryClient();
   const [query, setQuery] = useState("");
   const [appliedQuery, setAppliedQuery] = useState("");
@@ -208,7 +210,7 @@ const Blogs = () => {
                 aria-label={`Ubah status ${post.title}`}
                 className="form-control min-w-[130px] py-1 text-xs"
                 value={post.status}
-                disabled={statusMutation.isPending}
+                disabled={!grants.change || statusMutation.isPending}
                 onChange={(event) =>
                   handleStatusChange(post, event.target.value)
                 }
@@ -245,7 +247,7 @@ const Blogs = () => {
           const post = row.original;
           return (
             <div className="flex items-center justify-center gap-2">
-              <TableAction
+              {grants.change && <TableAction
                 action={{
                   name: "Edit",
                   icon: "heroicons:pencil-square",
@@ -254,8 +256,8 @@ const Blogs = () => {
                   onClick: () => navigate(`${post.post_id}/edit`),
                 }}
                 row={post}
-              />
-              <TableAction
+              />}
+              {grants.delete && <TableAction
                 action={{
                   name: "Delete",
                   icon: "heroicons-outline:trash",
@@ -265,19 +267,19 @@ const Blogs = () => {
                   onClick: () => handleDelete(post),
                 }}
                 row={post}
-              />
+              />}
             </div>
           );
         },
       },
     ],
-    [deleteMutation.isPending, navigate, statusMutation.isPending],
+    [grants.change, grants.delete, deleteMutation.isPending, navigate, statusMutation.isPending],
   );
 
   return (
     <Card
       title="Blogs"
-      headerslot={
+      headerslot={grants.add &&
         <Button
           link="add"
           text="Tambah Blog"

@@ -1,3 +1,4 @@
+import { useFeatureActions } from "@/utils/useFeatureActions";
 import React, { useEffect, useState } from "react";
 import Table from "@/components/globals/table/table";
 import Loading from "@/components/Loading";
@@ -144,6 +145,7 @@ const getOrderRegistrationStatus = (students = []) => {
 };
 
 const OrderActive = ({ is_finished = null }) => {
+  const grants = useFeatureActions("order");
   const navigate = useNavigate();
   const [isLoading, setIsLoading] = useState(true);
 
@@ -402,7 +404,9 @@ const OrderActive = ({ is_finished = null }) => {
   ];
 
   const buildActions = (blueprints) =>
-    blueprints.map((action) => ({
+    blueprints.filter(({ name }) => name === "Detail Paket" ||
+      (name === "Perpanjang Paket" ? grants.add : name === "Delete" ? grants.delete : grants.change)
+    ).map((action) => ({
       name: action.name,
       icon: action.icon,
       onClick: (row) => action.handler(row.row.original),
@@ -550,8 +554,7 @@ const OrderActive = ({ is_finished = null }) => {
             </span>
             <span>{DateTime.fromISO(cell?.value).toFormat("d MMMM yyyy")}</span>
             {isPaid !== "settled" &&
-              window.location.hostname.split(".")[0].replace("dev", "") ===
-                "finance" && (
+              grants.can("verify") && roles === "Finance" && (
                 <button
                   onClick={() => handleSettle(row.original)}
                   className="inline-flex items-center gap-1 rounded px-2 py-1 text-xs font-semibold bg-green-500/15 text-green-700 hover:bg-green-500 hover:text-white ring-1 ring-inset ring-green-600/20 transition-colors dark:bg-green-500/20 dark:text-green-200"
@@ -702,7 +705,7 @@ const OrderActive = ({ is_finished = null }) => {
               : itemdetail.is_presence,
           is_paid:
             itemdetail.order_detail_id === newData.order_detail_id
-              ? newData.is_paid
+              ? newData.is_paid ?? itemdetail.is_paid
               : itemdetail.is_paid,
         })),
       })),

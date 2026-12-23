@@ -1,3 +1,4 @@
+import { useFeatureActions } from "@/utils/useFeatureActions";
 import React, { useEffect, useState } from "react";
 import Card from "@/components/ui/Card";
 import Table from "@/components/globals/table/table";
@@ -22,6 +23,7 @@ const Specialization = ({
   refreshKey = 0,
 }) => {
   const navigate = useNavigate();
+  const grants = useFeatureActions("trainer");
   const location = useLocation();
   const trainerId =
     propTrainerId ||
@@ -205,7 +207,7 @@ const Specialization = ({
       Cell: (row) => {
         return (
           <div className="flex flex-wrap gap-2 justify-center items-center">
-            {actions.map((action, index) => (
+            {actions.filter(({ name }) => name === "Delete" ? grants.delete : grants.change).map((action, index) => (
               <TableAction
                 key={action.id || index} // 👈 kasih key DI SINI
                 action={action}
@@ -222,7 +224,7 @@ const Specialization = ({
     <div className="grid grid-cols-1 justify-end">
       <Card
         title={title}
-        headerslot={
+        headerslot={grants.add &&
           <Button
             className="btn-primary "
             onClick={() => {

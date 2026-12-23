@@ -1,3 +1,4 @@
+import { useFeatureActions } from "@/utils/useFeatureActions";
 import React, { useRef, useEffect, useState } from "react";
 import Card from "@/components/ui/Card";
 import Table from "@/components/globals/table/table";
@@ -27,13 +28,16 @@ const Kolam = () => {
   const [pageSize, setPageSize] = useState(10);
   const [searchQuery, setSearchQuery] = useState("");
 
+  const grants = useFeatureActions("pool");
   const actions = [
     {
+      allowed: grants.change,
       name: "Edit",
       icon: "heroicons:pencil-square",
       onClick: (row) => handleEdit(row.row.original),
     },
     {
+      allowed: grants.delete,
       name: "Delete",
       icon: "heroicons-outline:trash",
       onClick: (row) => handleDelete(row.row.original),
@@ -53,7 +57,8 @@ const Kolam = () => {
       };
       getKolamAll(params)
         .then((res) => {
-          setListData(res.data);
+          if (res) setListData(res.data);
+          else showToast("Gagal", "Data tidak dapat dimuat.", "error");
         })
         .finally(() => setIsLoading(false));
     } catch (error) {
@@ -90,7 +95,7 @@ const Kolam = () => {
     }).then((result) => {
       if (result.isConfirmed) {
         DeleteKolam(e.pool_id).then((res) => {
-          if (res.status) {
+          if (res?.status) {
             showToast("Deleted!", "Your file has been deleted.", "success");
             fetchData(pageIndex, pageSize, searchQuery);
           }
@@ -230,8 +235,8 @@ const Kolam = () => {
         };
         return (
           <div className="flex flex-wrap gap-2 justify-center items-center">
-            <TableAction action={statusAction} row={row} />
-            {actions.map((action, index) => (
+            {grants.change && <TableAction action={statusAction} row={row} />}
+            {actions.filter((action) => action.allowed).map((action, index) => (
               <TableAction
                 key={action.id || index} // 👈 kasih key DI SINI
                 action={action}
@@ -248,7 +253,7 @@ const Kolam = () => {
     <div className="grid grid-cols-1 justify-end">
       <Card
         title="Kolam"
-        headerslot={
+        headerslot={grants.add &&
           <Button
             text="Tambah"
             icon="heroicons-outline:plus"

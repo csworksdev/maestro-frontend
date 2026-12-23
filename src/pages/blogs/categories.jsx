@@ -1,3 +1,4 @@
+import { useFeatureActions } from "@/utils/useFeatureActions";
 import React, { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { showToast } from "@/utils/showToast";
@@ -23,6 +24,7 @@ import {
 import { formatBlogDate, getBlogCollection, getBlogPageCount } from "./blogUtils";
 
 const BlogCategories = () => {
+  const grants = useFeatureActions("category");
   const queryClient = useQueryClient();
   const [pageIndex, setPageIndex] = useState(0);
   const [pageSize, setPageSize] = useState(20);
@@ -241,7 +243,7 @@ const BlogCategories = () => {
           const category = row.original;
           return (
             <div className="flex items-center justify-center gap-2">
-              <TableAction
+              {grants.change && <TableAction
                 action={{
                   name: "Edit",
                   icon: "heroicons:pencil-square",
@@ -250,8 +252,8 @@ const BlogCategories = () => {
                   onClick: () => openEdit(category),
                 }}
                 row={category}
-              />
-              <TableAction
+              />}
+              {grants.delete && <TableAction
                 action={{
                   name: "Delete",
                   icon: "heroicons-outline:trash",
@@ -261,19 +263,19 @@ const BlogCategories = () => {
                   onClick: () => handleDelete(category),
                 }}
                 row={category}
-              />
+              />}
             </div>
           );
         },
       },
     ],
-    [deleteMutation.isPending],
+    [grants.change, grants.delete, deleteMutation.isPending],
   );
 
   return (
     <Card
       title="Blog Categories"
-      headerslot={
+      headerslot={grants.add &&
         <Button
           text="Tambah Kategori"
           icon="heroicons-outline:plus"

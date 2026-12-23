@@ -1,3 +1,4 @@
+import { useFeatureActions } from "@/utils/useFeatureActions";
 import React, {
   useCallback,
   useEffect,
@@ -568,6 +569,7 @@ const FilterSelect = ({
 );
 
 const Rekruitmen = () => {
+  const grants = useFeatureActions("jobapplication");
   const navigate = useNavigate();
   const [isLoading, setIsLoading] = useState(false);
   const [isInitialFilterLoading, setIsInitialFilterLoading] = useState(false);
@@ -1128,7 +1130,7 @@ const Rekruitmen = () => {
 
           return (
             <div className="flex justify-center gap-1">
-              {rowActions.map((action, index) => (
+              {rowActions.filter(({ name }) => name === "Detail" || (name === "Mulai" ? grants.change : grants.can("process"))).map((action, index) => (
                 <TableAction
                   key={action.id || index}
                   action={action}
@@ -1140,7 +1142,7 @@ const Rekruitmen = () => {
         },
       },
     ],
-    [actions],
+    [actions, grants],
   );
 
   const pageCount = Math.ceil((displayedListData?.count || 0) / pageSize);

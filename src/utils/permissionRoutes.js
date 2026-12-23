@@ -3,150 +3,29 @@ import { hasAnyPermission } from "@/utils/accessControl";
 const ALWAYS_ALLOWED_PATHS = new Set(["", "dashboard", "notifications"]);
 
 const ROUTE_MODELS = [
+  ...["dashboard", "dashboard-penjualan", "dashboard-ceo", "dashboard-keuangan",
+    "dashboard-hydro", "operational"].map((path) => ({ path, model: "order" })),
+  { path: "blogs/categories", model: "category" },
+  { path: "blogs/tags", model: "tag" },
+  { path: "blogs/media", model: "media" },
+  { path: "blogs", model: "post" },
+  { path: "follow-up", model: "autofollowupv2" },
+  { path: "dashboard-follow-up", model: "autofollowupv2" },
+  { path: "followup-perpanjang", model: "followup" },
+  { path: "karir/dashboard", model: "jobapplication" },
+  { path: "karir/loker", model: "job" },
+  { path: "karir/rekruitmen", model: "jobapplication" },
+  { path: "karir/tahapan", model: "stage" },
   { path: "role-menu", permissions: ["change_group", "change_menu"] },
   { path: "user", model: "user" },
   { path: "role", model: "group" },
   { path: "role-user", model: "group" },
   { path: "permissions", model: "permission" },
   { path: "departments", model: "department" },
-  {
-    path: "loker",
-    models: ["job", "jobs", "loker", "careerjob", "career_job"],
-  },
-  {
-    path: "jobs",
-    models: ["job", "jobs", "loker", "careerjob", "career_job"],
-  },
-  {
-    path: "career/jobs",
-    models: ["job", "jobs", "loker", "careerjob", "career_job"],
-  },
-  {
-    path: "api/career/jobs",
-    models: ["job", "jobs", "loker", "careerjob", "career_job"],
-  },
-  {
-    path: "rekruitmen",
-    models: [
-      "application",
-      "applications",
-      "recruitment",
-      "rekruitmen",
-      "careerapplication",
-      "career_application",
-    ],
-  },
-  {
-    path: "applications",
-    models: [
-      "application",
-      "applications",
-      "recruitment",
-      "rekruitmen",
-      "careerapplication",
-      "career_application",
-    ],
-  },
-  {
-    path: "career/applications",
-    models: [
-      "application",
-      "applications",
-      "recruitment",
-      "rekruitmen",
-      "careerapplication",
-      "career_application",
-    ],
-  },
-  {
-    path: "api/career/applications",
-    models: [
-      "application",
-      "applications",
-      "recruitment",
-      "rekruitmen",
-      "careerapplication",
-      "career_application",
-    ],
-  },
-  {
-    path: "tahapan",
-    models: [
-      "application",
-      "applications",
-      "recruitment",
-      "rekruitmen",
-      "stage",
-      "stages",
-      "careerapplication",
-      "career_application",
-    ],
-  },
-  {
-    path: "cek-cv",
-    models: [
-      "application",
-      "applications",
-      "recruitment",
-      "rekruitmen",
-      "stage",
-      "stages",
-      "careerapplication",
-      "career_application",
-    ],
-  },
-  {
-    path: "interview-user",
-    models: [
-      "application",
-      "applications",
-      "recruitment",
-      "rekruitmen",
-      "stage",
-      "stages",
-      "careerapplication",
-      "career_application",
-    ],
-  },
-  {
-    path: "validasi-video-renang",
-    models: [
-      "application",
-      "applications",
-      "recruitment",
-      "rekruitmen",
-      "stage",
-      "stages",
-      "careerapplication",
-      "career_application",
-    ],
-  },
-  {
-    path: "interview-owner",
-    models: [
-      "application",
-      "applications",
-      "recruitment",
-      "rekruitmen",
-      "stage",
-      "stages",
-      "careerapplication",
-      "career_application",
-    ],
-  },
-  {
-    path: "kontrak",
-    models: [
-      "application",
-      "applications",
-      "recruitment",
-      "rekruitmen",
-      "stage",
-      "stages",
-      "careerapplication",
-      "career_application",
-    ],
-  },
+  ...["loker", "jobs", "career/jobs", "api/career/jobs"].map((path) => ({ path, model: "job" })),
+  ...["rekruitmen", "applications", "career/applications", "api/career/applications",
+    "tahapan", "cek-cv", "interview-user", "validasi-video-renang", "interview-owner",
+    "kontrak"].map((path) => ({ path, model: "jobapplication" })),
   { path: "order", model: "order" },
   { path: "finishedorder", model: "order" },
   { path: "cek-jadwal", model: "order" },
@@ -163,13 +42,13 @@ const ROUTE_MODELS = [
   { path: "pool", model: "pool" },
   { path: "spesialisasi", model: "specialization" },
   { path: "promo", model: "promo" },
-  { path: "broadcast", model: "broadcast" },
-  { path: "kontakwati", model: "contact" },
-  { path: "list-izin", model: "leave" },
+  { path: "broadcast", model: "student" },
+  { path: "kontakwati", model: "newcontactmessage" },
+  { path: "list-izin", model: "trainerleaverequest" },
   { path: "reschedule", model: "reschedule" },
   { path: "finance/expense", model: "expense" },
-  { path: "daily", model: "dashboard" },
-  { path: "chart", model: "dashboard" },
+  { path: "daily", model: "order" },
+  { path: "chart", model: "order" },
 ];
 
 const normalizePath = (value = "") =>
@@ -203,10 +82,6 @@ export const getRoutePermissionCandidates = (path) => {
   if (rule.permissions) return rule.permissions;
 
   const action = getActionFromPath(path);
-  if (Array.isArray(rule.models)) {
-    return rule.models.map((model) => `${action}_${model}`);
-  }
-
   return [`${action}_${rule.model}`];
 };
 

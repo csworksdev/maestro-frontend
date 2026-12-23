@@ -1,3 +1,4 @@
+import { useFeatureActions } from "@/utils/useFeatureActions";
 import React from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
@@ -329,6 +330,7 @@ const ActionButton = ({ tone, icon, children, onClick, disabled }) => {
 };
 
 const RekruitmenDetail = () => {
+  const grants = useFeatureActions("jobapplication");
   const navigate = useNavigate();
   const location = useLocation();
   const { applicationId } = useParams();
@@ -585,7 +587,7 @@ const RekruitmenDetail = () => {
 
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
           {isPendingApplication && (
-            <ActionButton
+            (normalizeValue(application.status) === "pending" ? grants.change : grants.can("process")) && <ActionButton
               icon="heroicons-outline:check-circle"
               onClick={handleProcessApplication}
               disabled={isActionProcessing}
@@ -596,7 +598,7 @@ const RekruitmenDetail = () => {
             </ActionButton>
           )}
           {isAccepted && !isTrainer && (
-            <ActionButton
+            grants.can("create_trainer") && <ActionButton
               icon="heroicons-outline:user-add"
               onClick={handleCreateTrainer}
               disabled={isActionProcessing}
@@ -613,7 +615,7 @@ const RekruitmenDetail = () => {
             </span>
           )}
           {canReject && (
-            <ActionButton
+            grants.can("process") && <ActionButton
               tone="danger"
               icon="heroicons-outline:x-circle"
               onClick={handleRejectApplication}

@@ -1,3 +1,4 @@
+import { useFeatureActions } from "@/utils/useFeatureActions";
 import React, { useState } from "react";
 import Card from "@/components/ui/Card";
 import Table from "@/components/globals/table/table";
@@ -15,6 +16,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 const Promo = () => {
   const navigate = useNavigate();
+  const grants = useFeatureActions("promo");
   const [pageIndex, setPageIndex] = useState(0);
   const [pageSize, setPageSize] = useState(10);
   const [searchQuery, setSearchQuery] = useState("");
@@ -122,7 +124,7 @@ const Promo = () => {
       sticky: "right",
       Cell: (row) => (
         <div className="flex flex-wrap gap-2 justify-center items-center">
-          <TableAction
+          {grants.change && <TableAction
             action={{
               name: "Edit",
               icon: "heroicons:pencil-square",
@@ -130,8 +132,8 @@ const Promo = () => {
             }}
             index={0}
             row={row}
-          />
-          <TableAction
+          />}
+          {grants.delete && <TableAction
             action={{
               name: "Delete",
               icon: "heroicons-outline:trash",
@@ -141,7 +143,7 @@ const Promo = () => {
             }}
             index={1}
             row={row}
-          />
+          />}
         </div>
       ),
     },
@@ -151,7 +153,7 @@ const Promo = () => {
     <div className="grid grid-cols-1 justify-end">
       <Card
         title="Promo"
-        headerslot={
+        headerslot={grants.add &&
           <Button className="btn-primary ">
             <Link to="add" isupdate="false">
               Tambah

@@ -155,3 +155,31 @@ describe("Cabang list page", () => {
     });
   });
 });
+
+import { useAuthStore } from "@/redux/slicers/authSlice";
+import { useSubdomainStore } from "@/redux/slicers/subdomainSlice";
+
+it("hides all mutations for a read-only management role", async () => {
+  const previous = useSubdomainStore.getState();
+  const auth = useAuthStore.getState();
+  try {
+    useSubdomainStore.setState({ subdomain: "management" });
+    useAuthStore.setState({
+      data: { roles: "Opx" }, accessLoaded: true, accessError: null,
+      permissionCodes: ["view_branch"],
+    });
+    mockGetCabangAll.mockResolvedValue({
+      data: { count: 1, results: [{ branch_id: 1, name: "Synthetic" }] },
+    });
+    render(<Cabang />);
+    await screen.findByText("Search");
+    expect(mockGetCabangAll).toHaveBeenLastCalledWith(expect.any(Object), true);
+    for (const label of ["Tambah", "Edit", "Delete"]) {
+      expect(screen.queryByText(label)).toBeNull();
+    }
+  } finally {
+    cleanup();
+    useAuthStore.setState(auth);
+    useSubdomainStore.setState(previous);
+  }
+});

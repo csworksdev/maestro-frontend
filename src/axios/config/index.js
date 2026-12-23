@@ -1,3 +1,4 @@
+import { getSubdomain } from "@/redux/slicers/subdomainSlice";
 import axios from "axios";
 import { AUTH_COOKIE_KEYS, getCookie } from "@/utils/authCookies";
 import {
@@ -268,6 +269,11 @@ const applyAuthInterceptors = (client) => {
       const token = getToken();
       if (token) {
         config.headers.Authorization = `Bearer ${token}`;
+        const { data, accessLoaded } = useAuthStore.getState();
+        if (getSubdomain() === "management") {
+          // An unselected workspace must not fall back to all memberships.
+          config.headers["X-Maestro-Role"] = String(accessLoaded && data?.role_id || 0);
+        }
       }
       return config;
     },

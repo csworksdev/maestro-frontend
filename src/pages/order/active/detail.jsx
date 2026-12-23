@@ -1,3 +1,4 @@
+import { useFeatureActions } from "@/utils/useFeatureActions";
 import React, { useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useForm } from "react-hook-form";
@@ -27,6 +28,7 @@ const DetailOrder = ({
   fromRekap = false,
 }) => {
   const navigate = useNavigate();
+  const grants = useFeatureActions("order");
   const location = useLocation();
   const [data, setData] = useState(location.state ?? state.data);
 
@@ -135,7 +137,7 @@ const DetailOrder = ({
       ...item,
       is_paid:
         item.order_detail_id === newData.order_detail_id
-          ? newData.is_paid
+          ? newData.is_paid ?? item.is_paid
           : item.is_paid,
       is_presence:
         item.order_detail_id === newData.order_detail_id
@@ -184,6 +186,7 @@ const DetailOrder = ({
     }, [params, setValue]);
 
     const onSubmit = async (formData) => {
+      if (!grants.change) return;
       let updatedData = {
         order_detail_id: params.order_detail_id,
         schedule_date: DateTime.fromISO(formData.schedule_date).toFormat(
@@ -191,7 +194,7 @@ const DetailOrder = ({
         ),
         jam: formData.jam,
         is_presence: formData.is_presence, // Checkbox state
-        is_paid: formData.is_paid, // Checkbox state
+        ...(grants.can("pay") ? { is_paid: formData.is_paid } : {}),
         real_date: null,
         presence_day: null,
         meet: formData.meet,
@@ -316,6 +319,7 @@ const DetailOrder = ({
             </label>
             <Checkbox
               name="is_paid"
+              disabled={!grants.can("pay")}
               label={"Sudah dibayar"}
               value={watch("is_paid")}
               onChange={(e) => setValue("is_paid", e.target.checked)}
@@ -345,7 +349,7 @@ const DetailOrder = ({
             <Button
               type="submit"
               isLoading={updatingDetailId === params.order_detail_id}
-              disabled={Boolean(updatingDetailId)}
+              disabled={!grants.change || Boolean(updatingDetailId)}
             >
               Update
             </Button>

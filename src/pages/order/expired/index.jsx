@@ -1,3 +1,4 @@
+import { useFeatureActions } from "@/utils/useFeatureActions";
 import React, { useEffect, useState } from "react";
 import Card from "@/components/ui/Card";
 import Icon from "@/components/ui/Icon";
@@ -26,6 +27,7 @@ const actions = [
 ];
 
 const OrderActive = () => {
+  const grants = useFeatureActions("order");
   const navigate = useNavigate();
   const [isLoading, setIsLoading] = useState(true);
 
@@ -174,7 +176,7 @@ const OrderActive = () => {
         return (
           <div className="flex space-x-2 items-center">
             <div className="flex space-x-2">
-              {actions.map((item, i) => (
+              {grants.change && actions.map((item, i) => (
                 <div
                   className={`
                   

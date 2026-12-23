@@ -1,3 +1,4 @@
+import { useFeatureActions } from "@/utils/useFeatureActions";
 import Card from "@/components/ui/Card";
 import Textinput from "@/components/ui/Textinput";
 import React from "react";
@@ -10,6 +11,7 @@ import { AddCabang, EditCabang } from "@/axios/referensi/cabang";
 
 const Edit = () => {
   const navigate = useNavigate();
+  const grants = useFeatureActions("branch");
   const location = useLocation();
   const { isupdate = "false", data = {} } = location.state ?? {};
   const isUpdate = isupdate === "true";
@@ -36,6 +38,7 @@ const Edit = () => {
 
   const handleAdd = (data) => {
     AddCabang(data).then((res) => {
+      if (!res) return showToast("Gagal", "Perubahan tidak tersimpan.", "error");
       if (res.status)
         showToast("Added!", "Your file has been Added.", "success").then(() =>
           navigate(-1)
@@ -46,6 +49,7 @@ const Edit = () => {
   // edit event
   const handleUpdate = (updatedData) => {
     EditCabang(data.branch_id, updatedData).then((res) => {
+      if (!res) return showToast("Gagal", "Perubahan tidak tersimpan.", "error");
       if (res.status)
         showToast("Edited!", "Your file has been Edited.", "success").then(() =>
           navigate(-1)
@@ -67,6 +71,13 @@ const Edit = () => {
       });
     }
   };
+
+  if (grants.management) {
+    const editRoute = /\/edit\/?$/i.test(location.pathname);
+    if (editRoute !== isUpdate || (isUpdate ? !grants.change || !data.branch_id : !grants.add)) {
+      return <div role="alert">Aksi tidak tersedia. Buka kembali dari daftar.</div>;
+    }
+  }
 
   return (
     <div>

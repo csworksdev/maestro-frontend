@@ -9,6 +9,8 @@ import Layout from "../Layout";
 import AuthenticatedRoute from "../AuthenticatedRoute";
 import { buildWorkspace } from "./managementRegistry";
 
+const OpxLeave = React.lazy(() => import("@/pages/izin/opx/leave"));
+
 async function loadWorkspaces() {
   const [menus, permissions] = await Promise.all([
     getAuthenticatedMenus(), getAuthenticatedPermissions(),
@@ -39,6 +41,15 @@ function Status({ title, children }) {
   );
 }
 
+function CheckedForm({ path, children }) {
+  const { state } = useLocation();
+  const editing = path.toLowerCase().endsWith("/edit");
+  if (editing !== (state?.isupdate === "true") || (editing && !state?.data)) {
+    return <div role="alert">Aksi tidak tersedia. Buka kembali dari daftar.</div>;
+  }
+  return children;
+}
+
 function Workspace({ workspace, multiple }) {
   const [ready, setReady] = useState(false);
   const appClient = useQueryClient();
@@ -60,7 +71,14 @@ function Workspace({ workspace, multiple }) {
     element: <Layout management />,
     children: [
       { index: true, element: <Navigate replace to={`/${workspace.home}`} /> },
-      ...workspace.routes,
+      ...workspace.routes.map((page) => {
+        if (page.path === "list-izin" && workspace.role === "Opx") {
+          return { ...page, element: <OpxLeave /> };
+        }
+        return /^(siswa|trainer|produk|promo|paket|periodisasi|spesialisasi|departments|loker)\/(add|edit)$/i.test(page.path)
+          ? { ...page, element: <CheckedForm path={page.path}>{page.element}</CheckedForm> }
+          : page;
+      }),
       { path: "*", element: (
         <div role="alert" className="bg-white p-6 rounded-lg">
           Halaman tidak tersedia untuk role ini. <Link className="underline" to="/">Kembali ke beranda</Link>
@@ -135,7 +153,7 @@ function ManagementSession({ userId }) {
       </Status>
     );
   }
-  return <Workspace key={active.id} workspace={active} multiple={multiple} />;
+  return <Workspace key={JSON.stringify([active.id, active.role, active.codes])} workspace={active} multiple={multiple} />;
 }
 
 export default function ManagementRoutes() {

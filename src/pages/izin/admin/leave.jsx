@@ -1,3 +1,4 @@
+import { useFeatureActions } from "@/utils/useFeatureActions";
 import React, { useEffect, useRef, useState } from "react";
 import Card from "@/components/ui/Card";
 import Loading from "@/components/Loading";
@@ -19,6 +20,7 @@ import LoaderCircle from "@/components/Loader-circle";
 import { useAuthStore } from "@/redux/slicers/authSlice";
 
 const Leave = () => {
+  const grants = useFeatureActions("trainerleaverequest");
   const { user_id, username, roles } = useAuthStore((state) => state.data);
   const [selectStatus, setSelectStatus] = useState("pending");
   const status = ["pending", "approved", "rejected"];
@@ -191,7 +193,7 @@ const Leave = () => {
                                 </div>
 
                                 {selectStatus === "pending" ? (
-                                  !item.objections?.[0]?.reason ? (
+                                  grants.change && !item.objections?.[0]?.reason ? (
                                     <form
                                       key={item.leave_id}
                                       onSubmit={handleSubmit((data) =>

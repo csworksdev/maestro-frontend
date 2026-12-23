@@ -1,3 +1,4 @@
+import { useFeatureActions } from "@/utils/useFeatureActions";
 import React, { useEffect, useState, useMemo } from "react";
 import Card from "@/components/ui/Card";
 import Table from "@/components/globals/table/table";
@@ -11,6 +12,7 @@ import { getCabangAll } from "@/axios/referensi/cabang";
 import { useAuthStore } from "@/redux/slicers/authSlice";
 
 const Broadcast = () => {
+  const grants = useFeatureActions("student");
   const [data, setData] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isDownload, setIsDownload] = useState(false);
@@ -171,7 +173,7 @@ const Broadcast = () => {
               <Search searchValue={searchQuery} handleSearch={handleSearch} />
             </div>
           </div>
-          <button
+          {grants.can("export") && <button
             type="button"
             className="btn btn-success text-center h-9 py-1 px-5 w-max "
             onClick={() => downloadExcelFile()}
@@ -185,7 +187,7 @@ const Broadcast = () => {
               />
               <span>Export List</span>
             </div>
-          </button>
+          </button>}
           {isLoading ? (
             <SkeletionTable />
           ) : (

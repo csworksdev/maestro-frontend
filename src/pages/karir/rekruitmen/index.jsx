@@ -1,3 +1,4 @@
+import { useFeatureActions } from "@/utils/useFeatureActions";
 import React, { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
@@ -585,6 +586,7 @@ const CheckboxGroup = ({
 );
 
 const Rekruitmen = () => {
+  const grants = useFeatureActions("jobapplication");
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [searchInput, setSearchInput] = useState("");
@@ -1879,7 +1881,7 @@ const Rekruitmen = () => {
         className="career-recruitment-card min-w-0 overflow-hidden"
         headerslot={
           <div className="career-recruitment-bulk-actions flex min-w-0 flex-wrap items-center gap-2">
-            <button
+            {grants.can("export") && <button
               type="button"
               onClick={handleExportApplications}
               disabled={exportApplicationsMutation.isPending}
@@ -1899,7 +1901,7 @@ const Rekruitmen = () => {
               {exportApplicationsMutation.isPending
                 ? "Mengekspor..."
                 : "Export"}
-            </button>
+            </button>}
             {selectedApplications.length > 0 && (
               <div className="mr-1 inline-flex items-center gap-2 rounded-md border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
                 <span>{selectedPendingCandidates.length} Pending</span>
@@ -1908,7 +1910,7 @@ const Rekruitmen = () => {
               </div>
             )}
             {selectedTrainerCandidates.length > 0 && (
-              <button
+              grants.can("create_trainer") && <button
                 type="button"
                 onClick={handleCreateTrainersBulk}
                 disabled={isBatchProcessing}
@@ -1934,7 +1936,7 @@ const Rekruitmen = () => {
               </button>
             )}
             {selectedPendingCandidates.length > 0 && (
-              <button
+              grants.change && <button
                 type="button"
                 onClick={handleStartSelectedApplications}
                 disabled={isBatchProcessing}
@@ -1947,7 +1949,7 @@ const Rekruitmen = () => {
               </button>
             )}
             {selectedRejectableApplications.length > 0 && (
-              <button
+              grants.can("process") && <button
                 type="button"
                 onClick={handleRejectSelectedApplications}
                 disabled={isBatchProcessing}

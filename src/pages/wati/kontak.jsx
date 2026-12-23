@@ -1,3 +1,4 @@
+import { useFeatureActions } from "@/utils/useFeatureActions";
 import React, { Fragment, useRef, useEffect, useState } from "react";
 import Card from "@/components/ui/Card";
 import Table from "@/components/globals/table/table";
@@ -29,6 +30,7 @@ const styles = {
 };
 
 const Kontak = () => {
+  const grants = useFeatureActions("newcontactmessage");
   const navigate = useNavigate();
   const [data, setData] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -169,13 +171,14 @@ const Kontak = () => {
         return (
           <div className="flex items-center gap-2">
             <Textinput
+              disabled={!grants.change}
               id={`sender-name-input-${row.index}`}
               type="text"
               placeholder="Nama"
               value={value}
               onChange={(e) => setValue(e.target.value)}
             />
-            {isEdited && (
+            {grants.change && isEdited && (
               <>
                 <button
                   className="text-xs px-2 py-1 bg-gray-200 rounded"
@@ -232,6 +235,7 @@ const Kontak = () => {
         return (
           <div className="flex items-center gap-2">
             <Select
+              isDisabled={!grants.change}
               className="react-select"
               classNamePrefix="select"
               value={selected}
@@ -241,7 +245,7 @@ const Kontak = () => {
               id={`admin-select-${row.index}`}
               placeholder={"Admin"}
             />
-            {isEdited && (
+            {grants.change && isEdited && (
               <>
                 <button
                   className="text-xs px-2 py-1 bg-gray-200 rounded"
@@ -294,13 +298,14 @@ const Kontak = () => {
         return (
           <div className="flex items-center gap-2">
             <Textinput
+              disabled={!grants.change}
               id={`tag-input-${row.index}`}
               type="text"
               placeholder="Tag"
               value={value}
               onChange={(e) => setValue(e.target.value)}
             />
-            {isEdited && (
+            {grants.change && isEdited && (
               <>
                 <button
                   className="text-xs px-2 py-1 bg-gray-200 rounded"
@@ -326,7 +331,7 @@ const Kontak = () => {
     <div className="grid grid-cols-1 justify-end">
       <Card
         title="Trainer"
-        headerslot={
+        headerslot={grants.change &&
           <Button
             className="btn-primary"
             // disabled={selectedID.length === 0} // ✅ disable kalau belum ada yang dipilih
@@ -358,7 +363,7 @@ const Kontak = () => {
               handleSearch={handleSearch}
               isLoading={isLoading}
               isAction={false}
-              isCheckbox={true}
+              isCheckbox={grants.change}
               onSelectionChange={handleSelectionChange}
             />
             <PaginationComponent

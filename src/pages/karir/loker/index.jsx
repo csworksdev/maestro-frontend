@@ -1,3 +1,4 @@
+import { useFeatureActions } from "@/utils/useFeatureActions";
 import React, { useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Swal from "sweetalert2";
@@ -184,6 +185,7 @@ const matchesSelectedOption = ({
 };
 
 const Loker = () => {
+  const grants = useFeatureActions("job");
   const formRef = useRef(null);
   const descriptionEditorRef = useRef(null);
   const requirementsEditorRef = useRef(null);
@@ -884,7 +886,7 @@ const Loker = () => {
 
           return (
             <div className="mx-auto grid w-fit grid-cols-2 place-items-center gap-1.5">
-              {actions.map((action) => (
+              {actions.filter(({ name }) => name === "Duplikat" ? grants.add : name === "Delete" ? grants.delete : grants.change).map((action) => (
                 <TableAction key={action.name} action={action} row={{ row }} />
               ))}
             </div>
@@ -892,7 +894,7 @@ const Loker = () => {
         },
       },
     ],
-    [deleteCareerJobMutation.isPending, updateStatusMutation.isPending],
+    [grants.add, grants.change, grants.delete, deleteCareerJobMutation.isPending, updateStatusMutation.isPending],
   );
 
   const filterSelectClass =
@@ -923,7 +925,7 @@ const Loker = () => {
         title="Loker"
         bodyClass="p-4 sm:p-6"
         className="career-loker-card min-w-0 overflow-hidden"
-        headerslot={
+        headerslot={grants.add &&
           <Button
             text="Tambah"
             icon="heroicons-outline:plus"
@@ -1025,7 +1027,7 @@ const Loker = () => {
                     </div>
 
                     <div className="mt-4 grid grid-cols-3 gap-2 border-t border-slate-100 pt-4 dark:border-slate-800">
-                      <button
+                      {grants.change && <button
                         type="button"
                         onClick={() => openEditModal(job)}
                         disabled={isMutating || isEditLoading}
@@ -1033,8 +1035,8 @@ const Loker = () => {
                       >
                         <Icon icon="heroicons:pencil-square" width={17} />
                         <span>Edit</span>
-                      </button>
-                      <button
+                      </button>}
+                      {grants.add && <button
                         type="button"
                         onClick={() => handleDuplicate(job)}
                         disabled={isMutating}
@@ -1045,8 +1047,8 @@ const Loker = () => {
                           width={17}
                         />
                         <span>Duplikat</span>
-                      </button>
-                      <button
+                      </button>}
+                      {grants.delete && <button
                         type="button"
                         onClick={() => handleDelete(job)}
                         disabled={isMutating}
@@ -1054,8 +1056,8 @@ const Loker = () => {
                       >
                         <Icon icon="heroicons-outline:trash" width={17} />
                         <span>Hapus</span>
-                      </button>
-                      <button
+                      </button>}
+                      {grants.change && <button
                         type="button"
                         onClick={() => handleToggleStatus(job)}
                         disabled={isMutating}
@@ -1070,7 +1072,7 @@ const Loker = () => {
                           width={17}
                         />
                         <span>{isPublished ? "Jadi Draft" : "Publish"}</span>
-                      </button>
+                      </button>}
                     </div>
                   </article>
                 );

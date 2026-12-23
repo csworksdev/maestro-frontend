@@ -1,3 +1,4 @@
+import { useFeatureActions } from "@/utils/useFeatureActions";
 import React, {
   useCallback,
   useEffect,
@@ -155,6 +156,7 @@ const extractReschedulePayload = (message) => {
 };
 
 const Reschedule = () => {
+  const grants = useFeatureActions("reschedule");
   const [listData, setListData] = useState({ results: [], count: 0 });
   const [meta, setMeta] = useState({
     currentPage: 1,
@@ -612,28 +614,28 @@ const Reschedule = () => {
 
           return (
             <div className="flex min-w-[8.25rem] flex-col gap-2">
-              <button
+              {grants.can("approve") && <button
                 type="button"
                 disabled={isProcessing}
                 onClick={() => handleApproval(row.original, true)}
                 className="inline-flex items-center justify-center rounded-md bg-emerald-500 px-2.5 py-1 text-xs font-semibold text-white transition hover:bg-emerald-600 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {isProcessing ? "Proses..." : "Setujui"}
-              </button>
-              <button
+              </button>}
+              {grants.can("reject") && <button
                 type="button"
                 disabled={isProcessing}
                 onClick={() => handleApproval(row.original, false)}
                 className="inline-flex items-center justify-center rounded-md bg-rose-500 px-2.5 py-1 text-xs font-semibold text-white transition hover:bg-rose-600 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {isProcessing ? "Proses..." : "Tolak"}
-              </button>
+              </button>}
             </div>
           );
         },
       },
     ],
-    [handleApproval, processingIds],
+    [grants, handleApproval, processingIds],
   );
 
   const tableData = useMemo(
