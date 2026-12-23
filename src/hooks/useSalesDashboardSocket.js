@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { reconnectSocket } from "@/utils/reconnectSocket";
+import { openTicketSocket } from "@/utils/openSocket";
 import { buildWsUrl } from "@/utils/wsUrl";
 
 const WS_CLOSE_CODE_NORMAL = 1000;
-const RECONNECT_DELAY = 3000;
 
 export const SOCKET_READY_STATE = {
   CONNECTING: "connecting",
@@ -31,32 +32,13 @@ export const useSalesDashboardSocket = (endpoint) => {
   const [error, setError] = useState(null);
   const [readyState, setReadyState] = useState(SOCKET_READY_STATE.CONNECTING);
   const socketRef = useRef(null);
-  const reconnectTimeoutRef = useRef(null);
 
   const connect = useCallback(() => {
     if (!endpoint) {
       return;
     }
 
-    if (reconnectTimeoutRef.current) {
-      clearTimeout(reconnectTimeoutRef.current);
-      reconnectTimeoutRef.current = null;
-    }
-
-    if (socketRef.current) {
-      const current = socketRef.current;
-      socketRef.current = null;
-      current.onopen = null;
-      current.onmessage = null;
-      current.onerror = null;
-      current.onclose = null;
-      if (
-        current.readyState === WebSocket.OPEN ||
-        current.readyState === WebSocket.CONNECTING
-      ) {
-        current.close(WS_CLOSE_CODE_NORMAL);
-      }
-    }
+    socketRef.current?.close(WS_CLOSE_CODE_NORMAL);
 
     const wsUrl = buildWsUrl(endpoint);
     if (!wsUrl) {
@@ -65,7 +47,7 @@ export const useSalesDashboardSocket = (endpoint) => {
       return;
     }
 
-    const ws = new WebSocket(wsUrl);
+    const ws = reconnectSocket(openTicketSocket, wsUrl);
     socketRef.current = ws;
     setIsLoading(true);
     setError(null);
@@ -81,10 +63,10 @@ export const useSalesDashboardSocket = (endpoint) => {
         if (message?.payload !== undefined) {
           setPayload(message.payload);
         } else {
-          console.warn("⚠️ Unhandled websocket message:", message);
+          console.warn("⚠️ Unhandled websocket message");
         }
-      } catch (err) {
-        console.error("❌ Failed to parse websocket payload:", err);
+      } catch {
+        console.error("❌ Failed to parse websocket payload");
         setError("Gagal membaca data realtime");
       } finally {
         setIsLoading(false);
@@ -95,23 +77,22 @@ export const useSalesDashboardSocket = (endpoint) => {
       setError("Koneksi websocket bermasalah");
     };
 
-    ws.onclose = (evt) => {
+    ws.onconnecting = () => {
+      setIsLoading(true);
+      setError(null);
+      setReadyState(SOCKET_READY_STATE.CONNECTING);
+    };
+    ws.onclose = (_, retry) => {
       setReadyState(SOCKET_READY_STATE.CLOSED);
-      if (evt.code !== WS_CLOSE_CODE_NORMAL) {
-        reconnectTimeoutRef.current = setTimeout(connect, RECONNECT_DELAY);
-      }
+      if (!retry) setIsLoading(false);
     };
   }, [endpoint]);
 
   useEffect(() => {
     connect();
     return () => {
-      if (reconnectTimeoutRef.current) {
-        clearTimeout(reconnectTimeoutRef.current);
-      }
-      if (socketRef.current) {
-        socketRef.current.close(WS_CLOSE_CODE_NORMAL);
-      }
+      socketRef.current?.close(WS_CLOSE_CODE_NORMAL);
+      socketRef.current = null;
     };
   }, [connect]);
 

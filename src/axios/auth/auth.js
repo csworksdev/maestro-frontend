@@ -30,8 +30,8 @@ export const logout = async () => {
     if (response) {
       try {
         await removeFcmToken();
-      } catch (tokenError) {
-        console.error("Failed to remove FCM token during logout:", tokenError);
+      } catch {
+        console.error("Failed to remove FCM token during logout");
       }
       // Clear user data from local storage
       localStorage.removeItem("presenceSelected");
@@ -48,7 +48,7 @@ export const logout = async () => {
   } catch (error) {
     console.error(
       "Logout request failed",
-      error.response?.status ?? error.code ?? error.message,
+      error.response?.status ?? 'unavailable',
     );
     await clearScheduleCache();
   }

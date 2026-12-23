@@ -20,6 +20,7 @@ import { setLoading, useLoadingStore } from "@/redux/slicers/loadingSlice";
 import Icon from "@/components/ui/Icon";
 import Modal from "@/components/ui/Modal";
 import DefaultAvatar from "@/assets/images/all-img/user.png";
+import { openTicketSocket } from "@/utils/openSocket";
 import { buildWsUrl } from "@/utils/wsUrl";
 
 const TRAINER_QUERY_ROOT = ["trainer"];
@@ -260,7 +261,7 @@ const Trainer = () => {
       return undefined;
     }
 
-    const ws = new WebSocket(wsUrl);
+    const ws = openTicketSocket(wsUrl);
     scheduleSocketRef.current = ws;
 
     ws.onmessage = (event) => {
@@ -275,11 +276,8 @@ const Trainer = () => {
             ...nextWorkTypes,
           }));
         }
-      } catch (error) {
-        console.error(
-          "Failed to parse trainer work type websocket payload:",
-          error,
-        );
+      } catch {
+        console.error("Failed to parse trainer work type websocket payload");
       }
     };
 
@@ -351,7 +349,7 @@ const Trainer = () => {
             }
           },
           onError: (error) => {
-            console.error("Failed to delete trainer:", error);
+            console.error("Failed to delete trainer");
           },
         });
       }

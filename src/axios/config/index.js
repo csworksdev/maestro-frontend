@@ -124,7 +124,7 @@ const decodeJwtPayload = (token) => {
     return decoded ? JSON.parse(decoded) : null;
   } catch (error) {
     if (import.meta.env.DEV) {
-      console.warn("Unable to decode access token payload", error);
+      console.warn("Unable to decode access token payload");
     }
     return null;
   }
@@ -202,7 +202,7 @@ const scheduleAutoRefresh = (retry = false) => {
       if (import.meta.env.DEV) {
         console.error(
           "Automatic access token refresh failed",
-          error.response?.status ?? error.code ?? error.message,
+          error.response?.status ?? 'unavailable',
         );
       }
       scheduleAutoRefresh(true);
@@ -285,10 +285,12 @@ const applyAuthInterceptors = (client) => {
         originalRequest &&
         !originalRequest._retry &&
         !originalRequest.skipAuthRefresh &&
+        !originalRequest.signal?.aborted &&
         getRefreshToken()
       ) {
         originalRequest._retry = true;
         await refreshAccessToken();
+        if (originalRequest.signal?.aborted) return Promise.reject(error);
         return client(originalRequest);
       }
 

@@ -1,4 +1,5 @@
 import { useEffect, useState, useRef } from "react";
+import { openTicketSocket } from "@/utils/openSocket";
 import { buildWsUrl } from "@/utils/wsUrl";
 
 export default function ChatTest() {
@@ -13,13 +14,12 @@ export default function ChatTest() {
       return undefined;
     }
 
-    const ws = new WebSocket(url);
+    const ws = openTicketSocket(url);
     socketRef.current = ws;
 
     ws.onopen = () => console.log("✅ Connected to WebSocket");
 
     ws.onmessage = (event) => {
-      console.log("📩 Message:", event.data);
       setMessages((prev) => {
         const updated = [...prev, event.data];
         return updated.slice(-100); // ✅ batasi max 100 pesan

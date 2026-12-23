@@ -1,10 +1,12 @@
-import React, { useEffect, useMemo, useState, useRef } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import Dropdown from "@/components/ui/Dropdown";
 import Icon from "@/components/ui/Icon";
 import { Link } from "react-router-dom";
 import { axiosConfig } from "@/axios/config";
 import { formatDistanceToNow } from "date-fns";
 import { AUTH_COOKIE_KEYS, getCookie } from "@/utils/authCookies";
+import { reconnectSocket } from "@/utils/reconnectSocket";
+import { openTicketSocket } from "@/utils/openSocket";
 import { buildWsUrl } from "@/utils/wsUrl";
 
 const getNotificationKey = (notification) => {
@@ -85,9 +87,6 @@ const NotifyLabel = ({ unread }) => {
 const Notification = () => {
   const [notifications, setNotifications] = useState([]);
   const [unread, setUnread] = useState(0);
-  const socketRef = useRef(null);
-  const reconnectTimerRef = useRef(null);
-
   const orderedNotifications = useMemo(() => {
     const getTime = (notification) => {
       const time = new Date(notification.created_at).getTime();
@@ -118,8 +117,8 @@ const Notification = () => {
       let payload;
       try {
         payload = JSON.parse(event.data);
-      } catch (error) {
-        console.warn("Ignored malformed notification payload:", event.data);
+      } catch {
+        console.warn("Ignored malformed notification payload");
         return;
       }
 
@@ -131,43 +130,13 @@ const Notification = () => {
       }
     };
 
-    const openSocket = (tokenValue) => {
-      const url = buildWsUrl(`/ws/notifications/?token=${tokenValue}`);
-      if (!url) {
-        console.error("Unable to resolve WebSocket URL for notifications");
-        return null;
-      }
-
-      const socket = new WebSocket(url);
-      socket.onopen = () => {
-        // console.log("🔔 WS connected");
-      };
-      socket.onmessage = handleSocketMessage;
-      socket.onclose = () => {
-        reconnectTimerRef.current = setTimeout(() => {
-          if (socketRef.current?.readyState !== WebSocket.OPEN) {
-            const latestToken = getTokenFromCookie();
-            if (latestToken) {
-              socketRef.current = openSocket(latestToken);
-            }
-          }
-        }, 5000);
-      };
-
-      return socket;
-    };
-
-    socketRef.current = openSocket(token);
-    if (!socketRef.current) {
-      return undefined;
-    }
-
-    return () => {
-      if (reconnectTimerRef.current) {
-        clearTimeout(reconnectTimerRef.current);
-      }
-      socketRef.current?.close();
-    };
+    const url = buildWsUrl("/ws/notifications/");
+    if (!url) return;
+    const socket = reconnectSocket(openTicketSocket, url, {
+      enabled: () => Boolean(getTokenFromCookie()),
+    });
+    socket.onmessage = handleSocketMessage;
+    return () => socket.close();
   }, []);
 
   const handleMarkAsRead = async (id) => {

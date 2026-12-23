@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from "react";
+import { reconnectSocket } from "@/utils/reconnectSocket";
+import { openTicketSocket } from "@/utils/openSocket";
 import { buildWsUrl } from "@/utils/wsUrl";
 
 export const useLeaveSocket = (trainer_id, role, selectStatus) => {
@@ -6,7 +8,12 @@ export const useLeaveSocket = (trainer_id, role, selectStatus) => {
   const [data, setData] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
 
-  const connect = () => {
+  const statusRef = useRef(selectStatus);
+  useEffect(() => {
+    statusRef.current = selectStatus;
+  }, [selectStatus]);
+
+  useEffect(() => {
     const url = buildWsUrl(`/ws/leave/${trainer_id}/`);
     if (!url) {
       console.error("Unable to resolve leave WebSocket URL");
@@ -14,7 +21,7 @@ export const useLeaveSocket = (trainer_id, role, selectStatus) => {
       return;
     }
 
-    const ws = new WebSocket(url);
+    const ws = reconnectSocket(openTicketSocket, url);
     socketRef.current = ws;
 
     ws.onopen = () => {
@@ -24,7 +31,7 @@ export const useLeaveSocket = (trainer_id, role, selectStatus) => {
           trainer_id: trainer_id,
           action:
             role === "Trainer" ? "get_trainer_leaves" : "get_pending_leaves",
-          status: selectStatus,
+          status: statusRef.current,
         })
       );
     };
@@ -56,25 +63,23 @@ export const useLeaveSocket = (trainer_id, role, selectStatus) => {
             updateLeaveInState(message.data);
             break;
           default:
-            console.warn("⚠️ Unknown action:", message);
+            console.warn("⚠️ Unknown action");
         }
-      } catch (err) {
-        console.error("❌ WS parse error:", event.data, err);
+      } catch {
+        console.error("❌ WS parse error");
       } finally {
         setIsLoading(false);
       }
     };
 
-    ws.onclose = () => {
-      // reconnect otomatis
-      setTimeout(connect, 3000);
+    ws.onclose = (_, retry) => {
+      if (!retry) setIsLoading(false);
     };
-  };
-
-  useEffect(() => {
-    connect();
-    return () => socketRef.current?.close();
-  }, []);
+    return () => {
+      socketRef.current = null;
+      ws.close();
+    };
+  }, [trainer_id, role]);
 
   // kirim update ketika selectStatus berubah
   useEffect(() => {

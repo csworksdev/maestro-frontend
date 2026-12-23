@@ -30,7 +30,6 @@ const EditSpecialization = lazy(
 const Trainer = lazy(() => import("@/pages/masterdata/trainer"));
 const EditTrainer = lazy(() => import("@/pages/masterdata/trainer/edit"));
 
-// Xendit
 
 // Wati
 

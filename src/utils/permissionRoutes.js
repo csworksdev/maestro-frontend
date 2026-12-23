@@ -168,10 +168,6 @@ const ROUTE_MODELS = [
   { path: "list-izin", model: "leave" },
   { path: "reschedule", model: "reschedule" },
   { path: "finance/expense", model: "expense" },
-  { path: "xendit/transaction", model: "transaction" },
-  { path: "xendit/invoice-history", model: "invoice" },
-  { path: "xendit/balance", model: "balance" },
-  { path: "invoices", model: "invoice" },
   { path: "daily", model: "dashboard" },
   { path: "chart", model: "dashboard" },
 ];

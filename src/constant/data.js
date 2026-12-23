@@ -124,30 +124,6 @@ export const menuFinance = [
     icon: "heroicons-outline:user-group",
     link: "rekap-pelatih",
   },
-  {
-    isHeadr: true,
-    title: "Xendit",
-  },
-  {
-    title: "Invoice",
-    icon: "heroicons-outline:banknotes",
-    link: "invoices",
-  },
-  {
-    title: "Saldo",
-    icon: "heroicons-outline:banknotes",
-    link: "xendit/balance",
-  },
-  {
-    title: "Transaksi",
-    icon: "heroicons-outline:table-cells",
-    link: "xendit/transaction",
-  },
-  {
-    title: "Riwayat Invoice",
-    icon: "heroicons-outline:document-text",
-    link: "xendit/invoice-history",
-  },
 ];
 
 export const menuChief = [
@@ -360,15 +336,6 @@ export const menuAdminNew = [
     title: "Reschedule",
     icon: "heroicons-outline:arrow-path",
     link: "reschedule",
-  },
-  {
-    isHeadr: true,
-    title: "Xendit",
-  },
-  {
-    title: "Riwayat Invoice",
-    icon: "heroicons-outline:document-text",
-    link: "xendit/invoice-history",
   },
 ];
 
@@ -619,26 +586,6 @@ export const menuAdmin = [
       {
         childtitle: "Kontak Wati",
         childlink: "kontakwati",
-      },
-    ],
-  },
-  {
-    title: "Xendit",
-    icon: "heroicons-outline:banknotes",
-    isOpen: true,
-    isHide: true,
-    child: [
-      {
-        childtitle: "Saldo",
-        childlink: "xendit/balance",
-      },
-      {
-        childtitle: "Transaksi",
-        childlink: "xendit/transaction",
-      },
-      {
-        childtitle: "Riwayat Invoice",
-        childlink: "xendit/invoice-history",
       },
     ],
   },

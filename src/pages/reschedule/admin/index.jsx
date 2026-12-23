@@ -13,6 +13,8 @@ import Table from "@/components/globals/table/table";
 import Icon from "@/components/ui/Icon";
 import PaginationComponent from "@/components/globals/table/pagination";
 import { approveRescheduleOpx } from "@/axios/reschedule";
+import { reconnectSocket } from "@/utils/reconnectSocket";
+import { openTicketSocket } from "@/utils/openSocket";
 import { buildWsUrl } from "@/utils/wsUrl";
 
 const statusOptions = [
@@ -112,7 +114,6 @@ const getStatusClassName = (status) => {
 };
 
 const WS_CLOSE_CODE_NORMAL = 1000;
-const WS_RECONNECT_DELAY = 3000;
 
 const extractReschedulePayload = (message) => {
   const queue = [message, message?.payload, message?.data];
@@ -170,7 +171,6 @@ const Reschedule = () => {
   const [lastUpdated, setLastUpdated] = useState("");
   const [processingIds, setProcessingIds] = useState({});
   const socketRef = useRef(null);
-  const reconnectTimeoutRef = useRef(null);
   const wsEndpoint = useMemo(
     () => `/ws/reschedule/?page=${pageIndex + 1}&page_size=${pageSize}`,
     [pageIndex, pageSize],
@@ -182,7 +182,6 @@ const Reschedule = () => {
     rejected: 0,
   });
   const socketRefSummary = useRef(null);
-  const reconnectTimeoutRefSummary = useRef(null);
   const wsSummaryEndpoint = useMemo(
     () => `/ws/reschedule/summary/?page=${pageIndex + 1}&page_size=${pageSize}`,
     [pageIndex, pageSize],
@@ -223,31 +222,11 @@ const Reschedule = () => {
   );
 
   const closeSocket = useCallback(() => {
-    if (!socketRef.current) {
-      return;
-    }
-
-    const ws = socketRef.current;
+    socketRef.current?.close(WS_CLOSE_CODE_NORMAL);
     socketRef.current = null;
-    ws.onopen = null;
-    ws.onmessage = null;
-    ws.onerror = null;
-    ws.onclose = null;
-
-    if (
-      ws.readyState === WebSocket.OPEN ||
-      ws.readyState === WebSocket.CONNECTING
-    ) {
-      ws.close(WS_CLOSE_CODE_NORMAL);
-    }
   }, []);
 
   const connectSocket = useCallback(() => {
-    if (reconnectTimeoutRef.current) {
-      clearTimeout(reconnectTimeoutRef.current);
-      reconnectTimeoutRef.current = null;
-    }
-
     setIsLoading(true);
     setErrorMessage("");
     closeSocket();
@@ -260,38 +239,33 @@ const Reschedule = () => {
       return;
     }
 
-    const ws = new WebSocket(wsUrl);
+    const ws = reconnectSocket(openTicketSocket, wsUrl);
     socketRef.current = ws;
 
     ws.onmessage = (event) => {
       try {
         const message = JSON.parse(event.data);
         applyReschedulePayload(message);
-      } catch (error) {
-        console.error("Failed to parse reschedule websocket payload:", error);
+      } catch {
+        console.error("Failed to parse reschedule websocket payload");
         setErrorMessage("Gagal membaca data websocket reschedule.");
       } finally {
         setIsLoading(false);
       }
     };
 
-    ws.onerror = (error) => {
-      console.error("Reschedule websocket error:", error);
+    ws.onerror = () => {
+      console.error("Reschedule websocket error");
       setIsLoading(false);
       setErrorMessage("Koneksi websocket reschedule bermasalah.");
     };
 
-    ws.onclose = (event) => {
-      if (socketRef.current === ws) {
-        socketRef.current = null;
-      }
-
-      if (event.code !== WS_CLOSE_CODE_NORMAL) {
-        reconnectTimeoutRef.current = setTimeout(
-          () => connectSocket(),
-          WS_RECONNECT_DELAY,
-        );
-      }
+    ws.onconnecting = () => {
+      setIsLoading(true);
+      setErrorMessage("");
+    };
+    ws.onclose = (_, retry) => {
+      if (!retry) setIsLoading(false);
     };
   }, [applyReschedulePayload, closeSocket, wsEndpoint]);
 
@@ -301,7 +275,6 @@ const Reschedule = () => {
     (message) => {
       const payload = message?.payload ?? message?.data ?? message ?? {};
       // const { rows, meta: payloadMeta } = extractReschedulePayload(payload);
-      console.log("Reschedule summary payload:", payload.data);
 
       setSummaryData({
         total: payload?.data?.total ?? 0,
@@ -314,31 +287,11 @@ const Reschedule = () => {
   );
 
   const closeSummarySocket = useCallback(() => {
-    if (!socketRefSummary.current) {
-      return;
-    }
-
-    const ws = socketRefSummary.current;
+    socketRefSummary.current?.close(WS_CLOSE_CODE_NORMAL);
     socketRefSummary.current = null;
-    ws.onopen = null;
-    ws.onmessage = null;
-    ws.onerror = null;
-    ws.onclose = null;
-
-    if (
-      ws.readyState === WebSocket.OPEN ||
-      ws.readyState === WebSocket.CONNECTING
-    ) {
-      ws.close(WS_CLOSE_CODE_NORMAL);
-    }
   }, []);
 
   const connectSummarySocket = useCallback(() => {
-    if (reconnectTimeoutRefSummary.current) {
-      clearTimeout(reconnectTimeoutRefSummary.current);
-      reconnectTimeoutRefSummary.current = null;
-    }
-
     setIsLoading(true);
     setErrorMessage("");
     closeSummarySocket();
@@ -351,38 +304,33 @@ const Reschedule = () => {
       return;
     }
 
-    const ws = new WebSocket(wsUrl);
+    const ws = reconnectSocket(openTicketSocket, wsUrl);
     socketRefSummary.current = ws;
 
     ws.onmessage = (event) => {
       try {
         const message = JSON.parse(event.data);
         applyRescheduleSummaryPayload(message);
-      } catch (error) {
-        console.error("Failed to parse reschedule websocket payload:", error);
+      } catch {
+        console.error("Failed to parse reschedule websocket payload");
         setErrorMessage("Gagal membaca data websocket reschedule.");
       } finally {
         setIsLoading(false);
       }
     };
 
-    ws.onerror = (error) => {
-      console.error("Reschedule websocket error:", error);
+    ws.onerror = () => {
+      console.error("Reschedule websocket error");
       setIsLoading(false);
       setErrorMessage("Koneksi websocket reschedule bermasalah.");
     };
 
-    ws.onclose = (event) => {
-      if (socketRefSummary.current === ws) {
-        socketRefSummary.current = null;
-      }
-
-      if (event.code !== WS_CLOSE_CODE_NORMAL) {
-        reconnectTimeoutRefSummary.current = setTimeout(
-          () => connectSummarySocket(),
-          WS_RECONNECT_DELAY,
-        );
-      }
+    ws.onconnecting = () => {
+      setIsLoading(true);
+      setErrorMessage("");
+    };
+    ws.onclose = (_, retry) => {
+      if (!retry) setIsLoading(false);
     };
   }, [applyRescheduleSummaryPayload, closeSummarySocket, wsSummaryEndpoint]);
 
@@ -402,10 +350,6 @@ const Reschedule = () => {
     connectSocket();
     connectSummarySocket();
     return () => {
-      if (reconnectTimeoutRef.current || reconnectTimeoutRefSummary.current) {
-        clearTimeout(reconnectTimeoutRef.current);
-        clearTimeout(reconnectTimeoutRefSummary.current);
-      }
       closeSocket();
       closeSummarySocket();
     };
@@ -489,7 +433,7 @@ const Reschedule = () => {
 
         fetchReschedule();
       } catch (error) {
-        console.error("Error approving reschedule:", error);
+        console.error("Error approving reschedule");
         const message =
           error?.response?.data?.message ||
           "Aksi gagal diproses. Silakan coba lagi.";

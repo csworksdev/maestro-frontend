@@ -1,3 +1,4 @@
+import { availableMenus } from "@/utils/availableMenus";
 import { create } from "zustand";
 import {
   clearAuthCookies,
@@ -15,6 +16,7 @@ import {
   setAccessCache,
 } from "@/utils/accessControl";
 import { normalizeUserRoles } from "@/utils/authRoles";
+import { closeSessionSockets } from "@/utils/socketSession";
 import { clearScheduleCache } from "@/utils/scheduleCache";
 import { useSubdomainStore } from "./subdomainSlice";
 
@@ -92,7 +94,7 @@ const loadInitialState = () => {
     isAuth: !!access,
     rememberMe: rememberFromCookie ?? (!!access || false),
     roleIds: accessCache?.roleIds || [],
-    menus: accessCache?.menus || [],
+    menus: availableMenus(accessCache?.menus || []),
     roleMenuPreview: storedRoleMenuPreview.menus,
     roleMenuPreviewRoleId: storedRoleMenuPreview.roleId,
     permissions: accessCache?.permissions || [],
@@ -152,6 +154,7 @@ export const useAuthStore = create((set, get) => ({
       (currentUserId && nextUserId && currentUserId !== nextUserId) ||
       (currentTenantId && nextTenantId && currentTenantId !== nextTenantId)
     ) {
+      closeSessionSockets();
       void clearScheduleCache();
     }
 
@@ -206,12 +209,13 @@ export const useAuthStore = create((set, get) => ({
   },
   setAccessData: ({
     roleIds = [],
-    menus = [],
+    menus: incomingMenus = [],
     permissions = [],
     permissionCodes = [],
     accessError = null,
   } = {}) => {
     const { rememberMe, data } = get();
+    const menus = availableMenus(incomingMenus);
     const accessData = {
       user_id: data?.user_id,
       roleIds,
@@ -264,6 +268,7 @@ export const useAuthStore = create((set, get) => ({
   can: (permission) => hasPermission(get().permissionCodes, permission),
   canAny: (permissions) => hasAnyPermission(get().permissionCodes, permissions),
   logOut: () => {
+    closeSessionSockets();
     void clearScheduleCache();
     clearAuthCookies();
     clearAccessCache();
@@ -297,12 +302,13 @@ export const logOut = () => {
 };
 
 export const performLogout = async () => {
+  closeSessionSockets();
   let logout;
   try {
     ({ logout } = await import("@/axios/auth/auth"));
     await logout();
   } catch (error) {
-    console.error("Failed to logout:", error);
+    console.error("Logout failed");
   } finally {
     useAuthStore.getState().logOut();
   }

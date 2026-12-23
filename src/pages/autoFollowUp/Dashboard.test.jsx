@@ -6,6 +6,7 @@ import { activitySeries } from "./ActivityChart";
 import Dashboard from "./Dashboard";
 
 vi.mock("@/redux/slicers/authSlice", () => ({ useAuthStore: () => "test-token" }));
+vi.mock("@/utils/openSocket", () => ({ openTicketSocket: () => new WebSocket() }));
 vi.mock("@/utils/wsUrl", () => ({ buildWsUrl: (path) => path }));
 vi.mock("@/axios/autoFollowUp", () => ({ getAutoFollowUpDashboard: vi.fn() }));
 

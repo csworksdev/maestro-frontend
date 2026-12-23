@@ -37,7 +37,6 @@ const buildAuthenticatedScheduleWebSocketEndpoint = ({
     branch: String(branch),
     pool: String(pool),
     day: String(day),
-    token: String(token),
   });
 
   return `${path}?${params.toString()}`;
@@ -57,9 +56,7 @@ export const buildCompletedScheduleWebSocketEndpoint = (params) =>
 
 export const buildTrainerTotalOrderWebSocketEndpoint = ({ token }) => {
   if (!token) return null;
-  return `/ws/trainer-total-order/?${new URLSearchParams({
-    token: String(token),
-  }).toString()}`;
+  return "/ws/trainer-total-order/";
 };
 
 export const checkProduct = (product = "") => {
