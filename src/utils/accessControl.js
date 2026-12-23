@@ -401,7 +401,10 @@ export const mapBackendMenuToSidebar = (items = []) =>
     return {
       ...baseItem,
       link: normalizeRoute(item.route, item.code),
-      originalLink: normalizeRoute(item.original_route, item.route || item.code),
+      originalLink: normalizeRoute(
+        item.original_route,
+        item.route || item.code,
+      ),
     };
   });
 
@@ -482,7 +485,9 @@ export const normalizePermissions = (items = []) => {
 };
 
 const normalizePermissionCode = (value) => {
-  const code = String(value || "").trim().toLowerCase();
+  const code = String(value || "")
+    .trim()
+    .toLowerCase();
   if (!code) return [];
 
   const parts = code.split(".");

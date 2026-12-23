@@ -5,16 +5,26 @@ const Search = ({
   searchValue,
   handleSearch,
   isLoading = false,
+  disabled = false,
   theme = "light",
   placeholder = "Pencarian",
   align = "right",
-  disabled = false,
 }) => {
   const [value, setValue] = useState(searchValue);
 
   useEffect(() => {
     setValue(searchValue);
   }, [searchValue]);
+
+  // Debounce handleSearch
+  // useEffect(() => {
+  //   const timeout = setTimeout(() => {
+  //     if (value !== searchValue) {
+  //       handleSearch(value);
+  //     }
+  //   }, 500);
+  //   return () => clearTimeout(timeout);
+  // }, [value]);
 
   const themeClasses =
     theme === "dark"
@@ -25,10 +35,11 @@ const Search = ({
     theme === "dark"
       ? "text-slate-100 placeholder-slate-400"
       : "text-slate-900 placeholder-slate-500";
-  const alignClass = align === "left" ? "justify-start" : "justify-end";
 
   return (
-    <div className={`w-full flex ${alignClass} mb-5`}>
+    <div
+      className={`mb-5 flex w-full ${align === "left" ? "justify-start" : "justify-end"}`}
+    >
       <div className="w-full sm:max-w-[460px]">
         <div
           className={`relative rounded-2xl border bg-gradient-to-br shadow-sm transition focus-within:border-primary-300 focus-within:ring-2 focus-within:ring-primary-500/30 ${themeClasses}`}
@@ -42,9 +53,9 @@ const Search = ({
             onChange={(e) => setValue(e.target.value)}
             placeholder={placeholder}
             type="search"
-            className={`w-full bg-transparent py-3 pl-11 pr-28 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-primary-500/40 ${inputThemeClasses}`}
-            aria-label="Search input"
             disabled={disabled}
+            className={`w-full bg-transparent py-3 pl-11 pr-28 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-primary-500/40 disabled:cursor-not-allowed disabled:opacity-60 ${inputThemeClasses}`}
+            aria-label="Search input"
             onKeyDown={(e) => {
               if (e.key === "Enter") {
                 handleSearch(value);
@@ -54,12 +65,12 @@ const Search = ({
           <button
             type="button"
             className={`absolute right-2 top-1/2 inline-flex h-9 -translate-y-1/2 items-center gap-2 rounded-full px-4 text-xs font-semibold uppercase tracking-wide shadow-sm transition ${
-              disabled || isLoading
+              isLoading || disabled
                 ? "cursor-not-allowed bg-slate-200 text-slate-400 dark:bg-slate-700 dark:text-slate-300"
                 : "bg-primary-500 text-white hover:bg-primary-600"
             }`}
             onClick={() => handleSearch(value)}
-            disabled={disabled || isLoading}
+            disabled={isLoading || disabled}
             aria-label="Submit search"
           >
             <Icon

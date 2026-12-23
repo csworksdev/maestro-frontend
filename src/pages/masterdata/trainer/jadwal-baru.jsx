@@ -18,14 +18,9 @@ import {
   initDay,
   initTime,
 } from "@/constant/jadwal-default";
-import Swal from "sweetalert2";
+import { showToast } from "@/utils/showToast";
 import AsyncSelect from "react-select/async";
 import Badge from "@/components/ui/Badge";
-import {
-  AddTrainerScheduleNew,
-  EditTrainerScheduleNew,
-  getTrainerScheduleByTrainerNew,
-} from "@/axios/masterdata/trainerScheduleNew";
 import {
   AddTrainerPool,
   DeleteTrainerPool,
@@ -39,6 +34,35 @@ import {
 
 // Validation schema
 const FormValidationSchema = yup.object({}).required();
+
+export const getResponseList = (response) => {
+  const payload = response?.data;
+  if (Array.isArray(payload)) return payload;
+  if (Array.isArray(payload?.results)) return payload.results;
+  if (Array.isArray(payload?.data)) return payload.data;
+  return [];
+};
+
+export const sortPools = (pools = []) =>
+  [...pools].sort((a, b) => {
+    const branchComparison = String(a?.branch_name ?? "").localeCompare(
+      String(b?.branch_name ?? ""),
+    );
+    return (
+      branchComparison ||
+      String(a?.name ?? "").localeCompare(String(b?.name ?? ""))
+    );
+  });
+
+const createInitialSchedule = (trainerId) =>
+  mockDataJadwal.map((schedule) => ({
+    ...schedule,
+    trainer_id: trainerId,
+    datahari: schedule.datahari.map((day) => ({
+      ...day,
+      data: day.data.map((time) => ({ ...time })),
+    })),
+  }));
 
 const Checkbox = ({
   name,
@@ -161,10 +185,9 @@ const JadwalBaru = ({ data }) => {
   const navigate = useNavigate();
   const [listData, setListData] = useState([]);
   const [isNewTrainer, setIsNewTrainer] = useState(false);
+  const [scheduleLoadError, setScheduleLoadError] = useState("");
 
   const {
-    register,
-    formState: { errors },
     handleSubmit,
   } = useForm({
     resolver: yupResolver(FormValidationSchema),
@@ -195,29 +218,30 @@ const JadwalBaru = ({ data }) => {
     );
   };
 
-  const setInitJadwal = () => {
-    const temp = [];
-    initDay.forEach((hari) => {
-      initTime.map((jam) => {
-        temp.push({
-          day: hari,
-          time: jam,
-          is_avail: true,
-          trainer_id: data.trainer_id,
-        });
-      });
-    });
+  // Inisialisasi jadwal tidak lagi dilakukan dari frontend karena data awal sudah disediakan oleh backend.
+  // const setInitJadwal = () => {
+  //   const temp = [];
+  //   initDay.forEach((hari) => {
+  //     initTime.map((jam) => {
+  //       temp.push({
+  //         day: hari,
+  //         time: jam,
+  //         is_avail: true,
+  //         trainer_id: data.trainer_id,
+  //       });
+  //     });
+  //   });
 
-    temp.forEach((item) => {
-      AddTrainerScheduleV2(data.trainer_id, item).then((res) =>
-        updateDataList({
-          hari: item.day,
-          jam: item.time,
-          is_avail: item.is_avail,
-        })
-      );
-    });
-  };
+  //   temp.forEach((item) => {
+  //     AddTrainerScheduleV2(data.trainer_id, item).then(() =>
+  //       updateDataList({
+  //         hari: item.day,
+  //         jam: item.time,
+  //         is_avail: item.is_avail,
+  //       })
+  //     );
+  //   });
+  // };
 
   const mergeJadwal = (params) => {
     params.forEach((i) => {
@@ -254,14 +278,22 @@ const JadwalBaru = ({ data }) => {
       const trainerScheduleResponse = await GetTrainerScheduleV2(
         data.trainer_id
       );
-      if (trainerScheduleResponse.data.length === 0) {
+      if (!trainerScheduleResponse) {
+        throw new Error("Respons jadwal pelatih tidak tersedia.");
+      }
+
+      const schedules = getResponseList(trainerScheduleResponse);
+      if (schedules.length === 0) {
         setIsNewTrainer(true);
-        setInitJadwal();
+        // setInitJadwal(); // Jadwal awal sudah diinisialisasi oleh backend.
       } else {
-        mergeJadwal(trainerScheduleResponse.data);
+        mergeJadwal(schedules);
       }
     } catch (error) {
       console.error(error);
+      setScheduleLoadError(
+        "Jadwal gagal dimuat. Silakan muat ulang halaman atau coba kembali.",
+      );
     }
   };
 
@@ -269,7 +301,7 @@ const JadwalBaru = ({ data }) => {
     const fetchPools = async () => {
       try {
         const response = await GetTrainerPool(data.trainer_id);
-        const pools = response.data.map((pool) => ({
+        const pools = getResponseList(response).map((pool) => ({
           value: pool.pool,
           label: pool.pool_name,
         }));
@@ -281,17 +313,25 @@ const JadwalBaru = ({ data }) => {
       }
     };
 
-    if (data?.trainer_id) {
-      fetchPools();
-      loadReference();
-      setListData((prevListData) =>
-        prevListData.map((item) => ({
-          ...item,
-          trainer_id: data.trainer_id, // Set the trainer_id dynamically
-        }))
-      );
-    }
-  }, []);
+    const loadPage = async () => {
+      if (!data?.trainer_id) {
+        setScheduleLoadError("ID pelatih tidak tersedia.");
+        setLoading(false);
+        return;
+      }
+
+      setListData(createInitialSchedule(data.trainer_id));
+
+      await Promise.allSettled([
+        fetchPools(),
+        loadReference(),
+        handleInitJadwal(),
+      ]);
+      setLoading(false);
+    };
+
+    loadPage();
+  }, [data?.trainer_id]);
 
   const loadReference = async () => {
     try {
@@ -304,46 +344,15 @@ const JadwalBaru = ({ data }) => {
         return res;
       });
 
-      const kolamOption = kolamResponse.data.results
-        .sort(
-          (a, b) =>
-            a.branch_name.localeCompare(b.branch_name) ||
-            a.name.localeCompare(b.name)
-        )
+      const kolamOption = sortPools(getResponseList(kolamResponse))
         .map((item) => ({
           value: item.pool_id,
           // label: item.branch_name + " - " + item.name,
           label: item.name,
         }));
       setKolamOption(kolamOption);
-
-      const jadwalOption = await getTrainerScheduleByTrainerNew(
-        data.trainer_id
-      );
-
-      mockDataJadwal[0].trainer_id = data.trainer_id;
-      setListData(mockDataJadwal);
-
-      handleInitJadwal();
     } catch (error) {
       console.error(error);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const onSubmit = async (newData, eventnewData) => {
-    event.preventDefault();
-    if (data.trainer_id !== "") {
-      let response = await EditTrainerScheduleNew(data.trainer_id, listData[0]);
-      if (response) {
-        Swal.fire("Failed!", "Your file failed to update.", "error");
-      }
-    } else {
-      let response = await AddTrainerScheduleNew(listData[0]);
-      if (response) {
-        Swal.fire("Updated!", "Your file has been updated.", "success");
-      }
     }
   };
 
@@ -366,13 +375,13 @@ const JadwalBaru = ({ data }) => {
         if (deletePool.length > 0) {
           let response = await DeleteTrainerPool(data.trainer_id, deletePool);
           if (!response.status) {
-            Swal.fire("Failed!", "Kolam gagal update.", "error");
+            showToast("Failed!", "Kolam gagal update.", "error");
           }
         }
         if (newPool.length > 0) {
           let response = await AddTrainerPool(data.trainer_id, newPool);
           if (!response.status) {
-            Swal.fire("Failed!", "Kolam gagal update.", "error");
+            showToast("Failed!", "Kolam gagal update.", "error");
           }
         }
 
@@ -409,7 +418,7 @@ const JadwalBaru = ({ data }) => {
       }
 
       if (totalData === tempData.length) {
-        Swal.fire("Added!", "Your file has been added.", "success").then(() =>
+        showToast("Added!", "Your file has been added.", "success").then(() =>
           navigate(-1)
         );
       }
@@ -482,9 +491,9 @@ const JadwalBaru = ({ data }) => {
   const loadOptions = async (inputValue, callback) => {
     try {
       const response = await GetTrainerPool(data.trainer_id);
-      const pools = response.data.results.map((pool) => ({
-        value: pool.pool_id,
-        label: pool.name,
+      const pools = getResponseList(response).map((pool) => ({
+        value: pool.pool ?? pool.pool_id,
+        label: pool.pool_name ?? pool.name,
       }));
       callback(pools);
     } catch (error) {
@@ -532,22 +541,28 @@ const JadwalBaru = ({ data }) => {
 
       {/* Hari */}
       <Card title="Jadwal Pelatih">
+        {scheduleLoadError && (
+          <div className="mb-4 rounded-md bg-danger-500 bg-opacity-10 px-4 py-3 text-sm text-danger-500">
+            {scheduleLoadError}
+          </div>
+        )}
         {isSubmitting && (
           <div className="loading-overlay">
             <Loading /> {/* Show loading indicator during submission */}
           </div>
         )}
-        <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+        <div className="space-y-4">
           <div className="grid grid-cols-1 gap-4">
             {listData.map((item, i) => (
               <CardJadwal
+                key={item.trainer_id || i}
                 params={item.datahari}
                 onChange={(e) => handleChangeJadwal(e)}
                 onChangeAll={(e) => handleChangeJadwalAll(e)}
               />
             ))}
           </div>
-        </form>
+        </div>
       </Card>
     </div>
   );

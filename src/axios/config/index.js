@@ -1,80 +1,85 @@
 import axios from "axios";
 import { AUTH_COOKIE_KEYS, getCookie } from "@/utils/authCookies";
+import {
+  isLocalApiProxy,
+  resolveAccessApiBaseUrl,
+  resolveApiBaseUrl,
+} from "@/utils/apiUrl";
 import { logOut, setUser, useAuthStore } from "@/redux/slicers/authSlice";
 
 const ABSOLUTE_URL_REGEX = /^(https?:|data:|blob:)/i;
-const DEV_API_PROXY_PREFIX = "/__api";
-const DEV_ACCESS_API_PROXY_PREFIX = "/__access-api";
 const NGROK_SKIP_BROWSER_WARNING_HEADER = "ngrok-skip-browser-warning";
-const baseURL = import.meta.env.DEV
-  ? DEV_API_PROXY_PREFIX
-  : import.meta.env.VITE_API_URL;
-const accessMutationBaseURL = import.meta.env.DEV
-  ? DEV_ACCESS_API_PROXY_PREFIX
-  : import.meta.env.VITE_ACCESS_API_URL || import.meta.env.VITE_API_URL;
+const useLocalProxy = isLocalApiProxy();
+const baseURL = resolveApiBaseUrl();
+const accessMutationBaseURL = resolveAccessApiBaseUrl();
 
-// Helper ambil token
-const getToken = () => {
-  const { access } = useAuthStore.getState();
-  if (access) return access;
-  return getCookie(AUTH_COOKIE_KEYS.access);
-};
+const getToken = () =>
+  useAuthStore.getState().access || getCookie(AUTH_COOKIE_KEYS.access);
 
-const getRefreshToken = () => {
-  const { refresh } = useAuthStore.getState();
-  return refresh || getCookie(AUTH_COOKIE_KEYS.refresh);
-};
+const getRefreshToken = () =>
+  useAuthStore.getState().refresh || getCookie(AUTH_COOKIE_KEYS.refresh);
 
-let refreshPromise = null;
+let pendingRefresh = null;
 
 export const refreshAccessToken = async () => {
-  if (refreshPromise) {
-    return refreshPromise;
-  }
-
   const refresh = getRefreshToken();
-
   if (!refresh) {
-    logOut();
-    return Promise.reject(new Error("Missing refresh token"));
+    throw new Error("Missing refresh token");
   }
 
-  refreshPromise = axios
-    .post(`${baseURL}/auth/token/refresh/`, {
-      refresh,
-    })
-    .then((res) => {
-      const newAccess = res.data.access;
+  if (pendingRefresh?.token === refresh) {
+    return pendingRefresh.promise;
+  }
+
+  const promise = axios
+    .post(`${baseURL}/auth/token/refresh/`, { refresh }, { timeout: 10000 })
+    .then(({ data }) => {
+      if (typeof data?.access !== "string" || !data.access) {
+        throw new Error("Missing access token in refresh response");
+      }
+      if (getRefreshToken() !== refresh) {
+        throw new Error("Session changed during token refresh");
+      }
       const state = useAuthStore.getState();
       setUser({
-        refresh,
-        access: newAccess,
+        refresh: data.refresh || refresh,
+        access: data.access,
         data: state.data,
         rememberMe: state.rememberMe,
       });
-      return newAccess;
+      return data.access;
     })
-    .catch((err) => {
-      logOut();
-      throw err;
+    .catch((error) => {
+      const { status, data } = error.response || {};
+      const tokenRejected =
+        status === 401 &&
+        (data?.code === "token_not_valid" || data?.code === "no_active_account");
+      if (tokenRejected && getRefreshToken() === refresh) {
+        logOut();
+      }
+      throw error;
     })
     .finally(() => {
-      refreshPromise = null;
+      if (pendingRefresh?.promise === promise) {
+        pendingRefresh = null;
+      }
     });
 
-  return refreshPromise;
+  pendingRefresh = { token: refresh, promise };
+  return promise;
 };
 
 const parseNumber = (value) => {
+  if (value == null || String(value).trim() === "") return null;
   const parsed = Number(value);
   return Number.isFinite(parsed) ? parsed : null;
 };
 
 const configuredIntervalMinutes = parseNumber(
-  import.meta.env.VITE_TOKEN_REFRESH_INTERVAL_MINUTES
+  import.meta.env.VITE_TOKEN_REFRESH_INTERVAL_MINUTES,
 );
 const configuredIntervalMs = parseNumber(
-  import.meta.env.VITE_TOKEN_REFRESH_INTERVAL_MS
+  import.meta.env.VITE_TOKEN_REFRESH_INTERVAL_MS,
 );
 
 let autoRefreshIntervalMs = null;
@@ -90,12 +95,13 @@ const AUTO_REFRESH_INTERVAL_MS =
     : null;
 
 const refreshBufferSeconds = parseNumber(
-  import.meta.env.VITE_TOKEN_REFRESH_BUFFER_SECONDS
+  import.meta.env.VITE_TOKEN_REFRESH_BUFFER_SECONDS,
 );
 const REFRESH_BUFFER_MS =
   (refreshBufferSeconds != null ? refreshBufferSeconds : 60) * 1000;
 
 const MIN_REFRESH_DELAY_MS = 5000;
+const REFRESH_RETRY_DELAY_MS = 30000;
 
 const decodeJwtPayload = (token) => {
   try {
@@ -112,8 +118,8 @@ const decodeJwtPayload = (token) => {
       typeof atob === "function"
         ? atob(padded)
         : typeof Buffer !== "undefined"
-        ? Buffer.from(padded, "base64").toString("utf-8")
-        : null;
+          ? Buffer.from(padded, "base64").toString("utf-8")
+          : null;
 
     return decoded ? JSON.parse(decoded) : null;
   } catch (error) {
@@ -167,7 +173,7 @@ const computeNextRefreshDelay = () => {
   }
 
   const validDelays = delays.filter(
-    (delay) => Number.isFinite(delay) && delay > 0
+    (delay) => Number.isFinite(delay) && delay > 0,
   );
 
   if (!validDelays.length) {
@@ -177,14 +183,14 @@ const computeNextRefreshDelay = () => {
   return Math.max(Math.min(...validDelays), MIN_REFRESH_DELAY_MS);
 };
 
-const scheduleAutoRefresh = () => {
+const scheduleAutoRefresh = (retry = false) => {
   clearRefreshTimer();
 
   if (!getRefreshToken()) {
     return;
   }
 
-  const nextDelay = computeNextRefreshDelay();
+  const nextDelay = retry ? REFRESH_RETRY_DELAY_MS : computeNextRefreshDelay();
   if (!nextDelay) {
     return;
   }
@@ -194,11 +200,15 @@ const scheduleAutoRefresh = () => {
       await refreshAccessToken();
     } catch (error) {
       if (import.meta.env.DEV) {
-        console.error("Automatic access token refresh failed", error);
+        console.error(
+          "Automatic access token refresh failed",
+          error.response?.status ?? error.code ?? error.message,
+        );
       }
-    } finally {
-      scheduleAutoRefresh();
+      scheduleAutoRefresh(true);
+      return;
     }
+    scheduleAutoRefresh();
   }, nextDelay);
 };
 
@@ -241,7 +251,7 @@ const applyAuthInterceptors = (client) => {
   client.interceptors.request.use(
     (config) => {
       if (
-        import.meta.env.DEV &&
+        useLocalProxy &&
         typeof config.url === "string" &&
         config.url &&
         !config.url.startsWith("/") &&
@@ -250,7 +260,7 @@ const applyAuthInterceptors = (client) => {
         config.url = `/${config.url}`;
       }
 
-      if (import.meta.env.DEV) {
+      if (useLocalProxy) {
         config.headers = config.headers || {};
         config.headers[NGROK_SKIP_BROWSER_WARNING_HEADER] = "true";
       }
@@ -261,7 +271,7 @@ const applyAuthInterceptors = (client) => {
       }
       return config;
     },
-    (error) => Promise.reject(error)
+    (error) => Promise.reject(error),
   );
 
   // refresh token
@@ -270,24 +280,20 @@ const applyAuthInterceptors = (client) => {
     async (error) => {
       const originalRequest = error.config;
 
-      if (error.response?.status === 401 && !originalRequest._retry) {
+      if (
+        error.response?.status === 401 &&
+        originalRequest &&
+        !originalRequest._retry &&
+        !originalRequest.skipAuthRefresh &&
+        getRefreshToken()
+      ) {
         originalRequest._retry = true;
-
-        try {
-          const newAccess = await refreshAccessToken();
-
-          // update header request lama
-          originalRequest.headers["Authorization"] = `Bearer ${newAccess}`;
-
-          return client(originalRequest);
-        } catch (err) {
-          logOut();
-          return Promise.reject(err);
-        }
+        await refreshAccessToken();
+        return client(originalRequest);
       }
 
       return Promise.reject(error);
-    }
+    },
   );
 };
 

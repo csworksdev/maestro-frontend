@@ -1,16 +1,17 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { DragDropContext, Draggable, Droppable } from "react-beautiful-dnd";
 import Swal from "sweetalert2";
+import { showToast } from "@/utils/showToast";
 import Card from "@/components/ui/Card";
 import Button from "@/components/ui/Button";
 import Icon from "@/components/ui/Icon";
 import Loading from "@/components/Loading";
 import {
-  createMenuCatalog,
-  deleteMenuCatalog,
-  getMenuCatalog,
-  updateMenuCatalog,
-} from "@/axios/userManagement/access";
+  AddMenus as createMenuCatalog,
+  DeleteMenus as deleteMenuCatalog,
+  EditMenus as updateMenuCatalog,
+  getMenusAll as getMenuCatalog,
+} from "@/axios/userManagement/menu";
 import { extractList } from "@/utils/accessControl";
 
 const LIST_PARAMS = { page: 1, page_size: 500, search: "" };
@@ -75,7 +76,9 @@ const getResponseHeader = (response, headerName) => {
 
 const assertMenuCatalogJsonResponse = (response) => {
   const payload = response?.data ?? response;
-  const contentType = String(getResponseHeader(response, "content-type")).toLowerCase();
+  const contentType = String(
+    getResponseHeader(response, "content-type"),
+  ).toLowerCase();
   const ngrokErrorCode = getResponseHeader(response, "ngrok-error-code");
 
   if (
@@ -267,7 +270,12 @@ const moveMenuNode = (items = [], source, destination) => {
 
   const { items: withoutNode } = removeMenuNode(items, getMenuId(movingNode));
   return applyMenuTreeOrder(
-    insertMenuNode(withoutNode, destination.droppableId, destination.index, movingNode),
+    insertMenuNode(
+      withoutNode,
+      destination.droppableId,
+      destination.index,
+      movingNode,
+    ),
   );
 };
 
@@ -292,7 +300,8 @@ const moveMenuNodeIntoParent = (items = [], source, targetParentId) => {
 
 const containsNodeId = (item, targetId) =>
   toArray(item?.children).some(
-    (child) => getMenuId(child) === String(targetId) || containsNodeId(child, targetId),
+    (child) =>
+      getMenuId(child) === String(targetId) || containsNodeId(child, targetId),
   );
 
 const flattenParentOptions = (
@@ -334,14 +343,15 @@ const buildMenuPayload = (form, overrides = {}) => {
   const parentId =
     menuType === "DIVIDER"
       ? null
-      : overrides.parent_id ?? form.parent_id ?? null;
+      : (overrides.parent_id ?? form.parent_id ?? null);
 
   return {
     name: String(form.name || "").trim(),
     code,
     menu_type: menuType,
     route: menuType === "DIVIDER" ? null : route || null,
-    icon: menuType === "DIVIDER" ? null : String(form.icon || "").trim() || null,
+    icon:
+      menuType === "DIVIDER" ? null : String(form.icon || "").trim() || null,
     is_active: Boolean(form.is_active),
     parent_id: parentId,
     sort_order: Number(overrides.sort_order ?? form.sort_order ?? 1),
@@ -382,8 +392,8 @@ const MenuNode = ({ item, index, isSaving, onEdit, onDelete }) => {
                   {getMenuName(item)}
                 </div>
                 <div className="truncate text-xs text-slate-500 dark:text-slate-400">
-                  {item.menu_type || "LINK"} - {item.route || item.code || "no route"} - #
-                  {item.sort_order}
+                  {item.menu_type || "LINK"} -{" "}
+                  {item.route || item.code || "no route"} - #{item.sort_order}
                 </div>
               </div>
               <div className="flex shrink-0 items-center gap-2">
@@ -409,7 +419,11 @@ const MenuNode = ({ item, index, isSaving, onEdit, onDelete }) => {
             </div>
 
             {!isDivider && (
-              <Droppable droppableId={`children:${id}`} type="MENU" isCombineEnabled>
+              <Droppable
+                droppableId={`children:${id}`}
+                type="MENU"
+                isCombineEnabled
+              >
                 {(dropProvided, dropSnapshot) => (
                   <div
                     ref={dropProvided.innerRef}
@@ -499,10 +513,13 @@ const Menus = () => {
       setIsDirty(false);
     } catch (error) {
       console.error("Failed to load menus:", error);
-      const message = getErrorMessage(error, "Gagal mengambil menu dari backend.");
+      const message = getErrorMessage(
+        error,
+        "Gagal mengambil menu dari backend.",
+      );
       setLoadError(message);
       setMenuTree([]);
-      Swal.fire("Error!", message, "error");
+      showToast("Error!", message, "error");
     } finally {
       setIsLoading(false);
     }
@@ -536,7 +553,9 @@ const Menus = () => {
     event.preventDefault();
     if (isSaving) return;
 
-    const currentNode = editingMenuId ? findMenuNode(menuTree, editingMenuId) : null;
+    const currentNode = editingMenuId
+      ? findMenuNode(menuTree, editingMenuId)
+      : null;
     const sortOrder =
       currentNode?.sort_order ||
       (form.parent_id
@@ -545,7 +564,7 @@ const Menus = () => {
     const payload = buildMenuPayload(form, { sort_order: sortOrder });
 
     if (!payload.name || !payload.code) {
-      Swal.fire("Invalid", "Nama dan code menu wajib diisi.", "warning");
+      showToast("Invalid", "Nama dan code menu wajib diisi.", "warning");
       return;
     }
 
@@ -553,17 +572,17 @@ const Menus = () => {
     try {
       if (editingMenuId) {
         await updateMenuCatalog(editingMenuId, payload);
-        Swal.fire("Saved!", "Menu berhasil diperbarui di backend.", "success");
+        showToast("Saved!", "Menu berhasil diperbarui di backend.", "success");
       } else {
         await createMenuCatalog(payload);
-        Swal.fire("Saved!", "Menu berhasil dibuat di backend.", "success");
+        showToast("Saved!", "Menu berhasil dibuat di backend.", "success");
       }
 
       resetForm();
       await fetchData();
     } catch (error) {
       console.error("Failed to save menu:", error);
-      Swal.fire(
+      showToast(
         "Error!",
         getErrorMessage(error, "Gagal menyimpan menu ke backend."),
         "error",
@@ -593,11 +612,11 @@ const Menus = () => {
     setIsSaving(true);
     try {
       await deleteMenuCatalog(menuId);
-      Swal.fire("Deleted!", "Menu berhasil dihapus dari backend.", "success");
+      showToast("Deleted!", "Menu berhasil dihapus dari backend.", "success");
       await fetchData();
     } catch (error) {
       console.error("Failed to delete menu:", error);
-      Swal.fire(
+      showToast(
         "Error!",
         getErrorMessage(error, "Gagal menghapus menu dari backend."),
         "error",
@@ -616,7 +635,10 @@ const Menus = () => {
 
     if (result.combine) {
       const targetParentId = result.combine.draggableId;
-      if (draggedId === targetParentId || containsNodeId(draggedNode, targetParentId)) {
+      if (
+        draggedId === targetParentId ||
+        containsNodeId(draggedNode, targetParentId)
+      ) {
         return;
       }
 
@@ -629,15 +651,21 @@ const Menus = () => {
 
     if (!result.destination) return;
 
-    const targetParentId = result.destination.droppableId.replace("children:", "");
+    const targetParentId = result.destination.droppableId.replace(
+      "children:",
+      "",
+    );
     if (
       result.destination.droppableId !== "root" &&
-      (draggedId === targetParentId || containsNodeId(draggedNode, targetParentId))
+      (draggedId === targetParentId ||
+        containsNodeId(draggedNode, targetParentId))
     ) {
       return;
     }
 
-    setMenuTree((items) => moveMenuNode(items, result.source, result.destination));
+    setMenuTree((items) =>
+      moveMenuNode(items, result.source, result.destination),
+    );
     setIsDirty(true);
   };
 
@@ -662,12 +690,16 @@ const Menus = () => {
       }
 
       setIsDirty(false);
-      Swal.fire("Saved!", "Urutan menu berhasil disimpan ke backend.", "success");
+      showToast(
+        "Saved!",
+        "Urutan menu berhasil disimpan ke backend.",
+        "success",
+      );
       await fetchData();
     } catch (error) {
       console.error("Failed to save menu order:", error);
       setIsDirty(true);
-      Swal.fire(
+      showToast(
         "Error!",
         getErrorMessage(error, "Gagal menyimpan urutan menu ke backend."),
         "error",
@@ -748,7 +780,9 @@ const Menus = () => {
                   <input
                     className="form-control w-full"
                     value={form.name}
-                    onChange={(event) => handleFormChange("name", event.target.value)}
+                    onChange={(event) =>
+                      handleFormChange("name", event.target.value)
+                    }
                   />
                 </div>
                 <div>
@@ -759,7 +793,9 @@ const Menus = () => {
                     className="form-control w-full"
                     value={form.code}
                     placeholder="auto dari name jika kosong"
-                    onChange={(event) => handleFormChange("code", event.target.value)}
+                    onChange={(event) =>
+                      handleFormChange("code", event.target.value)
+                    }
                   />
                 </div>
                 <div>
@@ -807,7 +843,9 @@ const Menus = () => {
                     value={form.route}
                     placeholder="/dashboard atau kosong"
                     disabled={form.menu_type === "DIVIDER"}
-                    onChange={(event) => handleFormChange("route", event.target.value)}
+                    onChange={(event) =>
+                      handleFormChange("route", event.target.value)
+                    }
                   />
                 </div>
                 <div>
@@ -819,7 +857,9 @@ const Menus = () => {
                     value={form.icon}
                     placeholder="heroicons-outline:home"
                     disabled={form.menu_type === "DIVIDER"}
-                    onChange={(event) => handleFormChange("icon", event.target.value)}
+                    onChange={(event) =>
+                      handleFormChange("icon", event.target.value)
+                    }
                   />
                 </div>
                 <label className="flex items-center gap-2 text-sm font-medium text-slate-600 dark:text-slate-300">

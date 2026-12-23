@@ -13,7 +13,9 @@ export const getJobsAll = async (params, config = {}) => {
 };
 
 export const getJobById = async (jobId) => {
-  const response = await axiosAccessMutationConfig.get(`${JOB_BASE_URL}${jobId}/`);
+  const response = await axiosAccessMutationConfig.get(
+    `${JOB_BASE_URL}${jobId}/`,
+  );
   return response;
 };
 
@@ -31,7 +33,9 @@ export const EditJob = async (jobId, data) => {
 };
 
 export const DeleteJob = async (jobId) => {
-  const response = await axiosAccessMutationConfig.delete(`${JOB_BASE_URL}${jobId}/`);
+  const response = await axiosAccessMutationConfig.delete(
+    `${JOB_BASE_URL}${jobId}/`,
+  );
   return response;
 };
 

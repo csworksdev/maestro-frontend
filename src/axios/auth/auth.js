@@ -1,11 +1,8 @@
 import { removeFcmToken } from "@/utils/fcm";
 import { axiosConfig } from "../config";
-import {
-  AUTH_COOKIE_KEYS,
-  clearAllCookies,
-  getCookie,
-} from "@/utils/authCookies";
+import { clearAllCookies, getAuthCookies } from "@/utils/authCookies";
 import { clearAccessCache } from "@/utils/accessControl";
+import { clearScheduleCache } from "@/utils/scheduleCache";
 
 // export const login = async (data) => {
 //   try {
@@ -18,21 +15,15 @@ import { clearAccessCache } from "@/utils/accessControl";
 //   }
 // };
 
-export const login = async (data) => {
-  try {
-    let response = await axiosConfig.post("/auth/users/login_v2/", data, {
-      withCredentials: false,
-    });
-    return response;
-  } catch (error) {
-    console.error("Error fetching data:", error);
-    throw error;
-  }
-};
+export const login = (data) =>
+  axiosConfig.post("/auth/users/login_v2/", data, {
+    withCredentials: false,
+    skipAuthRefresh: true,
+  });
 
 export const logout = async () => {
   try {
-    const refreshToken = getCookie(AUTH_COOKIE_KEYS.refresh);
+    const { refresh: refreshToken } = getAuthCookies();
     let response = await axiosConfig.post("/auth/users/logout/", {
       refresh: refreshToken,
     });
@@ -50,11 +41,16 @@ export const logout = async () => {
       localStorage.removeItem("persist:auth");
       localStorage.removeItem("menuItems");
       clearAccessCache();
+      await clearScheduleCache();
       clearAllCookies();
     }
     return response;
   } catch (error) {
-    console.error("Error fetching data:", error);
+    console.error(
+      "Logout request failed",
+      error.response?.status ?? error.code ?? error.message,
+    );
+    await clearScheduleCache();
   }
 };
 

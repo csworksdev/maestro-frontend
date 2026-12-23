@@ -2,7 +2,8 @@ import Menu from "@/constant/menu";
 import { applyRoleMenuTreeOrder } from "@/utils/roleMenuTree";
 
 export const ROLE_MENU_PREVIEW_STORAGE_KEY = "maestro_role_menu_preview";
-export const ROLE_MENU_PREVIEW_STORAGE_EVENT = "maestro-role-menu-preview-updated";
+export const ROLE_MENU_PREVIEW_STORAGE_EVENT =
+  "maestro-role-menu-preview-updated";
 const ROLE_MENU_PREVIEW_STORAGE_VERSION = 4;
 
 const ROLE_NAME_TO_ID = {
@@ -215,15 +216,20 @@ const sidebarItemToNode = (item, roleId, index) => {
     name: title,
     code: slugify(link || title),
     menu_type:
-      item.menu_type ||
-      (item.isGroup || item.child?.length ? "GROUP" : "LINK"),
+      item.menu_type || (item.isGroup || item.child?.length ? "GROUP" : "LINK"),
     route: normalizeRouteForTree(link),
     icon: item.icon || null,
     parent_id: null,
     sort_order: index + 1,
     is_visible: item.is_visible !== false,
     children: (item.child || []).map((child, childIndex) =>
-      sidebarChildToNode(child, roleId, id, childIndex, `${index}-${childIndex}`),
+      sidebarChildToNode(
+        child,
+        roleId,
+        id,
+        childIndex,
+        `${index}-${childIndex}`,
+      ),
     ),
   };
 };
@@ -287,7 +293,9 @@ export const roleMenuTreeToSidebarMenus = (items = []) =>
 
       const children = [...(item.children || [])]
         .filter((child) => child?.is_visible !== false)
-        .sort((a, b) => Number(a?.sort_order ?? 0) - Number(b?.sort_order ?? 0));
+        .sort(
+          (a, b) => Number(a?.sort_order ?? 0) - Number(b?.sort_order ?? 0),
+        );
       const baseItem = {
         title: item.name || item.title || item.code || "Menu",
         icon: item.icon || "heroicons-outline:squares-2x2",
@@ -356,7 +364,10 @@ const findKnownNestedRouteAlias = (path = "", knownRoutes = new Set()) => {
   return "";
 };
 
-const hydrateOriginalRoutesFromCatalog = (items = [], menuRouteMap = new Map()) =>
+const hydrateOriginalRoutesFromCatalog = (
+  items = [],
+  menuRouteMap = new Map(),
+) =>
   (items || []).map((item) => {
     if (!item || typeof item !== "object") return item;
 
@@ -373,8 +384,13 @@ const hydrateOriginalRoutesFromCatalog = (items = [], menuRouteMap = new Map()) 
 
     return {
       ...item,
-      original_route: shouldUseCatalogRoute ? catalogRoute : item.original_route,
-      children: hydrateOriginalRoutesFromCatalog(item.children || [], menuRouteMap),
+      original_route: shouldUseCatalogRoute
+        ? catalogRoute
+        : item.original_route,
+      children: hydrateOriginalRoutesFromCatalog(
+        item.children || [],
+        menuRouteMap,
+      ),
     };
   });
 

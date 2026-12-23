@@ -1,3 +1,11 @@
-onlyBuiltDependencies:
-  - core-js
-  - protobufjs
+packages:
+  - '.'
+
+allowBuilds:
+  '@parcel/watcher': true
+  core-js: true
+  esbuild: true
+  protobufjs: true
+  re2: true
+  swiper: true
+  yarn: false

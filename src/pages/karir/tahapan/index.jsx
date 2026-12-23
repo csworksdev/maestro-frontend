@@ -1,29 +1,36 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import Swal from "sweetalert2";
+import { showLoadingToast, showToast } from "@/utils/showToast";
 import Button from "@/components/ui/Button";
 import Card from "@/components/ui/Card";
 import Icon from "@/components/ui/Icon";
 import Modal from "@/components/ui/Modal";
+import FilterSidebar from "@/components/ui/FilterSidebar";
 import Tooltip from "@/components/ui/Tooltip";
 import Table from "@/components/globals/table/table";
 import PaginationComponent from "@/components/globals/table/pagination";
+import Search from "@/components/globals/table/search";
 import SkeletionTable from "@/components/skeleton/Table";
 import CareerErrorState from "@/pages/karir/components/CareerErrorState";
 import getErrorMessage from "@/utils/careerErrorMessage";
+import { resolveProductionMediaUrl } from "@/utils/mediaUrl";
 import "./tahapan.css";
 import {
   addCareerStage,
+  deleteCareerApplicationAttachment,
   deleteCareerStage,
   editCareerStage,
   getBranches,
   getCareerApplications,
+  getCareerApplicationFormOptions,
   getCareerJobs,
   getCareerStages,
   getDepartments,
   processCareerApplicationStage,
   saveCareerApplicationStageCustomData,
+  uploadCareerApplicationAttachment,
 } from "@/axios/career/jobs";
 
 const emptyStageForm = {
@@ -42,7 +49,212 @@ const customFieldTypes = [
   { value: "text", label: "Teks" },
   { value: "date", label: "Tanggal" },
   { value: "time", label: "Jam" },
+  { value: "upload", label: "Upload" },
 ];
+
+const createCustomFieldTypeValue = (label) =>
+  String(label || "")
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "_")
+    .replace(/^_+|_+$/g, "");
+
+const MEDIA_BASE_URL = "https://media.maestroswim.com";
+const MAX_UPLOAD_BYTES = 900 * 1024;
+
+const getMediaUrl = (fileKey) => {
+  if (!fileKey) return "";
+  return resolveProductionMediaUrl(
+    /^https?:\/\//i.test(fileKey)
+      ? fileKey
+      : `${MEDIA_BASE_URL}/${String(fileKey).replace(/^\/+/, "")}`,
+  );
+};
+
+const normalizeStoredFile = (value) => {
+  if (!value) return { key: "", url: "" };
+
+  if (typeof value === "string") {
+    const text = value.trim();
+    if (!text || text === "[object Object]") return { key: "", url: "" };
+
+    if (text.startsWith("{") && text.endsWith("}")) {
+      try {
+        return normalizeStoredFile(JSON.parse(text));
+      } catch {
+        // Continue as a regular key when the value is not valid JSON.
+      }
+    }
+
+    if (/^https?:\/\//i.test(text)) {
+      const marker = "/career/";
+      const markerIndex = text.indexOf(marker);
+      return {
+        key: markerIndex >= 0 ? text.slice(markerIndex + 1) : "",
+        url: getMediaUrl(text),
+      };
+    }
+
+    return { key: text, url: getMediaUrl(text) };
+  }
+
+  if (typeof value === "object") {
+    if (value.data) {
+      const nested = normalizeStoredFile(value.data);
+      if (nested.key || nested.url) return nested;
+    }
+
+    const rawKey = value.key ?? value.file_key;
+    const rawUrl = value.url ?? value.file_url;
+    const nestedKey =
+      rawKey && typeof rawKey === "object" ? normalizeStoredFile(rawKey) : null;
+    const nestedUrl =
+      rawUrl && typeof rawUrl === "object" ? normalizeStoredFile(rawUrl) : null;
+    const key = nestedKey?.key || nestedUrl?.key || String(rawKey || "").trim();
+    const url = getMediaUrl(
+      nestedUrl?.url || nestedKey?.url || String(rawUrl || "").trim(),
+    );
+
+    const normalized = {
+      key: key === "[object Object]" ? "" : key,
+      url:
+        url && url !== "[object Object]"
+          ? url
+          : key && key !== "[object Object]"
+            ? getMediaUrl(key)
+            : "",
+    };
+
+    if (normalized.key || normalized.url) return normalized;
+
+    // Be tolerant of API serializers which wrap the file one level deeper.
+    for (const nestedValue of Object.values(value)) {
+      if (nestedValue === value) continue;
+      const nested = normalizeStoredFile(nestedValue);
+      if (nested.key || nested.url) return nested;
+    }
+
+    return normalized;
+  }
+
+  return { key: "", url: "" };
+};
+
+const normalizeStoredFileList = (value) => {
+  if (!value) return [];
+
+  let files = Array.isArray(value) ? value : [value];
+  if (typeof value === "string") {
+    const text = value.trim();
+    if (text.startsWith("[") && text.endsWith("]")) {
+      try {
+        const parsed = JSON.parse(text);
+        files = Array.isArray(parsed) ? parsed : [parsed];
+      } catch {
+        files = [value];
+      }
+    }
+  }
+
+  return files
+    .map((file) => normalizeStoredFile(file).url)
+    .filter(Boolean);
+};
+
+const normalizeCustomDataValue = (field, value) => {
+  if (field?.type !== "upload") {
+    return value == null ? "" : String(value);
+  }
+
+  const storedFile = normalizeStoredFile(value);
+  return storedFile.key || storedFile.url || "";
+};
+
+const hasCustomFieldValue = (value) => {
+  if (value && typeof value === "object") {
+    const file = normalizeStoredFile(value);
+    return Boolean(file.url || file.key);
+  }
+  return Boolean(String(value || "").trim());
+};
+
+const getCustomFieldDisplay = (value) => {
+  if (value && typeof value === "object") {
+    const { url } = normalizeStoredFile(value);
+    return { text: url, href: url };
+  }
+
+  const text = String(value || "");
+  return {
+    text,
+    href: /^https?:\/\//i.test(text) ? text : "",
+  };
+};
+
+const loadImageFile = (file) =>
+  new Promise((resolve, reject) => {
+    const objectUrl = URL.createObjectURL(file);
+    const image = new Image();
+    image.onload = () => {
+      URL.revokeObjectURL(objectUrl);
+      resolve(image);
+    };
+    image.onerror = () => {
+      URL.revokeObjectURL(objectUrl);
+      reject(new Error("Gambar tidak dapat dibaca."));
+    };
+    image.src = objectUrl;
+  });
+
+const canvasToBlob = (canvas, type, quality) =>
+  new Promise((resolve, reject) => {
+    canvas.toBlob(
+      (blob) =>
+        blob ? resolve(blob) : reject(new Error("Gambar gagal dikompresi.")),
+      type,
+      quality,
+    );
+  });
+
+const prepareUploadFile = async (file) => {
+  if (file.size <= MAX_UPLOAD_BYTES) return file;
+
+  if (!file.type.startsWith("image/")) {
+    const error = new Error("Ukuran file maksimal 900 KB.");
+    error.userMessage = true;
+    throw error;
+  }
+
+  const image = await loadImageFile(file);
+  const initialScale = Math.min(
+    1,
+    Math.sqrt(MAX_UPLOAD_BYTES / file.size) * 0.85,
+    2000 / Math.max(image.naturalWidth, image.naturalHeight),
+  );
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.max(1, Math.round(image.naturalWidth * initialScale));
+  canvas.height = Math.max(1, Math.round(image.naturalHeight * initialScale));
+  const context = canvas.getContext("2d");
+  context.drawImage(image, 0, 0, canvas.width, canvas.height);
+
+  let blob;
+  for (const quality of [0.82, 0.7, 0.58, 0.46]) {
+    blob = await canvasToBlob(canvas, "image/jpeg", quality);
+    if (blob.size <= MAX_UPLOAD_BYTES) break;
+  }
+
+  if (!blob || blob.size > MAX_UPLOAD_BYTES) {
+    const error = new Error("Gambar masih terlalu besar setelah dikompresi.");
+    error.userMessage = true;
+    throw error;
+  }
+
+  const baseName = file.name.replace(/\.[^.]+$/, "") || "attachment";
+  return new File([blob], `${baseName}.jpg`, {
+    type: "image/jpeg",
+    lastModified: Date.now(),
+  });
+};
 
 const createCustomFieldDraft = (field = {}) => ({
   _localId:
@@ -68,7 +280,10 @@ const normalizeCustomFields = (fields) =>
     .filter((field) => field.key && field.label);
 
 const getStageCustomValues = (stage) =>
-  stage?.custom_field_values || stage?.custom_fields_values || stage?.custom_data || {};
+  stage?.custom_field_values ||
+  stage?.custom_fields_values ||
+  stage?.custom_data ||
+  {};
 
 const getPaginatedResults = (payload) => {
   if (Array.isArray(payload)) {
@@ -76,17 +291,33 @@ const getPaginatedResults = (payload) => {
   }
 
   if (Array.isArray(payload?.results)) {
-    return { count: payload.count ?? payload.results.length, results: payload.results };
+    return {
+      count: payload.count ?? payload.results.length,
+      results: payload.results,
+    };
   }
 
   if (Array.isArray(payload?.data)) {
-    return { count: payload.count ?? payload.data.length, results: payload.data };
+    return {
+      count: payload.count ?? payload.data.length,
+      results: payload.data,
+    };
   }
 
   return { count: 0, results: [] };
 };
 
-const normalizeValue = (value) => String(value || "").trim().toLowerCase();
+const normalizeValue = (value) =>
+  String(value || "")
+    .trim()
+    .toLowerCase();
+
+const formatCustomDataLabel = (value) =>
+  String(value || "")
+    .replace(/[_-]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .replace(/\b\w/g, (character) => character.toUpperCase());
 
 const toBoolean = (value) =>
   value === true ||
@@ -118,11 +349,10 @@ const openNativePicker = (input) => {
 const normalizeDepartments = (payload) => {
   const { results } = getPaginatedResults(payload);
 
-  return results
-    .map((department) => ({
-      value: department.department_id,
-      label: department.name,
-    }));
+  return results.map((department) => ({
+    value: department.department_id,
+    label: department.name,
+  }));
 };
 
 const optionFromBranch = (branch) => ({
@@ -138,24 +368,26 @@ const optionFromJob = (job) => ({
       ? job.department.department_id || job.department.id
       : job.department,
   departmentName: job.department_name || job.department?.name,
+  branch:
+    job.branch_id ||
+    (typeof job.branch === "object"
+      ? job.branch.branch_id || job.branch.id
+      : job.branch),
+  branchName:
+    job.branch_name ||
+    (typeof job.branch === "object"
+      ? job.branch.name || job.branch.branch_name
+      : ""),
 });
+
+const formatJobWithBranch = (jobTitle, branchName) =>
+  [jobTitle, branchName]
+    .filter((value) => value && value !== "-")
+    .join(" - ") || "-";
 
 const normalizeOptions = (payload, mapper) => {
   const { results } = getPaginatedResults(payload);
   return results.map(mapper).filter((option) => option.value && option.label);
-};
-
-const mergeOptions = (baseOptions, dynamicOptions) => {
-  const seen = new Set();
-  return [...baseOptions, ...dynamicOptions].filter((option) => {
-    const key = normalizeValue(option.value);
-    if (!key || seen.has(key)) {
-      return false;
-    }
-
-    seen.add(key);
-    return true;
-  });
 };
 
 const optionFromDisplayFields = (items, valueKey, labelKey) => {
@@ -177,7 +409,32 @@ const optionFromDisplayFields = (items, valueKey, labelKey) => {
     });
 };
 
-const matchesOption = (selectedValue, currentValue, currentLabel, selectedLabel) => {
+const normalizeFormOptions = (options) => {
+  if (!Array.isArray(options)) return [];
+  const seen = new Set();
+  return options
+    .map((option) =>
+      typeof option === "string"
+        ? { value: option, label: option }
+        : {
+            value: option?.value ?? "",
+            label: option?.label ?? option?.value ?? "",
+          },
+    )
+    .filter((option) => {
+      const key = normalizeValue(option.value);
+      if (!key || !option.label || seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+};
+
+const matchesOption = (
+  selectedValue,
+  currentValue,
+  currentLabel,
+  selectedLabel,
+) => {
   if (!selectedValue) {
     return true;
   }
@@ -198,12 +455,15 @@ const matchesMultiOption = (selectedValues, currentValue) => {
     return true;
   }
 
-  return selectedValues.map(normalizeValue).includes(normalizeValue(currentValue));
+  return selectedValues
+    .map(normalizeValue)
+    .includes(normalizeValue(currentValue));
 };
 
 const normalizeStages = (payload) => {
   const { count, results } = getPaginatedResults(payload);
-  const mappedResults = results.map((stage) => ({
+  const mappedResults = results
+    .map((stage) => ({
       id: stage.stage_id,
       departmentId: stage.department,
       departmentName: stage.department_name || "-",
@@ -212,7 +472,8 @@ const normalizeStages = (payload) => {
       description: stage.description || "-",
       customFields: normalizeCustomFields(stage.custom_fields),
       raw: stage,
-    })).sort((a, b) => (a.stageOrder || 0) - (b.stageOrder || 0));
+    }))
+    .sort((a, b) => (a.stageOrder || 0) - (b.stageOrder || 0));
   return {
     count,
     results: mappedResults,
@@ -220,92 +481,20 @@ const normalizeStages = (payload) => {
 };
 
 const stageToneClass = {
-  green: "border-emerald-100 bg-emerald-50 text-emerald-600 dark:border-emerald-500/20 dark:bg-emerald-500/10 dark:text-emerald-300",
+  green:
+    "border-emerald-100 bg-emerald-50 text-emerald-600 dark:border-emerald-500/20 dark:bg-emerald-500/10 dark:text-emerald-300",
   blue: "border-sky-100 bg-sky-50 text-sky-600 dark:border-sky-500/20 dark:bg-sky-500/10 dark:text-sky-300",
   yellow: "border-warning-200 bg-warning-500/10 text-warning-600",
-  orange: "border-orange-200 bg-orange-500/10 text-orange-600 dark:border-orange-500/30 dark:bg-orange-500/10 dark:text-orange-300",
+  orange:
+    "border-orange-200 bg-orange-500/10 text-orange-600 dark:border-orange-500/30 dark:bg-orange-500/10 dark:text-orange-300",
   red: "border-danger-200 bg-danger-500/10 text-danger-600",
-  slate: "border-slate-200 bg-slate-100 text-slate-600 dark:border-slate-700 dark:bg-slate-700 dark:text-slate-200",
+  slate:
+    "border-slate-200 bg-slate-100 text-slate-600 dark:border-slate-700 dark:bg-slate-700 dark:text-slate-200",
   pink: "border-pink-100 bg-pink-50 text-pink-600 dark:border-pink-500/20 dark:bg-pink-500/10 dark:text-pink-300",
-  purple: "border-violet-100 bg-violet-50 text-violet-600 dark:border-violet-500/20 dark:bg-violet-500/10 dark:text-violet-300",
+  purple:
+    "border-violet-100 bg-violet-50 text-violet-600 dark:border-violet-500/20 dark:bg-violet-500/10 dark:text-violet-300",
   teal: "border-teal-100 bg-teal-50 text-teal-600 dark:border-teal-500/20 dark:bg-teal-500/10 dark:text-teal-300",
 };
-
-const genderOptions = [
-  { value: "male", label: "Laki-laki" },
-  { value: "female", label: "Perempuan" },
-];
-
-const maritalStatusOptions = [
-  { value: "single", label: "Belum Menikah" },
-  { value: "married", label: "Menikah" },
-  { value: "divorced", label: "Cerai" },
-  { value: "widowed", label: "Duda/Janda" },
-];
-
-const religionOptions = [
-  { value: "islam", label: "Islam" },
-  { value: "kristen", label: "Kristen" },
-  { value: "katolik", label: "Katolik" },
-  { value: "hindu", label: "Hindu" },
-  { value: "buddha", label: "Buddha" },
-  { value: "konghucu", label: "Konghucu" },
-];
-
-const educationLevelOptions = [
-  { value: "sma", label: "SMA" },
-  { value: "smk", label: "SMK" },
-  { value: "d1", label: "D1" },
-  { value: "d2", label: "D2" },
-  { value: "d3", label: "D3" },
-  { value: "d4", label: "D4" },
-  { value: "s1", label: "S1" },
-  { value: "s2", label: "S2" },
-  { value: "s3", label: "S3" },
-];
-
-const educationStatusOptions = [
-  { value: "student", label: "Mahasiswa" },
-  { value: "graduated", label: "Lulusan" },
-];
-
-const contractSystemOptions = [
-  { value: "fulltime", label: "Full Time" },
-  { value: "full_time", label: "Full Time" },
-  { value: "part_time", label: "Part Time" },
-  { value: "freelance", label: "Freelance" },
-  { value: "hybrid", label: "Hybrid" },
-  { value: "internship", label: "Internship" },
-];
-
-const applicationStatusOptions = [
-  { value: "pending", label: "Pending" },
-  { value: "in_progress", label: "Dalam Proses" },
-  { value: "accepted", label: "Lulus" },
-  { value: "rejected", label: "Tidak Lulus" },
-];
-
-const coachExperienceOptions = [
-  { value: "no_experience", label: "0 Tahun" },
-  { value: "less_than_1_year", label: "< 1 Tahun" },
-  { value: "1_year", label: "1 Tahun" },
-  { value: "2_years", label: "2 Tahun" },
-  { value: "more_than_3_years", label: "> 3 Tahun" },
-];
-
-const sourceOptions = [
-  { value: "instagram", label: "Instagram" },
-  { value: "linkedin", label: "LinkedIn" },
-  { value: "website", label: "Website" },
-  { value: "referral", label: "Referral" },
-  { value: "jobstreet", label: "Jobstreet" },
-  { value: "other", label: "Lainnya" },
-];
-
-const workingOptions = [
-  { value: "true", label: "Ya" },
-  { value: "false", label: "Tidak" },
-];
 
 const getStageTone = (status) => {
   const value = normalizeValue(status);
@@ -347,14 +536,24 @@ const getStageIcon = (status) => {
   return "heroicons-outline:minus-circle";
 };
 
-const genderTone = (gender) => {
-  const value = normalizeValue(gender);
+const genderTone = (...genderValues) => {
+  const values = genderValues
+    .map((gender) => normalizeValue(gender).replace(/[_-]+/g, " "))
+    .filter(Boolean);
 
-  if (value === "female" || value === "perempuan") {
+  if (
+    values.some((value) =>
+      ["female", "perempuan", "wanita", "woman", "women"].includes(value),
+    )
+  ) {
     return "pink";
   }
 
-  if (value === "male" || value === "laki-laki" || value === "laki laki") {
+  if (
+    values.some((value) =>
+      ["male", "laki laki", "pria", "lelaki", "man", "men"].includes(value),
+    )
+  ) {
     return "blue";
   }
 
@@ -396,14 +595,16 @@ const Badge = ({ children, tone = "slate", icon }) => (
   </span>
 );
 
-const FilterSelect = ({ label, value, options, onChange }) => (
-  <label className="block">
-    <span className="mb-2 block text-sm font-semibold text-slate-600 dark:text-slate-300">
+const FilterSelect = ({ label, value, options, onChange, onOpen }) => (
+  <label className="career-stages-filter-row">
+    <span className="career-stages-filter-label text-sm font-semibold text-slate-600 dark:text-slate-300">
       {label}
     </span>
     <select
       value={value}
       onChange={(event) => onChange(event.target.value)}
+      onPointerDown={onOpen}
+      onFocus={onOpen}
       className="h-12 w-full rounded-md border border-slate-200 bg-white px-4 text-sm font-medium text-slate-700 shadow-sm outline-none transition focus:border-primary-400 focus:ring-2 focus:ring-primary-500/20 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
     >
       {options.map((option) => (
@@ -415,30 +616,75 @@ const FilterSelect = ({ label, value, options, onChange }) => (
   </label>
 );
 
-const CheckboxGroup = ({ title, options, selectedValues, onChange }) => (
-  <div className="border-t border-slate-100 pt-4 dark:border-slate-700">
-    <h4 className="mb-3 text-xs font-bold uppercase text-slate-500 dark:text-slate-300">
+const CheckboxGroup = ({
+  id,
+  title,
+  options,
+  selectedValues,
+  onChange,
+  isOpen,
+  onToggle,
+}) => (
+  <div
+    className={`career-stages-filter-row ${
+      isOpen ? "career-stages-filter-row-open" : ""
+    }`}
+  >
+    <span className="career-stages-filter-label text-sm font-semibold text-slate-600 dark:text-slate-300">
       {title}
-    </h4>
-    <div className="space-y-3">
-      {options.map((option) => {
-        const checked = selectedValues.includes(option.value);
+    </span>
+    <div className="career-stages-multiselect min-w-0">
+      <button
+        type="button"
+        onClick={onToggle}
+        aria-expanded={isOpen}
+        aria-controls={`${id}-options`}
+        className="flex h-12 w-full items-center justify-between gap-3 rounded-md border border-slate-200 bg-white px-4 text-left text-sm font-medium text-slate-700 shadow-sm outline-none transition hover:border-primary-300 focus-visible:border-primary-400 focus-visible:ring-2 focus-visible:ring-primary-500/20 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+      >
+        <span className="truncate">
+          {selectedValues.length
+            ? `${selectedValues.length} dipilih`
+            : `Semua ${title.toLowerCase()}`}
+        </span>
+        <Icon
+          icon="heroicons-outline:chevron-down"
+          width={17}
+          className={`career-stages-multiselect-chevron flex-none ${
+            isOpen ? "rotate-180" : ""
+          }`}
+        />
+      </button>
+      {isOpen && (
+        <div
+          id={`${id}-options`}
+          className="career-stages-multiselect-options mt-2 max-h-60 w-full space-y-1 overflow-y-auto rounded-md border border-slate-200 bg-white p-2 shadow-md dark:border-slate-700 dark:bg-slate-900"
+        >
+          {options.length ? (
+            options.map((option) => {
+              const checked = selectedValues.includes(option.value);
 
-        return (
-          <label
-            key={option.value}
-            className="flex cursor-pointer items-center gap-3 text-sm font-semibold text-slate-500 dark:text-slate-300"
-          >
-            <input
-              type="checkbox"
-              checked={checked}
-              onChange={() => onChange(option.value)}
-              className="h-5 w-5 rounded border-slate-200 text-primary-500 focus:ring-primary-500 dark:border-slate-700"
-            />
-            <span>{option.label}</span>
-          </label>
-        );
-      })}
+              return (
+                <label
+                  key={option.value}
+                  className="flex cursor-pointer items-center gap-3 rounded px-2 py-2 text-sm font-semibold text-slate-500 hover:bg-slate-50 dark:text-slate-300 dark:hover:bg-slate-800"
+                >
+                  <input
+                    type="checkbox"
+                    checked={checked}
+                    onChange={() => onChange(option.value)}
+                    className="h-5 w-5 flex-none rounded border-slate-200 text-primary-500 focus:ring-primary-500 dark:border-slate-700"
+                  />
+                  <span>{option.label}</span>
+                </label>
+              );
+            })
+          ) : (
+            <p className="px-2 py-3 text-sm text-slate-400">
+              Belum ada pilihan.
+            </p>
+          )}
+        </div>
+      )}
     </div>
   </div>
 );
@@ -448,6 +694,8 @@ const ActionTooltipButton = ({
   icon,
   className,
   onClick,
+  disabled = false,
+  isLoading = false,
 }) => (
   <Tooltip
     content={tooltip}
@@ -458,10 +706,16 @@ const ActionTooltipButton = ({
     <button
       type="button"
       onClick={onClick}
-      className={`inline-flex h-9 w-9 items-center justify-center rounded-md border text-xs font-bold shadow-sm transition ${className}`}
+      disabled={disabled || isLoading}
+      className={`inline-flex h-9 w-9 items-center justify-center rounded-md border text-xs font-bold shadow-sm transition disabled:cursor-wait disabled:opacity-60 ${className}`}
       aria-label={tooltip}
+      aria-busy={isLoading}
     >
-      <Icon icon={icon} width={16} />
+      <Icon
+        icon={isLoading ? "heroicons-outline:arrow-path" : icon}
+        width={16}
+        className={isLoading ? "animate-spin" : ""}
+      />
     </button>
   </Tooltip>
 );
@@ -493,14 +747,29 @@ const matchesSearch = (search, application) => {
 };
 
 const isValidUrl = (value) => /^https?:\/\//i.test(String(value || ""));
+const DEFAULT_OPX_DEPARTMENT_NAME = "Operational & Coaching";
+
+export const findDefaultOpxDepartmentId = (departments = []) =>
+  departments.find(
+    (department) =>
+      normalizeValue(department?.label) ===
+      normalizeValue(DEFAULT_OPX_DEPARTMENT_NAME),
+  )?.value ?? "";
 
 const Tahapan = () => {
   const stageFormRef = useRef(null);
   const processFormRef = useRef(null);
+  const hasInitializedDepartmentRef = useRef(false);
   const navigate = useNavigate();
+  const location = useLocation();
   const queryClient = useQueryClient();
-  const [departmentId, setDepartmentId] = useState("");
-  const [activeStageId, setActiveStageId] = useState("");
+  const restoredTahapanState = location.state?.tahapanState;
+  const [departmentId, setDepartmentId] = useState(
+    restoredTahapanState?.departmentId || "",
+  );
+  const [activeStageId, setActiveStageId] = useState(
+    restoredTahapanState?.activeStageId || "",
+  );
   const [searchInput, setSearchInput] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
   const [jobFilter, setJobFilter] = useState("");
@@ -517,16 +786,21 @@ const Tahapan = () => {
   const [sourceFilter, setSourceFilter] = useState([]);
   const [pageIndex, setPageIndex] = useState(0);
   const [pageSize, setPageSize] = useState(10);
-  const [isAdvancedFiltersOpen, setIsAdvancedFiltersOpen] = useState(false);
+  const [isFilterOpen, setIsFilterOpen] = useState(false);
+  const [openFilterDropdown, setOpenFilterDropdown] = useState(null);
   const [isStageModalOpen, setIsStageModalOpen] = useState(false);
   const [editingStage, setEditingStage] = useState(null);
   const [stageForm, setStageForm] = useState(emptyStageForm);
+  const [newCustomFieldType, setNewCustomFieldType] = useState("");
+  const [createdCustomFieldTypes, setCreatedCustomFieldTypes] = useState([]);
   const [isProcessModalOpen, setIsProcessModalOpen] = useState(false);
   const [processingApplication, setProcessingApplication] = useState(null);
   const [processForm, setProcessForm] = useState(emptyProcessForm);
   const [isCustomDataModalOpen, setIsCustomDataModalOpen] = useState(false);
   const [customDataApplication, setCustomDataApplication] = useState(null);
   const [customDataDrafts, setCustomDataDrafts] = useState({});
+  const [customFileUploads, setCustomFileUploads] = useState({});
+  const [isSubmittingCustomData, setIsSubmittingCustomData] = useState(false);
 
   const resetToFirstPage = () => {
     setPageIndex(0);
@@ -566,6 +840,15 @@ const Tahapan = () => {
       });
       return normalizeOptions(res.data, optionFromBranch);
     },
+  });
+
+  const applicationFormOptionsQuery = useQuery({
+    queryKey: ["careerApplicationFormOptions"],
+    queryFn: async () => {
+      const res = await getCareerApplicationFormOptions();
+      return res?.data?.data ?? res?.data ?? {};
+    },
+    staleTime: 30 * 60 * 1000,
   });
 
   const stagesQuery = useQuery({
@@ -617,15 +900,21 @@ const Tahapan = () => {
         if (searchQuery) params.search = searchQuery;
         if (jobFilter) params.filter_job_id = jobFilter;
         if (branchFilter) params.filter_branch_id = branchFilter;
-        if (contractSystemFilter) params.filter_contract_system = contractSystemFilter;
+        if (contractSystemFilter)
+          params.filter_contract_system = contractSystemFilter;
         if (statusFilter) params.filter_status = statusFilter;
         if (workingFilter) params.filter_is_working = workingFilter;
         if (genderFilter.length) params.filter_gender = genderFilter.join(",");
-        if (maritalStatusFilter.length) params.filter_marital_status = maritalStatusFilter.join(",");
-        if (religionFilter.length) params.filter_religion = religionFilter.join(",");
-        if (educationLevelFilter.length) params.filter_education_level = educationLevelFilter.join(",");
-        if (educationStatusFilter.length) params.filter_education_status = educationStatusFilter.join(",");
-        if (coachExperienceFilter.length) params.filter_coach_experience = coachExperienceFilter.join(",");
+        if (maritalStatusFilter.length)
+          params.filter_marital_status = maritalStatusFilter.join(",");
+        if (religionFilter.length)
+          params.filter_religion = religionFilter.join(",");
+        if (educationLevelFilter.length)
+          params.filter_education_level = educationLevelFilter.join(",");
+        if (educationStatusFilter.length)
+          params.filter_education_status = educationStatusFilter.join(",");
+        if (coachExperienceFilter.length)
+          params.filter_coach_experience = coachExperienceFilter.join(",");
         if (sourceFilter.length) params.filter_source = sourceFilter.join(",");
 
         const res = await getCareerApplications(params);
@@ -648,6 +937,34 @@ const Tahapan = () => {
   const departmentOptions = departmentsQuery.data ?? [];
   const jobOptions = jobsOptionsQuery.data ?? [];
   const branchOptions = branchesQuery.data ?? [];
+  const defaultDepartmentId = findDefaultOpxDepartmentId(departmentOptions);
+
+  useEffect(() => {
+    if (departmentId) {
+      hasInitializedDepartmentRef.current = true;
+      return;
+    }
+
+    if (
+      hasInitializedDepartmentRef.current ||
+      departmentsQuery.isLoading ||
+      !departmentOptions.length
+    ) {
+      return;
+    }
+
+    hasInitializedDepartmentRef.current = true;
+    if (defaultDepartmentId) {
+      setDepartmentId(defaultDepartmentId);
+      setActiveStageId("");
+      setPageIndex(0);
+    }
+  }, [
+    defaultDepartmentId,
+    departmentId,
+    departmentOptions.length,
+    departmentsQuery.isLoading,
+  ]);
 
   const filteredJobOptions = useMemo(() => {
     if (!departmentId) {
@@ -655,7 +972,7 @@ const Tahapan = () => {
     }
 
     const selectedDepartmentOption = departmentOptions.find(
-      (option) => option.value === departmentId
+      (option) => option.value === departmentId,
     );
 
     return jobOptions.filter((job) =>
@@ -663,22 +980,46 @@ const Tahapan = () => {
         departmentId,
         job.department,
         job.departmentName,
-        selectedDepartmentOption?.label
-      )
+        selectedDepartmentOption?.label,
+      ),
     );
   }, [departmentId, departmentOptions, jobOptions]);
 
   const selectedDepartment = departmentOptions.find(
-    (department) => department.value === departmentId
+    (department) => department.value === departmentId,
   );
   const stages = stagesQuery.data?.results ?? [];
+  const availableCustomFieldTypes = useMemo(() => {
+    const options = [...customFieldTypes];
+    const knownValues = new Set(options.map((option) => option.value));
+    const discoveredTypes = [
+      ...stages.flatMap((stage) => stage.customFields || []),
+      ...createdCustomFieldTypes,
+    ];
+
+    discoveredTypes.forEach((item) => {
+      const value = String(item?.value ?? item?.type ?? "").trim();
+      if (!value || knownValues.has(value)) return;
+      knownValues.add(value);
+      options.push({
+        value,
+        label:
+          item?.value && item?.label
+            ? item.label
+            : formatCustomDataLabel(value),
+      });
+    });
+
+    return options;
+  }, [createdCustomFieldTypes, stages]);
   const activeStage = stages.find((stage) => stage.id === activeStageId);
   const normalizedActiveStageName = normalizeValue(activeStage?.name).replace(
     /[_-]+/g,
-    " "
+    " ",
   );
   const showDocumentColumn =
-    Number(activeStage?.stageOrder) === 1 || normalizedActiveStageName === "cek cv";
+    Number(activeStage?.stageOrder) === 1 ||
+    normalizedActiveStageName === "cek cv";
 
   useEffect(() => {
     if (!departmentId || !stages.length) {
@@ -713,29 +1054,49 @@ const Tahapan = () => {
         genderDisplay: application.gender_display || application.gender || "-",
         maritalStatus: application.marital_status,
         maritalStatusDisplay:
-          application.marital_status_display || application.marital_status || "-",
+          application.marital_status_display ||
+          application.marital_status ||
+          "-",
         religion: application.religion,
         religionDisplay:
           application.religion_display || application.religion || "-",
         educationLevel: application.education_level,
         educationLevelDisplay:
-          application.education_level_display || application.education_level || "-",
+          application.education_level_display ||
+          application.education_level ||
+          "-",
         educationStatus: application.education_status,
         educationStatusDisplay:
-          application.education_status_display || application.education_status || "-",
+          application.education_status_display ||
+          application.education_status ||
+          "-",
         contractSystem: application.contract_system,
         contractSystemDisplay:
-          application.contract_system_display || application.contract_system || "-",
+          application.contract_system_display ||
+          application.contract_system ||
+          "-",
         coachExperience: application.coach_experience,
         coachExperienceDisplay:
-          application.coach_experience_display || application.coach_experience || "-",
+          application.coach_experience_display ||
+          application.coach_experience ||
+          "-",
         source: application.source,
         sourceDisplay: application.source_display || application.source || "-",
         isWorking: toBoolean(application.is_working),
-        uploadCv: application.upload_cv,
-        uploadSertificates: Array.isArray(application.upload_sertificates)
-          ? application.upload_sertificates
-          : [],
+        uploadCv: normalizeStoredFile(
+          application.upload_cv ??
+            application.cv ??
+            application.cv_url ??
+            application.resume ??
+            application.resume_url ??
+            application.documents?.cv,
+        ).url,
+        uploadSertificates: normalizeStoredFileList(
+          application.upload_sertificates ??
+            application.upload_certificates ??
+            application.certificates ??
+            application.documents?.certificates,
+        ),
         applicationStatus: application.status,
         applicationStatusDisplay:
           application.status_display || application.status || "-",
@@ -754,7 +1115,7 @@ const Tahapan = () => {
   const applicantsByStage = useMemo(() => {
     const selectedJob = jobOptions.find((option) => option.value === jobFilter);
     const selectedBranch = branchOptions.find(
-      (option) => option.value === branchFilter
+      (option) => option.value === branchFilter,
     );
 
     const filteredResults = mappedApplications.filter((application) => {
@@ -767,38 +1128,48 @@ const Tahapan = () => {
           jobFilter,
           application.jobId,
           application.jobTitle,
-          selectedJob?.label
+          selectedJob?.label,
         ) &&
         matchesOption(
           branchFilter,
           application.branchId,
           application.branchName,
-          selectedBranch?.label
+          selectedBranch?.label,
         ) &&
         matchesOption(
           contractSystemFilter,
           application.contractSystem,
           application.contractSystemDisplay,
-          contractSystemOptions.find((option) => option.value === contractSystemFilter)?.label
+          undefined,
         ) &&
         matchesOption(
           statusFilter,
           application.applicationStatus,
           application.applicationStatusDisplay,
-          applicationStatusOptions.find((option) => option.value === statusFilter)?.label
+          undefined,
         ) &&
         matchesOption(
           workingFilter,
           application.isWorking,
-          application.isWorking === true ? "Ya" : application.isWorking === false ? "Tidak" : "",
-          workingOptions.find((option) => option.value === workingFilter)?.label
+          application.isWorking === true
+            ? "Ya"
+            : application.isWorking === false
+              ? "Tidak"
+              : "",
+          undefined,
         ) &&
         matchesMultiOption(genderFilter, application.gender) &&
         matchesMultiOption(maritalStatusFilter, application.maritalStatus) &&
         matchesMultiOption(religionFilter, application.religion) &&
         matchesMultiOption(educationLevelFilter, application.educationLevel) &&
-        matchesMultiOption(educationStatusFilter, application.educationStatus) &&
-        matchesMultiOption(coachExperienceFilter, application.coachExperience) &&
+        matchesMultiOption(
+          educationStatusFilter,
+          application.educationStatus,
+        ) &&
+        matchesMultiOption(
+          coachExperienceFilter,
+          application.coachExperience,
+        ) &&
         matchesMultiOption(sourceFilter, application.source)
       );
     });
@@ -843,32 +1214,64 @@ const Tahapan = () => {
     return counts;
   }, [mappedApplications]);
 
-  const dynamicOptions = useMemo(
-    () => ({
-      contractSystems: optionFromDisplayFields(
-        mappedApplications,
-        "contractSystem",
-        "contractSystemDisplay"
-      ),
-      statuses: optionFromDisplayFields(
+  const applicationStatusOptions = useMemo(
+    () =>
+      optionFromDisplayFields(
         mappedApplications,
         "applicationStatus",
-        "applicationStatusDisplay"
+        "applicationStatusDisplay",
       ),
-      coachExperiences: optionFromDisplayFields(
-        mappedApplications,
-        "coachExperience",
-        "coachExperienceDisplay"
-      ),
-      sources: optionFromDisplayFields(mappedApplications, "source", "sourceDisplay"),
-    }),
-    [mappedApplications]
+    [mappedApplications],
   );
+
+  const formFilterOptions = useMemo(() => {
+    const options = applicationFormOptionsQuery.data ?? {};
+    const withFallback = (formKey, valueKey, labelKey) => {
+      const formValues = normalizeFormOptions(options[formKey]);
+      return formValues.length
+        ? formValues
+        : optionFromDisplayFields(mappedApplications, valueKey, labelKey);
+    };
+
+    return {
+      genders: withFallback("gender", "gender", "genderDisplay"),
+      maritalStatuses: withFallback(
+        "marital_status",
+        "maritalStatus",
+        "maritalStatusDisplay",
+      ),
+      religions: withFallback("religion", "religion", "religionDisplay"),
+      educationLevels: withFallback(
+        "education_level",
+        "educationLevel",
+        "educationLevelDisplay",
+      ),
+      educationStatuses: withFallback(
+        "education_status",
+        "educationStatus",
+        "educationStatusDisplay",
+      ),
+      contractSystems: withFallback(
+        "contract_system",
+        "contractSystem",
+        "contractSystemDisplay",
+      ),
+      coachExperiences: withFallback(
+        "coach_experience",
+        "coachExperience",
+        "coachExperienceDisplay",
+      ),
+      sources: withFallback("job_source", "source", "sourceDisplay"),
+      working: [
+        { value: "true", label: "Ya" },
+        { value: "false", label: "Tidak" },
+      ],
+    };
+  }, [applicationFormOptionsQuery.data, mappedApplications]);
 
   const activeFilterCount = [
     departmentId,
     jobFilter,
-    branchFilter,
     contractSystemFilter,
     statusFilter,
     workingFilter,
@@ -881,22 +1284,38 @@ const Tahapan = () => {
     ...sourceFilter,
   ].filter(Boolean).length;
 
+  const combinedJobOptions = filteredJobOptions.map((job) => ({
+    ...job,
+    label: formatJobWithBranch(
+      job.label,
+      job.branchName ||
+        branchOptions.find(
+          (branch) => String(branch.value) === String(job.branch),
+        )?.label,
+    ),
+  }));
+
   const selectOptions = {
-    departments: [{ value: "", label: "Pilih department" }, ...departmentOptions],
-    jobs: [{ value: "", label: "Semua loker" }, ...filteredJobOptions],
-    branches: [{ value: "", label: "Semua cabang" }, ...branchOptions],
+    departments: [
+      { value: "", label: "Pilih department" },
+      ...departmentOptions,
+    ],
+    jobs: [{ value: "", label: "Semua loker" }, ...combinedJobOptions],
     contractSystems: [
       { value: "", label: "Semua status" },
-      ...mergeOptions(contractSystemOptions, dynamicOptions.contractSystems),
+      ...formFilterOptions.contractSystems,
     ],
     statuses: [
       { value: "", label: "Semua status" },
-      ...mergeOptions(applicationStatusOptions, dynamicOptions.statuses),
+      ...applicationStatusOptions,
     ],
-    working: [{ value: "", label: "Semua kondisi" }, ...workingOptions],
+    working: [{ value: "", label: "Semua kondisi" }, ...formFilterOptions.working],
   };
 
-  const pageCount = Math.max(1, Math.ceil((applicantsByStage.count || 0) / pageSize));
+  const pageCount = Math.max(
+    1,
+    Math.ceil((applicantsByStage.count || 0) / pageSize),
+  );
   const safePageIndex = Math.min(pageIndex, pageCount - 1);
   const pagedApplicants = useMemo(() => {
     const start = safePageIndex * pageSize;
@@ -907,26 +1326,31 @@ const Tahapan = () => {
     };
   }, [applicantsByStage, pageSize, safePageIndex]);
 
-  const invalidatePipeline = () => {
-    queryClient.invalidateQueries({ queryKey: ["careerApplications"] });
-    queryClient.invalidateQueries({ queryKey: ["careerApplication"] });
-  };
+  const invalidatePipeline = () =>
+    Promise.all([
+      queryClient.invalidateQueries({ queryKey: ["careerApplications"] }),
+      queryClient.invalidateQueries({ queryKey: ["careerApplication"] }),
+    ]);
 
-  const invalidateStages = () => {
-    queryClient.invalidateQueries({ queryKey: ["careerStages"] });
-  };
+  const invalidateStages = () =>
+    Promise.all([
+      queryClient.invalidateQueries({ queryKey: ["careerStages"] }),
+      queryClient.invalidateQueries({ queryKey: ["careerStageDefinitions"] }),
+    ]);
 
   const handleDepartmentChange = (value) => {
     setDepartmentId(value);
     setActiveStageId("");
     setJobFilter("");
+    setBranchFilter("");
     setSearchInput("");
     setSearchQuery("");
     resetToFirstPage();
   };
 
-  const handleSearch = () => {
-    setSearchQuery(searchInput);
+  const handleSearch = (value = searchInput) => {
+    setSearchInput(value);
+    setSearchQuery(value);
     resetToFirstPage();
   };
 
@@ -935,17 +1359,27 @@ const Tahapan = () => {
     resetToFirstPage();
   };
 
+  const handleJobChange = (value) => {
+    const selectedJob = jobOptions.find(
+      (option) => String(option.value) === String(value),
+    );
+
+    setJobFilter(value);
+    setBranchFilter(value ? selectedJob?.branch || "" : "");
+    resetToFirstPage();
+  };
+
   const toggleMultiFilter = (setter) => (value) => {
     setter((current) =>
       current.includes(value)
         ? current.filter((item) => item !== value)
-        : [...current, value]
+        : [...current, value],
     );
     resetToFirstPage();
   };
 
   const handleResetFilter = () => {
-    setDepartmentId("");
+    setDepartmentId(defaultDepartmentId);
     setActiveStageId("");
     setSearchInput("");
     setSearchQuery("");
@@ -961,18 +1395,32 @@ const Tahapan = () => {
     setEducationStatusFilter([]);
     setCoachExperienceFilter([]);
     setSourceFilter([]);
+    setOpenFilterDropdown(null);
     resetToFirstPage();
+  };
+
+  const closeMultiFilterDropdown = () => setOpenFilterDropdown(null);
+
+  const toggleFilterDropdown = (dropdownId) => {
+    setOpenFilterDropdown((current) =>
+      current === dropdownId ? null : dropdownId,
+    );
   };
 
   const closeStageModal = () => {
     setIsStageModalOpen(false);
     setEditingStage(null);
     setStageForm(emptyStageForm);
+    setNewCustomFieldType("");
   };
 
   const openCreateStageModal = () => {
     if (!departmentId) {
-      Swal.fire("Pilih department", "Pilih department terlebih dahulu.", "info");
+      showToast(
+        "Pilih department",
+        "Pilih department terlebih dahulu.",
+        "info",
+      );
       return;
     }
 
@@ -987,7 +1435,7 @@ const Tahapan = () => {
 
   const openEditStageModal = (stage) => {
     if (!stage) {
-      Swal.fire("Pilih tahapan", "Pilih tahapan yang ingin diedit.", "info");
+      showToast("Pilih tahapan", "Pilih tahapan yang ingin diedit.", "info");
       return;
     }
 
@@ -1003,7 +1451,7 @@ const Tahapan = () => {
 
   const handleDeleteStage = (stage) => {
     if (!stage) {
-      Swal.fire("Pilih tahapan", "Pilih tahapan yang ingin dihapus.", "info");
+      showToast("Pilih tahapan", "Pilih tahapan yang ingin dihapus.", "info");
       return;
     }
 
@@ -1025,48 +1473,52 @@ const Tahapan = () => {
 
   const addStageMutation = useMutation({
     mutationFn: (data) => addCareerStage(departmentId, data),
-    onSuccess: () => {
+    onSuccess: async () => {
+      await invalidateStages();
       closeStageModal();
-      invalidateStages();
-      Swal.fire("Berhasil", "Tahapan berhasil ditambahkan.", "success");
+      showToast("Berhasil", "Tahapan berhasil ditambahkan.", "success");
     },
     onError: (error) => {
-      Swal.fire(
+      showToast(
         "Gagal",
         getErrorMessage(error, "Tahapan gagal ditambahkan."),
-        "error"
+        "error",
       );
     },
   });
 
   const editStageMutation = useMutation({
-    mutationFn: ({ stageId, data }) => editCareerStage(departmentId, stageId, data),
-    onSuccess: () => {
+    mutationFn: ({ stageId, data }) =>
+      editCareerStage(departmentId, stageId, data),
+    onSuccess: async () => {
+      await invalidateStages();
       closeStageModal();
-      invalidateStages();
-      Swal.fire("Berhasil", "Tahapan berhasil diperbarui.", "success");
+      showToast("Berhasil", "Tahapan berhasil diperbarui.", "success");
     },
     onError: (error) => {
-      Swal.fire(
+      showToast(
         "Gagal",
         getErrorMessage(error, "Tahapan gagal diperbarui."),
-        "error"
+        "error",
       );
     },
   });
 
   const deleteStageMutation = useMutation({
     mutationFn: (stageId) => deleteCareerStage(departmentId, stageId),
-    onSuccess: () => {
+    onMutate: () => {
+      showLoadingToast("Menghapus tahapan...", "Mohon tunggu hingga data selesai diperbarui.");
+    },
+    onSuccess: async () => {
       setActiveStageId("");
-      invalidateStages();
-      Swal.fire("Berhasil", "Tahapan berhasil dihapus.", "success");
+      await invalidateStages();
+      showToast("Berhasil", "Tahapan berhasil dihapus.", "success");
     },
     onError: (error) => {
-      Swal.fire(
+      showToast(
         "Gagal",
         getErrorMessage(error, "Tahapan gagal dihapus."),
-        "error"
+        "error",
       );
     },
   });
@@ -1079,23 +1531,23 @@ const Tahapan = () => {
           action === "reject"
             ? "failed"
             : action === "skip"
-            ? "skipped"
-            : "passed",
+              ? "skipped"
+              : "passed",
         notes: notes.trim(),
       };
 
       return processCareerApplicationStage(application.id, payload);
     },
-    onSuccess: () => {
+    onSuccess: async () => {
+      await invalidatePipeline();
       closeProcessModal();
-      invalidatePipeline();
-      Swal.fire("Berhasil", "Tahapan pelamar berhasil diproses.", "success");
+      showToast("Berhasil", "Tahapan pelamar berhasil diproses.", "success");
     },
     onError: (error) => {
-      Swal.fire(
+      showToast(
         "Gagal",
         getErrorMessage(error, "Tahapan pelamar gagal diproses."),
-        "error"
+        "error",
       );
     },
   });
@@ -1103,7 +1555,7 @@ const Tahapan = () => {
   const customDataMutation = useMutation({
     mutationFn: ({ applicationId, stageId, customData }) =>
       saveCareerApplicationStageCustomData(applicationId, stageId, customData),
-    onSuccess: (_, variables) => {
+    onSuccess: async (_, variables) => {
       setCustomDataDrafts((current) => {
         const next = { ...current };
         variables.draftKeys?.forEach((draftKey) => {
@@ -1111,15 +1563,9 @@ const Tahapan = () => {
         });
         return next;
       });
+      await invalidatePipeline();
       closeCustomDataModal();
-      invalidatePipeline();
-    },
-    onError: (error) => {
-      Swal.fire(
-        "Gagal",
-        getErrorMessage(error, "Data tahapan gagal disimpan."),
-        "error"
-      );
+      showToast("Berhasil", "Data tahapan berhasil disimpan.", "success");
     },
   });
 
@@ -1134,6 +1580,7 @@ const Tahapan = () => {
   const closeCustomDataModal = () => {
     setIsCustomDataModalOpen(false);
     setCustomDataApplication(null);
+    setCustomFileUploads({});
   };
 
   const handleCustomDataChange = (application, field, value) => {
@@ -1141,7 +1588,111 @@ const Tahapan = () => {
     setCustomDataDrafts((current) => ({ ...current, [draftKey]: value }));
   };
 
-  const handleSubmitCustomData = () => {
+  const handleCustomFileSelect = async (application, field, file) => {
+    if (!file) return;
+
+    const draftKey = getCustomDataDraftKey(application.id, field.key);
+    setCustomFileUploads((current) => ({
+      ...current,
+      [draftKey]: { isPreparing: true, fileName: file.name, error: "" },
+    }));
+
+    try {
+      const preparedFile = await prepareUploadFile(file);
+      setCustomFileUploads((current) => ({
+        ...current,
+        [draftKey]: {
+          isPreparing: false,
+          pendingFile: preparedFile,
+          fileName: preparedFile.name,
+          error: "",
+        },
+      }));
+    } catch (error) {
+      setCustomFileUploads((current) => ({
+        ...current,
+        [draftKey]: {
+          isPreparing: false,
+          fileName: file.name,
+          error: error?.userMessage
+            ? error.message
+            : error?.response?.status === 413
+              ? "Ukuran file terlalu besar. Maksimal 900 KB."
+              : getErrorMessage(error, "File gagal diupload."),
+        },
+      }));
+    }
+  };
+
+  const handleCustomFileDelete = async (application, field, fieldValue) => {
+    const draftKey = getCustomDataDraftKey(application.id, field.key);
+    const uploadState = customFileUploads[draftKey] || {};
+
+    const confirmation = await Swal.fire({
+      title: "Hapus file?",
+      text: uploadState.pendingFile
+        ? "File yang sudah dipilih akan dibatalkan."
+        : "File akan dihapus dari penyimpanan dan tidak dapat dikembalikan.",
+      icon: "warning",
+      showCancelButton: true,
+      confirmButtonText: "Ya, hapus",
+      cancelButtonText: "Batal",
+      confirmButtonColor: "#ef4444",
+      reverseButtons: true,
+      customClass: {
+        container: "career-stage-delete-confirmation",
+      },
+    });
+
+    if (!confirmation.isConfirmed) return;
+
+    if (uploadState.pendingFile) {
+      setCustomFileUploads((current) => {
+        const next = { ...current };
+        delete next[draftKey];
+        return next;
+      });
+      return;
+    }
+
+    const fileKey = normalizeStoredFile(fieldValue).key;
+    if (!fileKey) return;
+
+    setCustomFileUploads((current) => ({
+      ...current,
+      [draftKey]: { ...uploadState, isDeleting: true, error: "" },
+    }));
+
+    try {
+      await deleteCareerApplicationAttachment(fileKey);
+      await saveCareerApplicationStageCustomData(
+        application.id,
+        activeStageId,
+        {
+          ...(application.customFieldValues || {}),
+          [field.key]: "",
+        },
+      );
+      handleCustomDataChange(application, field, "");
+      await invalidatePipeline();
+      setCustomFileUploads((current) => {
+        const next = { ...current };
+        delete next[draftKey];
+        return next;
+      });
+    } catch (error) {
+      setCustomFileUploads((current) => ({
+        ...current,
+        [draftKey]: {
+          ...uploadState,
+          isDeleting: false,
+          error: getErrorMessage(error, "File gagal dihapus."),
+        },
+      }));
+    }
+  };
+
+  const handleSubmitCustomData = async () => {
     if (!customDataApplication || !activeStage) {
       return;
     }
@@ -1149,29 +1700,101 @@ const Tahapan = () => {
     const customData = { ...(customDataApplication.customFieldValues || {}) };
     const draftKeys = [];
 
-    for (const field of activeStage.customFields || []) {
-      const draftKey = getCustomDataDraftKey(customDataApplication.id, field.key);
-      const hasDraft = Object.prototype.hasOwnProperty.call(
-        customDataDrafts,
-        draftKey
+    if (
+      Object.values(customFileUploads).some((upload) => upload?.isPreparing)
+    ) {
+      showToast(
+        "File sedang diproses",
+        "Tunggu sebentar lalu coba kembali.",
+        "info",
       );
-      const value = hasDraft ? customDataDrafts[draftKey] : customData[field.key] || "";
-
-      if (field.required && !String(value).trim()) {
-        Swal.fire("Lengkapi data", `${field.label} wajib diisi.`, "info");
-        return;
-      }
-
-      customData[field.key] = value;
-      draftKeys.push(draftKey);
+      return;
     }
 
-    customDataMutation.mutate({
-      applicationId: customDataApplication.id,
-      stageId: activeStageId,
-      customData,
-      draftKeys,
-    });
+    for (const field of activeStage.customFields || []) {
+      if (!field.required) continue;
+      const draftKey = getCustomDataDraftKey(
+        customDataApplication.id,
+        field.key,
+      );
+      const hasDraft = Object.prototype.hasOwnProperty.call(
+        customDataDrafts,
+        draftKey,
+      );
+      const value = hasDraft
+        ? customDataDrafts[draftKey]
+        : customData[field.key] || "";
+      const pendingFile = customFileUploads[draftKey]?.pendingFile;
+      const hasValue = pendingFile || hasCustomFieldValue(value);
+
+      if (!hasValue) {
+        showToast("Lengkapi data", `${field.label} wajib diisi.`, "info");
+        return;
+      }
+    }
+
+    setIsSubmittingCustomData(true);
+    const uploadedFileKeys = [];
+    try {
+      for (const field of activeStage.customFields || []) {
+        const draftKey = getCustomDataDraftKey(
+          customDataApplication.id,
+          field.key,
+        );
+        const hasDraft = Object.prototype.hasOwnProperty.call(
+          customDataDrafts,
+          draftKey,
+        );
+        let value = hasDraft
+          ? customDataDrafts[draftKey]
+          : customData[field.key] || "";
+        const pendingFile = customFileUploads[draftKey]?.pendingFile;
+
+        if (field.type === "upload" && pendingFile) {
+          const response = await uploadCareerApplicationAttachment(pendingFile);
+          const uploadData = response?.data?.data || response?.data || {};
+          if (!uploadData.file_key) {
+            throw new Error("Response upload tidak memiliki file_key.");
+          }
+          value = uploadData.file_key;
+          uploadedFileKeys.push(uploadData.file_key);
+        }
+
+        value = normalizeCustomDataValue(field, value);
+
+        const hasValue = hasCustomFieldValue(value);
+        if (field.required && !hasValue) {
+          showToast("Lengkapi data", `${field.label} wajib diisi.`, "info");
+          return;
+        }
+
+        customData[field.key] = value;
+        draftKeys.push(draftKey);
+      }
+
+      await customDataMutation.mutateAsync({
+        applicationId: customDataApplication.id,
+        stageId: activeStageId,
+        customData,
+        draftKeys,
+      });
+    } catch (error) {
+      await Promise.allSettled(
+        uploadedFileKeys.map((fileKey) =>
+          deleteCareerApplicationAttachment(fileKey),
+        ),
+      );
+      const message =
+        error?.response?.status === 413
+          ? "Ukuran file terlalu besar. Maksimal 900 KB."
+          : getErrorMessage(
+              error,
+              "File gagal diupload atau data gagal disimpan.",
+            );
+      showToast("Gagal", message, "error");
+    } finally {
+      setIsSubmittingCustomData(false);
+    }
   };
 
   const isStageMutating =
@@ -1194,7 +1817,7 @@ const Tahapan = () => {
     setStageForm((current) => ({
       ...current,
       custom_fields: current.custom_fields.map((field, itemIndex) =>
-        itemIndex === index ? { ...field, ...updates } : field
+        itemIndex === index ? { ...field, ...updates } : field,
       ),
     }));
   };
@@ -1203,9 +1826,51 @@ const Tahapan = () => {
     setStageForm((current) => ({
       ...current,
       custom_fields: current.custom_fields.filter(
-        (_, itemIndex) => itemIndex !== index
+        (_, itemIndex) => itemIndex !== index,
       ),
     }));
+  };
+
+  const handleCreateCustomFieldType = () => {
+    const label = newCustomFieldType.trim();
+    const value = createCustomFieldTypeValue(label);
+
+    if (!label || !value) {
+      showToast("Nama tipe belum valid", "Masukkan nama tipe baru.", "info");
+      return;
+    }
+
+    const existingType = availableCustomFieldTypes.find(
+      (option) => normalizeValue(option.value) === normalizeValue(value),
+    );
+    if (existingType) {
+      showToast(
+        "Tipe sudah tersedia",
+        `${existingType.label} sudah ada di dalam dropdown.`,
+        "info",
+      );
+      return;
+    }
+
+    setCreatedCustomFieldTypes((current) => [...current, { value, label }]);
+    setStageForm((current) => {
+      if (!current.custom_fields.length) {
+        return {
+          ...current,
+          custom_fields: [createCustomFieldDraft({ type: value })],
+        };
+      }
+
+      return {
+        ...current,
+        custom_fields: current.custom_fields.map((field, index) =>
+          index === current.custom_fields.length - 1
+            ? { ...field, type: value }
+            : field,
+        ),
+      };
+    });
+    setNewCustomFieldType("");
   };
 
   const handleSubmitStage = (event) => {
@@ -1254,157 +1919,194 @@ const Tahapan = () => {
     });
   };
 
-  const columns = useMemo(
-    () => {
-      const customFields = activeStage?.customFields || [];
-      const customDataColumn = customFields.length
-        ? [
-            {
-              Header: "Data Tahapan",
-              accessor: "customFieldValues",
-              width: 290,
-              Cell: ({ row }) => {
-                const filledFieldCount = customFields.filter((field) =>
-                  String(row.original.customFieldValues?.[field.key] || "").trim()
-                ).length;
-                const hasCustomData = filledFieldCount > 0;
-                const savedFields = customFields.filter((field) =>
-                  String(row.original.customFieldValues?.[field.key] || "").trim()
-                );
+  const columns = useMemo(() => {
+    const customFields = activeStage?.customFields || [];
+    const customDataColumn = customFields.length
+      ? [
+          {
+            Header: "Data Tahapan",
+            accessor: "customFieldValues",
+            width: 290,
+            Cell: ({ row }) => {
+              const isSavingRow =
+                customDataMutation.isPending &&
+                customDataMutation.variables?.applicationId ===
+                  row.original.id;
+              const filledFieldCount = customFields.filter((field) =>
+                hasCustomFieldValue(
+                  row.original.customFieldValues?.[field.key],
+                ),
+              ).length;
+              const hasCustomData = filledFieldCount > 0;
+              const savedFields = customFields.filter((field) =>
+                hasCustomFieldValue(
+                  row.original.customFieldValues?.[field.key],
+                ),
+              );
 
-                return (
-                  <div className="flex min-w-0 flex-col items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => openCustomDataModal(row.original)}
-                      title={hasCustomData ? "Edit data tahapan" : "Isi data tahapan"}
-                      aria-label={hasCustomData ? "Edit data tahapan" : "Isi data tahapan"}
-                      className={`inline-flex min-h-10 items-center justify-center gap-2 rounded-md border px-3 py-1.5 text-left transition focus:outline-none focus:ring-2 focus:ring-primary-500/20 ${
-                        hasCustomData
-                          ? "border-success-200 bg-success-50 text-success-700 hover:border-success-300 hover:bg-success-100 dark:border-success-500/30 dark:bg-success-500/10 dark:text-success-300 dark:hover:bg-success-500/20"
-                          : "border-primary-200 bg-primary-50 text-primary-700 hover:border-primary-300 hover:bg-primary-100 dark:border-primary-500/30 dark:bg-primary-500/10 dark:text-primary-300 dark:hover:bg-primary-500/20"
-                      }`}
+              return (
+                <div className="flex min-w-0 flex-col items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => openCustomDataModal(row.original)}
+                    disabled={isSavingRow}
+                    title={
+                      hasCustomData ? "Edit data tahapan" : "Isi data tahapan"
+                    }
+                    aria-label={
+                      hasCustomData ? "Edit data tahapan" : "Isi data tahapan"
+                    }
+                    className={`inline-flex min-h-10 items-center justify-center gap-2 rounded-md border px-3 py-1.5 text-left transition focus:outline-none focus:ring-2 focus:ring-primary-500/20 disabled:cursor-wait disabled:opacity-70 ${
+                      hasCustomData
+                        ? "border-success-200 bg-success-50 text-success-700 hover:border-success-300 hover:bg-success-100 dark:border-success-500/30 dark:bg-success-500/10 dark:text-success-300 dark:hover:bg-success-500/20"
+                        : "border-primary-200 bg-primary-50 text-primary-700 hover:border-primary-300 hover:bg-primary-100 dark:border-primary-500/30 dark:bg-primary-500/10 dark:text-primary-300 dark:hover:bg-primary-500/20"
+                    }`}
+                  >
+                    <Icon
+                      icon={
+                        isSavingRow
+                          ? "heroicons-outline:arrow-path"
+                          : hasCustomData
+                          ? "heroicons-outline:pencil-alt"
+                          : "heroicons-outline:plus"
+                      }
+                      width={15}
+                      className={isSavingRow ? "animate-spin" : ""}
+                    />
+                    <span>
+                      <span className="block text-xs font-bold">
+                        {isSavingRow
+                          ? "Menyimpan..."
+                          : hasCustomData
+                            ? "Edit Data"
+                            : "Isi Data"}
+                      </span>
+                      <span className="block text-[10px] font-semibold opacity-70">
+                        {hasCustomData
+                          ? `${filledFieldCount}/${customFields.length} field terisi`
+                          : "Belum diisi"}
+                      </span>
+                    </span>
+                  </button>
+                  {isSavingRow ? (
+                    <div
+                      className="flex w-full min-w-0 items-center justify-center gap-2 rounded-md bg-primary-50 px-3 py-3 text-xs font-semibold text-primary-600 dark:bg-primary-500/10 dark:text-primary-300"
+                      role="status"
                     >
                       <Icon
-                        icon={hasCustomData ? "heroicons-outline:pencil-alt" : "heroicons-outline:plus"}
-                        width={15}
+                        icon="heroicons-outline:arrow-path"
+                        width={16}
+                        className="animate-spin"
                       />
-                      <span>
-                        <span className="block text-xs font-bold">
-                          {hasCustomData ? "Edit Data" : "Isi Data"}
-                        </span>
-                        <span className="block text-[10px] font-semibold opacity-70">
-                          {hasCustomData
-                            ? `${filledFieldCount}/${customFields.length} field terisi`
-                            : "Belum diisi"}
-                        </span>
-                      </span>
-                    </button>
-                    {savedFields.length ? (
-                      <div className="w-full min-w-0 space-y-1 rounded-md bg-slate-50 px-2.5 py-2 text-left dark:bg-slate-800/70">
-                        {savedFields.map((field) => {
-                          const value = String(
-                            row.original.customFieldValues[field.key]
-                          );
-                          const isLink = /^https?:\/\//i.test(value);
+                      Memperbarui hasil data...
+                    </div>
+                  ) : savedFields.length ? (
+                    <div className="w-full min-w-0 space-y-2 rounded-md bg-slate-50 px-2.5 py-2 text-center dark:bg-slate-800/70">
+                      {savedFields.map((field) => {
+                        const { text, href } = getCustomFieldDisplay(
+                          row.original.customFieldValues[field.key],
+                        );
 
-                          return (
-                            <div key={field.key} className="min-w-0">
-                              <p
-                                className="truncate text-[9px] font-bold uppercase tracking-wide text-slate-400"
-                                title={field.label}
+                        return (
+                          <div
+                            key={field.key}
+                            className="flex min-w-0 flex-col items-center"
+                          >
+                            <p
+                              className="truncate text-center text-[9px] font-bold uppercase tracking-wide text-slate-400"
+                              title={field.label}
+                            >
+                              {field.label}
+                            </p>
+                            {href ? (
+                              <a
+                                href={href}
+                                target="_blank"
+                                rel="noreferrer"
+                                onClick={(event) => event.stopPropagation()}
+                                className="block max-w-full break-all text-center text-[11px] font-semibold text-primary-600 hover:underline dark:text-primary-300"
+                                title={text}
                               >
-                                {field.label}
+                                {text}
+                              </a>
+                            ) : (
+                              <p
+                                className="max-w-full break-words text-center text-[11px] font-semibold text-slate-600 dark:text-slate-300"
+                                title={text}
+                              >
+                                {text}
                               </p>
-                              {isLink ? (
-                                <a
-                                  href={value}
-                                  target="_blank"
-                                  rel="noreferrer"
-                                  onClick={(event) => event.stopPropagation()}
-                                  className="block max-w-full truncate text-[11px] font-semibold text-primary-600 hover:underline dark:text-primary-300"
-                                  title={value}
-                                >
-                                  {value}
-                                </a>
-                              ) : (
-                                <p
-                                  className="break-words text-[11px] font-semibold text-slate-600 dark:text-slate-300"
-                                  title={value}
-                                >
-                                  {value}
-                                </p>
-                              )}
-                            </div>
-                          );
-                        })}
-                      </div>
-                    ) : null}
-                  </div>
-                );
-              },
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  ) : null}
+                </div>
+              );
             },
-          ]
-        : [];
-      const documentColumn = showDocumentColumn
-        ? [
-            {
-              Header: "Cek CV",
-              accessor: "documents",
-              width: 170,
-              Cell: ({ row }) => {
-                const cvLink = row.original.uploadCv;
-                const certificateLinks =
-                  row.original.uploadSertificates.filter(isValidUrl);
-                const hasCv = isValidUrl(cvLink);
+          },
+        ]
+      : [];
+    const documentColumn = showDocumentColumn
+      ? [
+          {
+            Header: "Cek CV",
+            accessor: "documents",
+            width: 170,
+            Cell: ({ row }) => {
+              const cvLink = row.original.uploadCv;
+              const certificateLinks =
+                row.original.uploadSertificates.filter(isValidUrl);
+              const hasCv = isValidUrl(cvLink);
 
-                if (!hasCv && !certificateLinks.length) {
-                  return (
-                    <span className="text-sm font-semibold text-slate-400">
-                      -
-                    </span>
-                  );
-                }
-
+              if (!hasCv && !certificateLinks.length) {
                 return (
-                  <div className="flex flex-wrap items-center justify-center gap-2">
-                    {hasCv && (
-                      <a
-                        href={cvLink}
-                        target="_blank"
-                        rel="noreferrer"
-                        onClick={(event) => event.stopPropagation()}
-                        className="inline-flex h-9 items-center justify-center gap-1.5 rounded-md border border-primary-100 bg-primary-50 px-3 text-xs font-bold text-primary-600 transition hover:border-primary-200 hover:bg-primary-100"
-                        title="Lihat CV"
-                      >
-                        <Icon icon="heroicons-outline:document-text" width={15} />
-                        CV
-                      </a>
-                    )}
-                    {certificateLinks.map((link, index) => (
-                      <a
-                        key={`${link}-${index}`}
-                        href={link}
-                        target="_blank"
-                        rel="noreferrer"
-                        onClick={(event) => event.stopPropagation()}
-                        className="inline-flex h-9 items-center justify-center gap-1.5 rounded-md border border-emerald-100 bg-emerald-50 px-3 text-xs font-bold text-emerald-600 transition hover:border-emerald-200 hover:bg-emerald-100"
-                        title={`Lihat sertifikat ${index + 1}`}
-                      >
-                        <Icon icon="heroicons-outline:paper-clip" width={15} />
-                        {certificateLinks.length > 1
-                          ? `S${index + 1}`
-                          : "Sertifikat"}
-                      </a>
-                    ))}
-                  </div>
+                  <span className="text-sm font-semibold text-slate-400">
+                    -
+                  </span>
                 );
-              },
-            },
-          ]
-        : [];
+              }
 
-      return [
+              return (
+                <div className="flex flex-wrap items-center justify-center gap-2">
+                  {hasCv && (
+                    <a
+                      href={getMediaUrl(cvLink)}
+                      target="_blank"
+                      rel="noreferrer"
+                      onClick={(event) => event.stopPropagation()}
+                      className="inline-flex h-9 items-center justify-center gap-1.5 rounded-md border border-primary-100 bg-primary-50 px-3 text-xs font-bold text-primary-600 transition hover:border-primary-200 hover:bg-primary-100"
+                      title="Lihat CV"
+                    >
+                      <Icon icon="heroicons-outline:document-text" width={15} />
+                      CV
+                    </a>
+                  )}
+                  {certificateLinks.map((link, index) => (
+                    <a
+                      key={`${link}-${index}`}
+                      href={getMediaUrl(link)}
+                      target="_blank"
+                      rel="noreferrer"
+                      onClick={(event) => event.stopPropagation()}
+                      className="inline-flex h-9 items-center justify-center gap-1.5 rounded-md border border-emerald-100 bg-emerald-50 px-3 text-xs font-bold text-emerald-600 transition hover:border-emerald-200 hover:bg-emerald-100"
+                      title={`Lihat sertifikat ${index + 1}`}
+                    >
+                      <Icon icon="heroicons-outline:paper-clip" width={15} />
+                      {certificateLinks.length > 1
+                        ? `S${index + 1}`
+                        : "Sertifikat"}
+                    </a>
+                  ))}
+                </div>
+              );
+            },
+          },
+        ]
+      : [];
+
+    return [
       {
         Header: "Nama",
         accessor: "name",
@@ -1416,7 +2118,10 @@ const Tahapan = () => {
             </p>
             {row.original.phoneNumber !== "-" ? (
               <a
-                href={row.original.whatsappLink || getWhatsappHref(row.original.phoneNumber)}
+                href={
+                  row.original.whatsappLink ||
+                  getWhatsappHref(row.original.phoneNumber)
+                }
                 target="_blank"
                 rel="noreferrer"
                 className="mt-1 inline-block text-xs font-semibold text-success-600 hover:underline"
@@ -1446,14 +2151,25 @@ const Tahapan = () => {
         Header: "Cabang",
         accessor: "branchName",
         width: 140,
-        Cell: ({ cell }) => <Badge tone="blue">{cell.value}</Badge>,
+        Cell: ({ cell }) => (
+          <span className="font-semibold text-slate-600 dark:text-slate-300">
+            {cell.value}
+          </span>
+        ),
       },
       {
         Header: "Gender",
         accessor: "genderDisplay",
         width: 120,
         Cell: ({ row }) => (
-          <Badge tone={genderTone(row.original.gender)}>{row.original.genderDisplay}</Badge>
+          <Badge
+            tone={genderTone(
+              row.original.gender,
+              row.original.genderDisplay,
+            )}
+          >
+            {row.original.genderDisplay}
+          </Badge>
         ),
       },
       {
@@ -1484,8 +2200,28 @@ const Tahapan = () => {
         accessor: "action",
         id: "action",
         sticky: "right",
-        Cell: ({ row }) => (
-          <div className="flex items-center justify-center gap-2">
+        Cell: ({ row }) => {
+          const isProcessingRow =
+            processApplicationMutation.isPending &&
+            processApplicationMutation.variables?.application?.id ===
+              row.original.id;
+
+          return (
+            <div className="flex items-center justify-center gap-2">
+              {isProcessingRow ? (
+                <span
+                  className="inline-flex min-h-9 items-center gap-2 rounded-md bg-primary-50 px-3 text-xs font-bold text-primary-600 dark:bg-primary-500/10 dark:text-primary-300"
+                  role="status"
+                >
+                  <Icon
+                    icon="heroicons-outline:arrow-path"
+                    width={16}
+                    className="animate-spin"
+                  />
+                  Memproses...
+                </span>
+              ) : (
+                <>
             <ActionTooltipButton
               icon="heroicons-outline:check-circle"
               tooltip="Lanjut"
@@ -1501,161 +2237,189 @@ const Tahapan = () => {
             <ActionTooltipButton
               icon="heroicons-outline:eye"
               tooltip="Detail"
-              onClick={() => navigate(`/karir/rekruitmen/${row.original.id}`)}
+              onClick={() =>
+                navigate(`/karir/tahapan/${row.original.id}`, {
+                  state: {
+                    tahapanState: { departmentId, activeStageId },
+                  },
+                })
+              }
               className="border-slate-200 bg-slate-50 text-slate-600 hover:border-primary-200 hover:bg-primary-50 hover:text-primary-600"
             />
-          </div>
-        ),
+                </>
+              )}
+            </div>
+          );
+        },
       },
-      ];
-    },
-    [
-      activeStage?.customFields,
-      activeStageId,
-      customDataDrafts,
-      navigate,
-      showDocumentColumn,
-    ]
-  );
+    ];
+  }, [
+    activeStage?.customFields,
+    activeStageId,
+    customDataMutation.isPending,
+    customDataMutation.variables,
+    customDataDrafts,
+    departmentId,
+    navigate,
+    processApplicationMutation.isPending,
+    processApplicationMutation.variables,
+    showDocumentColumn,
+  ]);
   const tahapanTableMinWidth = activeStage?.customFields?.length
     ? showDocumentColumn
       ? "1270px"
       : "1100px"
     : showDocumentColumn
-    ? "1230px"
-    : "1060px";
+      ? "1230px"
+      : "1060px";
 
   return (
     <div className="career-stages-page min-w-0 space-y-5">
-      <Card bodyClass="min-w-0 p-4 sm:p-5">
-        <div className="flex flex-col gap-4">
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div>
-              <h3 className="text-lg font-bold text-slate-900 dark:text-slate-100">
-                Filter Pelamar
-              </h3>
-              <p className="mt-1 text-sm font-semibold text-slate-400">
-                {activeFilterCount
-                  ? `${activeFilterCount} filter aktif`
-                  : "Pilih department untuk melihat pipeline tahapan rekrutmen."}
-              </p>
-            </div>
-            <div className="career-stages-filter-actions grid grid-cols-2 items-center gap-2 sm:flex sm:flex-wrap">
-              <button
-                type="button"
-                onClick={() => setIsAdvancedFiltersOpen((current) => !current)}
-                className="inline-flex min-h-11 items-center justify-center gap-2 rounded-md border border-slate-200 bg-white px-3 text-xs font-bold text-slate-600 transition hover:border-primary-200 hover:text-primary-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300"
-                aria-expanded={isAdvancedFiltersOpen}
-              >
-                <Icon icon="heroicons-outline:adjustments" width={16} />
-                {isAdvancedFiltersOpen ? "Sembunyikan Filter" : "Filter Lanjutan"}
-              </button>
-              <button
-                type="button"
-                onClick={handleResetFilter}
-                className="inline-flex min-h-11 items-center justify-center gap-2 rounded-md bg-slate-100 px-3 text-xs font-bold text-slate-600 transition hover:bg-slate-200 dark:bg-slate-700 dark:text-slate-200"
-              >
-                <Icon icon="heroicons-outline:arrow-path" width={16} />
-                Reset
-              </button>
-            </div>
+      <FilterSidebar
+        open={isFilterOpen}
+        onOpen={() => setIsFilterOpen(true)}
+        onClose={() => {
+          setIsFilterOpen(false);
+          setOpenFilterDropdown(null);
+        }}
+        title="Filter Tahapan"
+        activeCount={activeFilterCount}
+        widthClass="max-w-lg"
+        contentClassName="career-stages-filter-sidebar"
+      >
+        <div className="career-stages-filter-content flex flex-col gap-4">
+          <div className="career-stages-filter-sticky flex items-center justify-between gap-3 rounded-lg border border-slate-200 bg-white px-4 py-3 shadow-sm dark:border-slate-700 dark:bg-slate-800">
+            <p className="text-sm font-semibold text-slate-400">
+              {activeFilterCount
+                ? `${activeFilterCount} filter aktif`
+                : "Belum ada filter aktif."}
+            </p>
+            <button
+              type="button"
+              onClick={handleResetFilter}
+              className="inline-flex min-h-[44px] flex-none items-center justify-center gap-2 rounded-md bg-slate-100 px-4 text-sm font-bold text-slate-600 transition hover:bg-slate-200 dark:bg-slate-700 dark:text-slate-200"
+            >
+              <Icon icon="heroicons-outline:arrow-path" width={17} />
+              Reset Filter
+            </button>
           </div>
 
-          <div className="career-stages-filter-grid grid grid-cols-1 gap-3">
+          <div className="career-stages-filter-grid grid grid-cols-1 gap-4 pt-1">
             <FilterSelect
               label="Department"
               value={departmentId}
               options={selectOptions.departments}
               onChange={handleDepartmentChange}
+              onOpen={closeMultiFilterDropdown}
             />
             <FilterSelect
               label="Loker"
               value={jobFilter}
               options={selectOptions.jobs}
-              onChange={handleFilterChange(setJobFilter)}
-            />
-            <FilterSelect
-              label="Cabang"
-              value={branchFilter}
-              options={selectOptions.branches}
-              onChange={handleFilterChange(setBranchFilter)}
+              onChange={handleJobChange}
+              onOpen={closeMultiFilterDropdown}
             />
             <FilterSelect
               label="Status Pekerjaan"
               value={contractSystemFilter}
               options={selectOptions.contractSystems}
               onChange={handleFilterChange(setContractSystemFilter)}
+              onOpen={closeMultiFilterDropdown}
             />
             <FilterSelect
               label="Status"
               value={statusFilter}
               options={selectOptions.statuses}
               onChange={handleFilterChange(setStatusFilter)}
+              onOpen={closeMultiFilterDropdown}
             />
             <FilterSelect
               label="Sedang Bekerja"
               value={workingFilter}
               options={selectOptions.working}
               onChange={handleFilterChange(setWorkingFilter)}
+              onOpen={closeMultiFilterDropdown}
             />
           </div>
 
-          {isAdvancedFiltersOpen && (
-            <div className="career-stages-advanced-grid grid grid-cols-1 gap-4 rounded-lg border border-slate-200 bg-slate-50 p-4 dark:border-slate-700 dark:bg-slate-800/50">
-              <CheckboxGroup
-                title="Gender"
-                options={genderOptions}
-                selectedValues={genderFilter}
-                onChange={toggleMultiFilter(setGenderFilter)}
-              />
-              <CheckboxGroup
-                title="Status Pernikahan"
-                options={maritalStatusOptions}
-                selectedValues={maritalStatusFilter}
-                onChange={toggleMultiFilter(setMaritalStatusFilter)}
-              />
-              <CheckboxGroup
-                title="Agama"
-                options={religionOptions}
-                selectedValues={religionFilter}
-                onChange={toggleMultiFilter(setReligionFilter)}
-              />
-              <CheckboxGroup
-                title="Pendidikan"
-                options={educationLevelOptions}
-                selectedValues={educationLevelFilter}
-                onChange={toggleMultiFilter(setEducationLevelFilter)}
-              />
-              <CheckboxGroup
-                title="Status Pendidikan"
-                options={educationStatusOptions}
-                selectedValues={educationStatusFilter}
-                onChange={toggleMultiFilter(setEducationStatusFilter)}
-              />
-              <CheckboxGroup
-                title="Pengalaman Coach"
-                options={mergeOptions(coachExperienceOptions, dynamicOptions.coachExperiences)}
-                selectedValues={coachExperienceFilter}
-                onChange={toggleMultiFilter(setCoachExperienceFilter)}
-              />
-              <CheckboxGroup
-                title="Sumber"
-                options={mergeOptions(sourceOptions, dynamicOptions.sources)}
-                selectedValues={sourceFilter}
-                onChange={toggleMultiFilter(setSourceFilter)}
-              />
-            </div>
-          )}
+          <div className="career-stages-advanced-grid grid grid-cols-1 gap-4">
+            <CheckboxGroup
+              id="stage-gender-filter"
+              title="Gender"
+              options={formFilterOptions.genders}
+              selectedValues={genderFilter}
+              onChange={toggleMultiFilter(setGenderFilter)}
+              isOpen={openFilterDropdown === "gender"}
+              onToggle={() => toggleFilterDropdown("gender")}
+            />
+            <CheckboxGroup
+              id="stage-marital-status-filter"
+              title="Status Pernikahan"
+              options={formFilterOptions.maritalStatuses}
+              selectedValues={maritalStatusFilter}
+              onChange={toggleMultiFilter(setMaritalStatusFilter)}
+              isOpen={openFilterDropdown === "maritalStatus"}
+              onToggle={() => toggleFilterDropdown("maritalStatus")}
+            />
+            <CheckboxGroup
+              id="stage-religion-filter"
+              title="Agama"
+              options={formFilterOptions.religions}
+              selectedValues={religionFilter}
+              onChange={toggleMultiFilter(setReligionFilter)}
+              isOpen={openFilterDropdown === "religion"}
+              onToggle={() => toggleFilterDropdown("religion")}
+            />
+            <CheckboxGroup
+              id="stage-education-level-filter"
+              title="Pendidikan"
+              options={formFilterOptions.educationLevels}
+              selectedValues={educationLevelFilter}
+              onChange={toggleMultiFilter(setEducationLevelFilter)}
+              isOpen={openFilterDropdown === "educationLevel"}
+              onToggle={() => toggleFilterDropdown("educationLevel")}
+            />
+            <CheckboxGroup
+              id="stage-education-status-filter"
+              title="Status Pendidikan"
+              options={formFilterOptions.educationStatuses}
+              selectedValues={educationStatusFilter}
+              onChange={toggleMultiFilter(setEducationStatusFilter)}
+              isOpen={openFilterDropdown === "educationStatus"}
+              onToggle={() => toggleFilterDropdown("educationStatus")}
+            />
+            <CheckboxGroup
+              id="stage-coach-experience-filter"
+              title="Pengalaman Coach"
+              options={formFilterOptions.coachExperiences}
+              selectedValues={coachExperienceFilter}
+              onChange={toggleMultiFilter(setCoachExperienceFilter)}
+              isOpen={openFilterDropdown === "coachExperience"}
+              onToggle={() => toggleFilterDropdown("coachExperience")}
+            />
+            <CheckboxGroup
+              id="stage-source-filter"
+              title="Sumber"
+              options={formFilterOptions.sources}
+              selectedValues={sourceFilter}
+              onChange={toggleMultiFilter(setSourceFilter)}
+              isOpen={openFilterDropdown === "source"}
+              onToggle={() => toggleFilterDropdown("source")}
+            />
+          </div>
         </div>
-      </Card>
+      </FilterSidebar>
 
       <div className="grid min-w-0 grid-cols-1 gap-5 xl:grid-cols-[300px_minmax(0,1fr)]">
-        <Card className="career-stages-menu-card min-w-0 overflow-hidden" bodyClass="p-0">
+        <Card
+          className="career-stages-menu-card min-w-0 overflow-hidden"
+          bodyClass="p-0"
+        >
           <div className="border-b border-slate-200 px-5 py-4 dark:border-slate-700">
             <div className="flex items-start justify-between gap-3">
               <div>
                 <h3 className="text-lg font-bold text-slate-900 dark:text-slate-100">
-                  Menu Tahapan
+                  Tahapan Pelamar
                 </h3>
                 <p className="mt-1 text-sm font-semibold text-slate-400">
                   {stages.length} stage
@@ -1733,7 +2497,7 @@ const Tahapan = () => {
             <button
               type="button"
               onClick={() => openEditStageModal(activeStage)}
-              disabled={!activeStage}
+              disabled={!activeStage || isStageMutating}
               className="inline-flex h-10 items-center justify-center gap-2 rounded-md border border-sky-100 bg-sky-50 text-xs font-bold text-sky-600 transition hover:bg-sky-100 disabled:cursor-not-allowed disabled:opacity-50"
             >
               <Icon icon="heroicons:pencil-square" width={16} />
@@ -1742,7 +2506,7 @@ const Tahapan = () => {
             <button
               type="button"
               onClick={() => handleDeleteStage(activeStage)}
-              disabled={!activeStage}
+              disabled={!activeStage || isStageMutating}
               className="inline-flex h-10 items-center justify-center gap-2 rounded-md border border-danger-100 bg-danger-50 text-xs font-bold text-danger-600 transition hover:bg-danger-100 disabled:cursor-not-allowed disabled:opacity-50"
             >
               <Icon icon="heroicons-outline:trash" width={16} />
@@ -1762,32 +2526,15 @@ const Tahapan = () => {
           }
         >
           <div className="mb-6 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-            <div className="relative w-full min-w-0 max-w-xl flex-1">
-              <div className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-slate-400">
-                <Icon icon="heroicons-outline:search" width={20} />
-              </div>
-              <input
-                type="search"
-                value={searchInput}
+            <div className="w-full min-w-0 max-w-[460px] flex-1">
+              <Search
+                searchValue={searchInput}
+                handleSearch={handleSearch}
+                isLoading={applicationsQuery.isFetching}
                 disabled={!departmentId || !activeStageId}
-                onChange={(event) => setSearchInput(event.target.value)}
-                onKeyDown={(event) => {
-                  if (event.key === "Enter") {
-                    handleSearch();
-                  }
-                }}
                 placeholder="Cari pelamar"
-                className="h-12 w-full rounded-full border border-slate-200 bg-white pl-12 pr-28 text-sm font-semibold text-slate-700 shadow-sm outline-none transition placeholder:text-slate-400 focus:border-primary-400 focus:ring-2 focus:ring-primary-500/20 disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-400 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:disabled:bg-slate-800"
+                align="left"
               />
-              <button
-                type="button"
-                onClick={handleSearch}
-                disabled={!departmentId || !activeStageId}
-                className="absolute right-1.5 top-1/2 inline-flex h-9 -translate-y-1/2 items-center gap-2 rounded-full bg-primary-500 px-5 text-xs font-bold uppercase text-white shadow-sm transition hover:bg-primary-600 disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                <Icon icon="heroicons-outline:search" width={16} />
-                Cari
-              </button>
             </div>
 
             <div className="rounded-md bg-slate-50 px-4 py-3 text-sm font-bold text-slate-500 dark:bg-slate-800 dark:text-slate-300">
@@ -1795,22 +2542,41 @@ const Tahapan = () => {
             </div>
           </div>
 
-          {!stagesQuery.isError && !applicationsQuery.isError && (
-            jobsOptionsQuery.isError || branchesQuery.isError
-          ) && (
-            <CareerErrorState
-              compact
-              className="mb-5"
-              title="Sebagian filter belum tersedia"
-              error={jobsOptionsQuery.error || branchesQuery.error}
-              fallback="Pilihan loker atau cabang belum dapat dimuat."
-              onRetry={() => Promise.allSettled([
-                jobsOptionsQuery.refetch(),
-                branchesQuery.refetch(),
-              ])}
-              isRetrying={jobsOptionsQuery.isFetching || branchesQuery.isFetching}
-            />
-          )}
+          {applicationsQuery.isFetching && !applicationsQuery.isLoading ? (
+            <div
+              className="mb-5 flex items-center justify-center gap-2 rounded-md border border-primary-100 bg-primary-50 px-4 py-3 text-xs font-bold text-primary-600 dark:border-primary-500/20 dark:bg-primary-500/10 dark:text-primary-300"
+              role="status"
+              aria-live="polite"
+            >
+              <Icon
+                icon="heroicons-outline:arrow-path"
+                width={17}
+                className="animate-spin"
+              />
+              Memperbarui data tahapan...
+            </div>
+          ) : null}
+
+          {!stagesQuery.isError &&
+            !applicationsQuery.isError &&
+            (jobsOptionsQuery.isError || branchesQuery.isError) && (
+              <CareerErrorState
+                compact
+                className="mb-5"
+                title="Sebagian filter belum tersedia"
+                error={jobsOptionsQuery.error || branchesQuery.error}
+                fallback="Pilihan loker atau cabang belum dapat dimuat."
+                onRetry={() =>
+                  Promise.allSettled([
+                    jobsOptionsQuery.refetch(),
+                    branchesQuery.refetch(),
+                  ])
+                }
+                isRetrying={
+                  jobsOptionsQuery.isFetching || branchesQuery.isFetching
+                }
+              />
+            )}
 
           {departmentsQuery.isError ? (
             <CareerErrorState
@@ -1829,11 +2595,15 @@ const Tahapan = () => {
             <CareerErrorState
               error={stagesQuery.error}
               fallback="Data tahapan belum dapat dimuat. Silakan coba lagi."
-              onRetry={() => Promise.allSettled([
-                stagesQuery.refetch(),
-                applicationsQuery.refetch(),
-              ])}
-              isRetrying={stagesQuery.isFetching || applicationsQuery.isFetching}
+              onRetry={() =>
+                Promise.allSettled([
+                  stagesQuery.refetch(),
+                  applicationsQuery.refetch(),
+                ])
+              }
+              isRetrying={
+                stagesQuery.isFetching || applicationsQuery.isFetching
+              }
             />
           ) : applicationsQuery.isError ? (
             <CareerErrorState
@@ -1851,11 +2621,22 @@ const Tahapan = () => {
               <div className="space-y-3 md:hidden">
                 {pagedApplicants.results.map((application) => {
                   const customFields = activeStage?.customFields || [];
+                  const isSavingCustomData =
+                    customDataMutation.isPending &&
+                    customDataMutation.variables?.applicationId ===
+                      application.id;
+                  const isProcessingApplication =
+                    processApplicationMutation.isPending &&
+                    processApplicationMutation.variables?.application?.id ===
+                      application.id;
                   const filledFieldCount = customFields.filter((field) =>
-                    String(application.customFieldValues?.[field.key] || "").trim()
+                    hasCustomFieldValue(
+                      application.customFieldValues?.[field.key],
+                    ),
                   ).length;
                   const hasCustomData = filledFieldCount > 0;
-                  const certificateLinks = application.uploadSertificates.filter(isValidUrl);
+                  const certificateLinks =
+                    application.uploadSertificates.filter(isValidUrl);
                   const hasCv = isValidUrl(application.uploadCv);
 
                   return (
@@ -1870,7 +2651,10 @@ const Tahapan = () => {
                           </h4>
                           {application.phoneNumber !== "-" ? (
                             <a
-                              href={application.whatsappLink || getWhatsappHref(application.phoneNumber)}
+                              href={
+                                application.whatsappLink ||
+                                getWhatsappHref(application.phoneNumber)
+                              }
                               target="_blank"
                               rel="noreferrer"
                               className="mt-1 inline-flex min-h-8 items-center text-xs font-semibold text-success-600"
@@ -1889,20 +2673,43 @@ const Tahapan = () => {
 
                       <dl className="mt-3 grid grid-cols-2 gap-x-3 gap-y-3 border-t border-slate-100 pt-3 text-xs dark:border-slate-800">
                         <div className="min-w-0">
-                          <dt className="font-semibold text-slate-400">Loker</dt>
-                          <dd className="mt-1 break-words font-bold text-slate-600 dark:text-slate-300">{application.jobTitle}</dd>
+                          <dt className="font-semibold text-slate-400">
+                            Loker
+                          </dt>
+                          <dd className="mt-1 break-words font-bold text-slate-600 dark:text-slate-300">
+                            {application.jobTitle}
+                          </dd>
                         </div>
                         <div className="min-w-0">
-                          <dt className="font-semibold text-slate-400">Cabang</dt>
-                          <dd className="mt-1 break-words font-bold text-slate-600 dark:text-slate-300">{application.branchName}</dd>
+                          <dt className="font-semibold text-slate-400">
+                            Cabang
+                          </dt>
+                          <dd className="mt-1 break-words font-bold text-slate-600 dark:text-slate-300">
+                            {application.branchName}
+                          </dd>
                         </div>
                         <div className="min-w-0">
-                          <dt className="font-semibold text-slate-400">Gender</dt>
-                          <dd className="mt-1 font-bold text-slate-600 dark:text-slate-300">{application.genderDisplay}</dd>
+                          <dt className="font-semibold text-slate-400">
+                            Gender
+                          </dt>
+                          <dd className="mt-1">
+                            <Badge
+                              tone={genderTone(
+                                application.gender,
+                                application.genderDisplay,
+                              )}
+                            >
+                              {application.genderDisplay}
+                            </Badge>
+                          </dd>
                         </div>
                         <div className="min-w-0">
-                          <dt className="font-semibold text-slate-400">Status pekerjaan</dt>
-                          <dd className="mt-1 break-words font-bold text-slate-600 dark:text-slate-300">{application.contractSystemDisplay}</dd>
+                          <dt className="font-semibold text-slate-400">
+                            Status pekerjaan
+                          </dt>
+                          <dd className="mt-1 break-words font-bold text-slate-600 dark:text-slate-300">
+                            {application.contractSystemDisplay}
+                          </dd>
                         </div>
                       </dl>
 
@@ -1912,37 +2719,115 @@ const Tahapan = () => {
                             <button
                               type="button"
                               onClick={() => openCustomDataModal(application)}
-                              className={`inline-flex min-h-10 flex-1 items-center justify-center gap-2 rounded-md border px-3 text-xs font-bold ${hasCustomData ? "border-success-200 bg-success-50 text-success-700" : "border-primary-200 bg-primary-50 text-primary-700"}`}
+                              disabled={isSavingCustomData}
+                              className={`inline-flex min-h-10 flex-1 items-center justify-center gap-2 rounded-md border px-3 text-xs font-bold disabled:cursor-wait disabled:opacity-70 ${hasCustomData ? "border-success-200 bg-success-50 text-success-700" : "border-primary-200 bg-primary-50 text-primary-700"}`}
                             >
-                              <Icon icon={hasCustomData ? "heroicons-outline:pencil-alt" : "heroicons-outline:plus"} width={15} />
-                              {hasCustomData ? `Data ${filledFieldCount}/${customFields.length}` : "Isi data"}
+                              <Icon
+                                icon={
+                                  isSavingCustomData
+                                    ? "heroicons-outline:arrow-path"
+                                    : hasCustomData
+                                    ? "heroicons-outline:pencil-alt"
+                                    : "heroicons-outline:plus"
+                                }
+                                width={15}
+                                className={
+                                  isSavingCustomData ? "animate-spin" : ""
+                                }
+                              />
+                              {isSavingCustomData
+                                ? "Menyimpan data..."
+                                : hasCustomData
+                                ? `Data ${filledFieldCount}/${customFields.length}`
+                                : "Isi data"}
                             </button>
                           )}
                           {showDocumentColumn && hasCv && (
-                            <a href={application.uploadCv} target="_blank" rel="noreferrer" className="inline-flex min-h-10 flex-1 items-center justify-center gap-2 rounded-md border border-primary-100 bg-primary-50 px-3 text-xs font-bold text-primary-600">
-                              <Icon icon="heroicons-outline:document-text" width={15} /> CV
+                            <a
+                              href={getMediaUrl(application.uploadCv)}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="inline-flex min-h-10 flex-1 items-center justify-center gap-2 rounded-md border border-primary-100 bg-primary-50 px-3 text-xs font-bold text-primary-600"
+                            >
+                              <Icon
+                                icon="heroicons-outline:document-text"
+                                width={15}
+                              />{" "}
+                              CV
                             </a>
                           )}
-                          {showDocumentColumn && certificateLinks.map((link, index) => (
-                            <a key={`${link}-${index}`} href={link} target="_blank" rel="noreferrer" className="inline-flex min-h-10 flex-1 items-center justify-center gap-2 rounded-md border border-emerald-100 bg-emerald-50 px-3 text-xs font-bold text-emerald-600">
-                              <Icon icon="heroicons-outline:paper-clip" width={15} />
-                              {certificateLinks.length > 1 ? `Sertifikat ${index + 1}` : "Sertifikat"}
-                            </a>
-                          ))}
+                          {showDocumentColumn &&
+                            certificateLinks.map((link, index) => (
+                              <a
+                                key={`${link}-${index}`}
+                                href={getMediaUrl(link)}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="inline-flex min-h-10 flex-1 items-center justify-center gap-2 rounded-md border border-emerald-100 bg-emerald-50 px-3 text-xs font-bold text-emerald-600"
+                              >
+                                <Icon
+                                  icon="heroicons-outline:paper-clip"
+                                  width={15}
+                                />
+                                {certificateLinks.length > 1
+                                  ? `Sertifikat ${index + 1}`
+                                  : "Sertifikat"}
+                              </a>
+                            ))}
                         </div>
                       )}
 
+                      {isProcessingApplication ? (
+                        <div
+                          className="mt-4 flex min-h-11 items-center justify-center gap-2 rounded-md bg-primary-50 px-3 text-xs font-bold text-primary-600 dark:bg-primary-500/10 dark:text-primary-300"
+                          role="status"
+                        >
+                          <Icon
+                            icon="heroicons-outline:arrow-path"
+                            width={17}
+                            className="animate-spin"
+                          />
+                          Memproses tahapan...
+                        </div>
+                      ) : (
                       <div className="mt-4 grid grid-cols-3 gap-2">
-                        <button type="button" onClick={() => openProcessModal(application, "next")} className="inline-flex min-h-11 items-center justify-center gap-1 rounded-md border border-success-100 bg-success-50 px-2 text-xs font-bold text-success-600">
-                          <Icon icon="heroicons-outline:check-circle" width={16} /> Lanjut
+                        <button
+                          type="button"
+                          onClick={() => openProcessModal(application, "next")}
+                          className="inline-flex min-h-11 items-center justify-center gap-1 rounded-md border border-success-100 bg-success-50 px-2 text-xs font-bold text-success-600"
+                        >
+                          <Icon
+                            icon="heroicons-outline:check-circle"
+                            width={16}
+                          />{" "}
+                          Lanjut
                         </button>
-                        <button type="button" onClick={() => openProcessModal(application, "reject")} className="inline-flex min-h-11 items-center justify-center gap-1 rounded-md border border-danger-100 bg-danger-50 px-2 text-xs font-bold text-danger-600">
-                          <Icon icon="heroicons-outline:x-circle" width={16} /> Tolak
+                        <button
+                          type="button"
+                          onClick={() =>
+                            openProcessModal(application, "reject")
+                          }
+                          className="inline-flex min-h-11 items-center justify-center gap-1 rounded-md border border-danger-100 bg-danger-50 px-2 text-xs font-bold text-danger-600"
+                        >
+                          <Icon icon="heroicons-outline:x-circle" width={16} />{" "}
+                          Tolak
                         </button>
-                        <button type="button" onClick={() => navigate(`/karir/rekruitmen/${application.id}`)} className="inline-flex min-h-11 items-center justify-center gap-1 rounded-md border border-slate-200 bg-slate-50 px-2 text-xs font-bold text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
-                          <Icon icon="heroicons-outline:eye" width={16} /> Detail
+                        <button
+                          type="button"
+                          onClick={() =>
+                            navigate(`/karir/tahapan/${application.id}`, {
+                              state: {
+                                tahapanState: { departmentId, activeStageId },
+                              },
+                            })
+                          }
+                          className="inline-flex min-h-11 items-center justify-center gap-1 rounded-md border border-slate-200 bg-slate-50 px-2 text-xs font-bold text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
+                        >
+                          <Icon icon="heroicons-outline:eye" width={16} />{" "}
+                          Detail
                         </button>
                       </div>
+                      )}
                     </article>
                   );
                 })}
@@ -1976,7 +2861,9 @@ const Tahapan = () => {
                 canPreviousPage={safePageIndex > 0}
                 canNextPage={safePageIndex < pageCount - 1}
                 gotoPage={(page) => setPageIndex(page)}
-                previousPage={() => setPageIndex((page) => Math.max(0, page - 1))}
+                previousPage={() =>
+                  setPageIndex((page) => Math.max(0, page - 1))
+                }
                 nextPage={() =>
                   setPageIndex((page) => Math.min(pageCount - 1, page + 1))
                 }
@@ -1992,7 +2879,9 @@ const Tahapan = () => {
 
       <Modal
         activeModal={isStageModalOpen}
-        onClose={closeStageModal}
+        onClose={() => {
+          if (!isStageMutating) closeStageModal();
+        }}
         title={editingStage ? "Edit Tahapan" : "Tambah Tahapan"}
         className="career-stages-modal max-w-2xl"
         centered
@@ -2028,7 +2917,9 @@ const Tahapan = () => {
               <input
                 required
                 value={stageForm.name}
-                onChange={(event) => updateStageForm("name", event.target.value)}
+                onChange={(event) =>
+                  updateStageForm("name", event.target.value)
+                }
                 className="form-control h-11"
                 placeholder="Contoh: Interview HR"
               />
@@ -2069,7 +2960,8 @@ const Tahapan = () => {
                   Form tambahan stage
                 </p>
                 <p className="mt-1 text-xs font-medium text-slate-400">
-                  Field ini akan muncul saat data pelamar diproses pada stage ini.
+                  Field ini akan muncul saat data pelamar diproses pada stage
+                  ini.
                 </p>
               </div>
               <button
@@ -2079,6 +2971,33 @@ const Tahapan = () => {
               >
                 <Icon icon="heroicons-outline:plus" width={16} />
                 Tambah field
+              </button>
+            </div>
+
+            <div className="flex flex-col gap-2 rounded-md border border-dashed border-slate-300 bg-slate-50 p-3 dark:border-slate-600 dark:bg-slate-800 sm:flex-row sm:items-end">
+              <label className="min-w-0 flex-1">
+                <span className="form-label">Buat tipe baru</span>
+                <input
+                  type="text"
+                  value={newCustomFieldType}
+                  onChange={(event) => setNewCustomFieldType(event.target.value)}
+                  onKeyDown={(event) => {
+                    if (event.key === "Enter") {
+                      event.preventDefault();
+                      handleCreateCustomFieldType();
+                    }
+                  }}
+                  className="form-control h-10"
+                  placeholder="Contoh: Nomor, Link, Catatan"
+                />
+              </label>
+              <button
+                type="button"
+                onClick={handleCreateCustomFieldType}
+                className="inline-flex h-10 items-center justify-center gap-2 rounded-md bg-slate-700 px-4 text-xs font-bold text-white hover:bg-slate-800"
+              >
+                <Icon icon="heroicons-outline:plus" width={16} />
+                Buat Tipe
               </button>
             </div>
 
@@ -2121,8 +3040,10 @@ const Tahapan = () => {
                         field.type === "date"
                           ? "Contoh: Tanggal Interview"
                           : field.type === "time"
-                          ? "Contoh: Jam Interview"
-                          : "Contoh: Link Zoom"
+                            ? "Contoh: Jam Interview"
+                            : field.type === "upload"
+                              ? "Contoh: Upload KTP"
+                              : "Contoh: Link Zoom"
                       }
                     />
                   </label>
@@ -2137,7 +3058,7 @@ const Tahapan = () => {
                       }
                       className="form-control h-10"
                     >
-                      {customFieldTypes.map((type) => (
+                      {availableCustomFieldTypes.map((type) => (
                         <option key={type.value} value={type.value}>
                           {type.label}
                         </option>
@@ -2175,7 +3096,11 @@ const Tahapan = () => {
 
       <Modal
         activeModal={isCustomDataModalOpen}
-        onClose={closeCustomDataModal}
+        onClose={() => {
+          if (!customDataMutation.isPending && !isSubmittingCustomData) {
+            closeCustomDataModal();
+          }
+        }}
         title="Data Tahapan"
         className="career-stages-modal max-w-3xl"
         centered
@@ -2184,7 +3109,12 @@ const Tahapan = () => {
             text="Selesai"
             className="btn-primary"
             onClick={handleSubmitCustomData}
-            isLoading={customDataMutation.isPending}
+            isLoading={customDataMutation.isPending || isSubmittingCustomData}
+            disabled={
+              Object.values(customFileUploads).some(
+                (upload) => upload?.isPreparing || upload?.isDeleting,
+              ) || isSubmittingCustomData
+            }
           />
         }
       >
@@ -2200,24 +3130,44 @@ const Tahapan = () => {
 
           <div className="grid grid-cols-1 gap-4 md:grid-cols-[repeat(auto-fit,minmax(240px,1fr))]">
             {activeStage?.customFields?.map((field) => {
-              const isDateField = field.type === "date";
-              const isTimeField = field.type === "time";
+              const normalizedFieldType = normalizeValue(field.type);
+              const isDateField = normalizedFieldType === "date";
+              const isTimeField = normalizedFieldType === "time";
+              const isUploadField = normalizedFieldType === "upload";
+              const isTextField = normalizedFieldType === "text";
+              const isLinkField = ["link", "url"].includes(
+                normalizedFieldType,
+              );
+              const fieldTypeLabel =
+                availableCustomFieldTypes.find(
+                  (option) =>
+                    normalizeValue(option.value) === normalizedFieldType,
+                )?.label || formatCustomDataLabel(field.type || "text");
               const usesNativePicker = isDateField || isTimeField;
-              const value = customDataApplication?.customFieldValues?.[field.key];
+              const value =
+                customDataApplication?.customFieldValues?.[field.key];
               const draftKey = customDataApplication
                 ? getCustomDataDraftKey(customDataApplication.id, field.key)
                 : "";
               const fieldValue = Object.prototype.hasOwnProperty.call(
                 customDataDrafts,
-                draftKey
+                draftKey,
               )
                 ? customDataDrafts[draftKey]
                 : value || "";
+              const uploadState = customFileUploads[draftKey] || {};
+              const storedFile = normalizeStoredFile(fieldValue);
+              const storedFileKey = storedFile.key;
+              const storedFileUrl = storedFile.url;
+              const isFileBusy =
+                uploadState.isPreparing || uploadState.isDeleting;
 
               return (
                 <div
                   key={field.key}
-                  className="block min-w-0 rounded-md border border-slate-100 bg-white p-3 shadow-sm dark:border-slate-700 dark:bg-slate-900"
+                  className={`block min-w-0 rounded-md border border-slate-100 bg-white p-3 shadow-sm dark:border-slate-700 dark:bg-slate-900 ${
+                    isTextField ? "md:col-span-full" : ""
+                  }`}
                 >
                   <span className="mb-2 flex min-w-0 flex-wrap items-start justify-between gap-x-3 gap-y-1 text-xs font-bold text-slate-600 dark:text-slate-300">
                     <span
@@ -2228,60 +3178,195 @@ const Tahapan = () => {
                       {field.required ? " *" : ""}
                     </span>
                     <span className="flex-none rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold uppercase text-slate-400 dark:bg-slate-800">
-                      {isDateField ? "Tanggal" : isTimeField ? "Jam" : "Teks"}
+                      {fieldTypeLabel}
                     </span>
                   </span>
-                  <div className="relative">
-                    <input
-                      type={isDateField ? "date" : isTimeField ? "time" : "text"}
+                  {isUploadField ? (
+                    <div className="space-y-2">
+                      <label
+                        className={`flex min-h-11 items-center justify-center gap-2 rounded-md border border-dashed border-slate-300 bg-slate-50 px-3 text-sm font-semibold text-slate-600 transition dark:border-slate-600 dark:bg-slate-800 dark:text-slate-300 ${isFileBusy || isSubmittingCustomData ? "cursor-not-allowed opacity-60" : "cursor-pointer hover:border-primary-400 hover:bg-primary-50 hover:text-primary-600"}`}
+                      >
+                        <Icon
+                          icon={
+                            isFileBusy
+                              ? "heroicons-outline:arrow-path"
+                              : "heroicons-outline:arrow-up-tray"
+                          }
+                          width={18}
+                          className={isFileBusy ? "animate-spin" : ""}
+                        />
+                        {uploadState.isPreparing
+                          ? "Menyiapkan file..."
+                          : uploadState.isDeleting
+                            ? "Menghapus file..."
+                            : uploadState.pendingFile || storedFileKey
+                              ? "Ganti file"
+                              : "Pilih file"}
+                        <input
+                          type="file"
+                          className="sr-only"
+                          disabled={isFileBusy || isSubmittingCustomData}
+                          onChange={(event) => {
+                            const file = event.target.files?.[0];
+                            if (file && customDataApplication) {
+                              handleCustomFileSelect(
+                                customDataApplication,
+                                field,
+                                file,
+                              );
+                            }
+                            event.target.value = "";
+                          }}
+                        />
+                      </label>
+                      {uploadState.pendingFile ? (
+                        <div className="flex min-w-0 items-center gap-2 rounded-md bg-warning-50 px-3 py-2 text-xs font-bold text-warning-700 dark:bg-warning-500/10 dark:text-warning-300">
+                          <Icon
+                            icon="heroicons-outline:paper-clip"
+                            width={16}
+                          />
+                          <span className="min-w-0 flex-1 truncate">
+                            {uploadState.fileName}
+                            <span className="ml-1 font-semibold">
+                              (siap diupload)
+                            </span>
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              handleCustomFileDelete(
+                                customDataApplication,
+                                field,
+                                fieldValue,
+                              )
+                            }
+                            className="flex-none text-danger-500 hover:text-danger-600"
+                            aria-label="Hapus file pilihan"
+                          >
+                            <Icon icon="heroicons-outline:trash" width={16} />
+                          </button>
+                        </div>
+                      ) : storedFileKey ? (
+                        <div className="flex min-w-0 items-center gap-2 rounded-md bg-success-50 px-3 py-2 text-xs font-bold text-success-600 dark:bg-success-500/10 dark:text-success-300">
+                          <Icon
+                            icon="heroicons-outline:paper-clip"
+                            width={16}
+                          />
+                          <a
+                            href={storedFileUrl}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="min-w-0 flex-1 break-all hover:underline"
+                            title={storedFileUrl}
+                          >
+                            {storedFileUrl}
+                          </a>
+                          <button
+                            type="button"
+                            disabled={isFileBusy || isSubmittingCustomData}
+                            onClick={() =>
+                              handleCustomFileDelete(
+                                customDataApplication,
+                                field,
+                                fieldValue,
+                              )
+                            }
+                            className="flex-none text-danger-500 hover:text-danger-600 disabled:cursor-not-allowed disabled:opacity-50"
+                            aria-label="Hapus file tersimpan"
+                          >
+                            <Icon icon="heroicons-outline:trash" width={16} />
+                          </button>
+                        </div>
+                      ) : null}
+                      {uploadState.error ? (
+                        <p className="text-xs font-semibold text-danger-500">
+                          {uploadState.error}
+                        </p>
+                      ) : null}
+                    </div>
+                  ) : isTextField ? (
+                    <textarea
                       value={fieldValue}
                       onChange={(event) =>
                         customDataApplication &&
                         handleCustomDataChange(
                           customDataApplication,
                           field,
-                          event.target.value
+                          event.target.value,
                         )
                       }
-                      onFocus={(event) => {
-                        if (usesNativePicker) {
-                          openNativePicker(event.currentTarget);
-                        }
-                      }}
-                      onClick={(event) => {
-                        if (usesNativePicker) {
-                          openNativePicker(event.currentTarget);
-                        }
-                      }}
                       placeholder={`Masukkan ${field.label.toLowerCase()}`}
-                      className={`form-control career-stage-custom-input h-11 w-full min-w-0 rounded-md text-sm [color-scheme:light] dark:[color-scheme:dark] ${
-                        usesNativePicker ? "cursor-pointer pr-11" : ""
-                      }`}
+                      className="form-control career-stage-custom-textarea block min-h-[132px] w-full min-w-0 resize-y rounded-md px-3 py-3 text-sm leading-6"
+                      rows={5}
                       required={field.required}
                     />
-                    {usesNativePicker ? (
-                      <button
-                        type="button"
-                        onClick={(event) => {
-                          const input = event.currentTarget
-                            .previousElementSibling;
-                          input?.focus();
-                          openNativePicker(input);
-                        }}
-                        className="absolute right-2 top-1/2 inline-flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-md text-slate-400 transition hover:bg-slate-100 hover:text-primary-500 dark:hover:bg-slate-800"
-                        aria-label={isTimeField ? "Pilih jam" : "Pilih tanggal"}
-                      >
-                        <Icon
-                          icon={
-                            isTimeField
-                              ? "heroicons-outline:clock"
-                              : "heroicons-outline:calendar"
+                  ) : (
+                    <div className="relative">
+                      <input
+                        type={
+                          isDateField
+                            ? "date"
+                            : isTimeField
+                              ? "time"
+                              : isLinkField
+                                ? "url"
+                                : "text"
+                        }
+                        value={fieldValue}
+                        onChange={(event) =>
+                          customDataApplication &&
+                          handleCustomDataChange(
+                            customDataApplication,
+                            field,
+                            event.target.value,
+                          )
+                        }
+                        onFocus={(event) => {
+                          if (usesNativePicker) {
+                            openNativePicker(event.currentTarget);
                           }
-                          width={17}
-                        />
-                      </button>
-                    ) : null}
-                  </div>
+                        }}
+                        onClick={(event) => {
+                          if (usesNativePicker) {
+                            openNativePicker(event.currentTarget);
+                          }
+                        }}
+                        placeholder={
+                          isLinkField
+                            ? "https://contoh.com"
+                            : `Masukkan ${field.label.toLowerCase()}`
+                        }
+                        className={`form-control career-stage-custom-input h-11 w-full min-w-0 rounded-md text-sm [color-scheme:light] dark:[color-scheme:dark] ${
+                          usesNativePicker ? "cursor-pointer pr-11" : ""
+                        }`}
+                        required={field.required}
+                      />
+                      {usesNativePicker ? (
+                        <button
+                          type="button"
+                          onClick={(event) => {
+                            const input =
+                              event.currentTarget.previousElementSibling;
+                            input?.focus();
+                            openNativePicker(input);
+                          }}
+                          className="absolute right-2 top-1/2 inline-flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-md text-slate-400 transition hover:bg-slate-100 hover:text-primary-500 dark:hover:bg-slate-800"
+                          aria-label={
+                            isTimeField ? "Pilih jam" : "Pilih tanggal"
+                          }
+                        >
+                          <Icon
+                            icon={
+                              isTimeField
+                                ? "heroicons-outline:clock"
+                                : "heroicons-outline:calendar"
+                            }
+                            width={17}
+                          />
+                        </button>
+                      ) : null}
+                    </div>
+                  )}
                 </div>
               );
             })}
@@ -2291,13 +3376,15 @@ const Tahapan = () => {
 
       <Modal
         activeModal={isProcessModalOpen}
-        onClose={closeProcessModal}
+        onClose={() => {
+          if (!processApplicationMutation.isPending) closeProcessModal();
+        }}
         title={
           processForm.action === "reject"
             ? "Tolak Pelamar"
             : processForm.action === "skip"
-            ? "Lewati Tahapan"
-            : "Lanjut Tahap Selanjutnya"
+              ? "Lewati Tahapan"
+              : "Lanjut Tahap Selanjutnya"
         }
         className="career-stages-modal max-w-xl"
         centered
@@ -2314,15 +3401,15 @@ const Tahapan = () => {
                 processForm.action === "reject"
                   ? "Tolak"
                   : processForm.action === "skip"
-                  ? "Lewati"
-                  : "Lanjutkan"
+                    ? "Lewati"
+                    : "Lanjutkan"
               }
               className={
                 processForm.action === "reject"
                   ? "btn-danger"
                   : processForm.action === "skip"
-                  ? "btn-warning"
-                  : "btn-success"
+                    ? "btn-warning"
+                    : "btn-success"
               }
               onClick={() => processFormRef.current?.requestSubmit()}
               isLoading={processApplicationMutation.isPending}
@@ -2340,7 +3427,8 @@ const Tahapan = () => {
               {processingApplication?.name || "-"}
             </p>
             <p className="mt-1 text-xs font-semibold text-slate-500">
-              {activeStage?.name || "-"} - {processingApplication?.jobTitle || "-"}
+              {activeStage?.name || "-"} -{" "}
+              {processingApplication?.jobTitle || "-"}
             </p>
           </div>
 

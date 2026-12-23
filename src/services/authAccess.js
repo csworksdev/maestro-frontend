@@ -60,9 +60,7 @@ const mapAuthenticatedMenus = (payload) => {
   );
 
   if (hasRoleMenuShape) {
-    const roleMenuGroups = topLevelList.map((item) =>
-      extractList(item?.menus),
-    );
+    const roleMenuGroups = topLevelList.map((item) => extractList(item?.menus));
 
     return mergeSidebarMenus(roleMenuGroups.map(mapBackendMenuToSidebar));
   }
@@ -74,7 +72,8 @@ const mapAuthenticatedPermissions = (payload) => {
   const data = payload?.data ?? payload;
   const topLevelList = extractList(payload);
   const permissionGroups = topLevelList.filter(
-    (item) => item && typeof item === "object" && Array.isArray(item.permissions),
+    (item) =>
+      item && typeof item === "object" && Array.isArray(item.permissions),
   );
 
   if (permissionGroups.length) {

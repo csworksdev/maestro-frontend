@@ -5,6 +5,7 @@ import Loading from "@/components/Loading";
 import Button from "@/components/ui/Button";
 import { Link, useNavigate } from "react-router-dom";
 import Swal from "sweetalert2";
+import { showToast } from "@/utils/showToast";
 import {
   DeleteSpecialization,
   getSpecializationAll,
@@ -86,7 +87,7 @@ const Specialization = () => {
       if (result.isConfirmed) {
         DeleteSpecialization(e.specialization_id).then((res) => {
           if (res.status) {
-            Swal.fire("Deleted!", "Your file has been deleted.", "success");
+            showToast("Deleted!", "Your file has been deleted.", "success");
             fetchData(pageIndex, pageSize, searchQuery);
           }
         });

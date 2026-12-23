@@ -46,12 +46,16 @@ const DashboardDaily = lazy(
 
 import { Routes } from "react-router-dom";
 const NotificationPage = lazy(() => import("@/pages/utility/notifications"));
-const RoleMenuBuilder = lazy(() => import("@/pages/usermanagement/role-menu"));
+const RoleMenuBuilder = lazy(() => import("@/pages/usermanagement/menu"));
 const RoleUser = lazy(() => import("@/pages/usermanagement/role"));
 const EditRoleUser = lazy(() => import("@/pages/usermanagement/role/edit"));
-const PermissionBuilder = lazy(() => import("@/pages/usermanagement/permission"));
+const PermissionBuilder = lazy(
+  () => import("@/pages/usermanagement/permission"),
+);
 const Department = lazy(() => import("@/pages/usermanagement/department"));
-const EditDepartment = lazy(() => import("@/pages/usermanagement/department/edit"));
+const EditDepartment = lazy(
+  () => import("@/pages/usermanagement/department/edit"),
+);
 const Loker = lazy(() => import("@/pages/usermanagement/loker"));
 const EditLoker = lazy(() => import("@/pages/usermanagement/loker/edit"));
 const Rekruitmen = lazy(() => import("@/pages/usermanagement/rekruitmen"));
@@ -65,7 +69,10 @@ import { RECRUITMENT_STAGE_DEFINITIONS } from "@/pages/usermanagement/rekruitmen
 
 const recruitmentStageRouteAliases = RECRUITMENT_STAGE_DEFINITIONS.flatMap(
   (stage) => [
-    { path: stage.route, element: <RecruitmentStagePage stageKey={stage.key} /> },
+    {
+      path: stage.route,
+      element: <RecruitmentStagePage stageKey={stage.key} />,
+    },
     {
       path: `tahapan/${stage.route}`,
       element: <RecruitmentStagePage stageKey={stage.key} />,
@@ -168,7 +175,7 @@ const HydroRoutes = () => {
           <Route path="add" element={<EditTrainer />} />
           <Route path="Edit" element={<EditTrainer />} />
         </Route>
-        <Route index path="notifications" element={<NotificationPage />} />
+        <Route path="notifications" element={<NotificationPage />} />
         <Route path="role-menu" element={<RoleMenuBuilder />} />
         <Route path="role-user">
           <Route index element={<RoleUser />} />

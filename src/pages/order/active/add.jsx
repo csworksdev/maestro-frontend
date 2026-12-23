@@ -3,7 +3,7 @@ import { useLocation, useNavigate } from "react-router-dom";
 import { yupResolver } from "@hookform/resolvers/yup";
 import * as yup from "yup";
 import { useForm } from "react-hook-form";
-import Swal from "sweetalert2";
+import { showToast } from "@/utils/showToast";
 import AsyncSelect from "react-select/async";
 import Select from "@/components/ui/Select";
 import Flatpickr from "react-flatpickr";
@@ -25,7 +25,6 @@ import {
 } from "@/axios/masterdata/siswa";
 import { getKolamByBranch } from "@/axios/referensi/kolam";
 import { AddOrderDetail } from "@/axios/masterdata/orderDetail";
-import { UpdateTrainerSchedule } from "@/axios/masterdata/trainerSchedule";
 import { getCabangAll } from "@/axios/referensi/cabang";
 import { hari, jam, gender } from "@/constant/jadwal-default";
 import Textarea from "@/components/ui/Textarea";
@@ -157,7 +156,7 @@ const Add = () => {
       }
     } catch (error) {
       setLoadingError(error);
-      Swal.fire("Error", "Failed to load reference data.", "error");
+      showToast("Error", "Failed to load reference data.", "error");
     } finally {
       setLoading(false);
     }
@@ -175,55 +174,15 @@ const Add = () => {
     AddOrder(data)
       .then((res) => {
         if (res) {
-          Swal.fire("Added!", "Your order has been added.", "success").then(
+          showToast("Added!", "Your order has been added.", "success").then(
             () => {
-              const product = productData.find(
-                (item) => item.product_id === data.product
-              );
-              const trainer = trainerList.find(
-                (i) => i.trainer_id === data.trainer
-              );
-
-              selectedStudents.map((student) => {
-                const temp = orderDetail.map((item, index) => {
-                  item.order = res.data.order_id;
-                  item.day = filterTrainerByDay;
-                  item.time = filterTrainerByTime;
-                  item.price_per_meet =
-                    (data.price * parseInt(trainer.precentage_fee)) /
-                    100 /
-                    product.meetings;
-                  item.schedule_date = DateTime.fromISO(data.start_date)
-                    .plus({ days: 7 * (index + 1) })
-                    .toFormat("yyyy-MM-dd");
-                  item.student = student.value;
-                  return item;
-                });
-
-                for (let index = 0; index < temp.length; index++) {
-                  AddOrderDetail(temp[index], data).then((addres) => {
-                    if (addres.status === "success") {
-                      console.log("finished");
-                    }
-                  });
-                }
-              });
-
-              const params = {
-                coach: data.trainer,
-                day: filterTrainerByDay,
-                time: filterTrainerByTime,
-                is_free: false,
-              };
-              UpdateTrainerSchedule(params).then(() => {
-                navigate(-1);
-              });
+              navigate(-1);
             }
           );
         }
       })
       .catch((error) => {
-        Swal.fire("Error", "Failed to add order.", error);
+        showToast("Error", "Failed to add order.", "error");
       });
   };
 
@@ -231,7 +190,7 @@ const Add = () => {
     EditOrder(data.order_id, updatedData)
       .then((res) => {
         if (res.status) {
-          Swal.fire("Updated!", "Your order has been updated.", "success").then(
+          showToast("Updated!", "Your order has been updated.", "success").then(
             () => {
               navigate(-1);
               for (let index = 0; index < orderDetail.length; index++) {
@@ -243,7 +202,7 @@ const Add = () => {
                     }
                   })
                   .catch((error) => {
-                    Swal.fire(
+                    showToast(
                       "Error",
                       "Failed to update order details.",
                       "error"
@@ -255,7 +214,7 @@ const Add = () => {
         }
       })
       .catch((error) => {
-        Swal.fire("Error", "Failed to update order.", "error");
+        showToast("Error", "Failed to update order.", "error");
       });
   };
 
@@ -346,7 +305,7 @@ const Add = () => {
       }
     } catch (error) {
       setLoadingError(error);
-      Swal.fire("Error", "Failed to load branch data.", "error");
+      showToast("Error", "Failed to load branch data.", "error");
     } finally {
       setLoading(false);
     }
@@ -376,7 +335,7 @@ const Add = () => {
       setFilterTrainerByPool(e.target.value);
     } catch (error) {
       setLoadingError(error);
-      Swal.fire("Error", "Failed to load pool data.", "error");
+      showToast("Error", "Failed to load pool data.", "error");
     }
     setPoolNotes("");
     const pool_notes = kolamOption.find(
@@ -442,7 +401,7 @@ const Add = () => {
           setTrainerOption(trainerOptions);
         } catch (error) {
           setTrainerLoadingError(error);
-          Swal.fire("Error", "Failed to load trainers.", "error");
+          showToast("Error", "Failed to load trainers.", "error");
         }
       };
       filterTrainer();
@@ -479,7 +438,7 @@ const Add = () => {
     if (selectedOptions.length <= maxStudents) {
       setSelectedStudents(selectedOptions);
     } else {
-      Swal.fire(
+      showToast(
         "Limit Exceeded",
         `You can only select up to ${maxStudents} students.`,
         "warning"
@@ -497,7 +456,7 @@ const Add = () => {
       callback(students);
     } catch (error) {
       setStudentLoadingError(error);
-      Swal.fire("Error", "Failed to load student options.", "error");
+      showToast("Error", "Failed to load student options.", "error");
       callback([]);
     }
   };
@@ -514,7 +473,7 @@ const Add = () => {
       setDefaultStudentOptions(students);
     } catch (error) {
       setStudentLoadingError(error);
-      Swal.fire("Error", "Failed to load default students.", "error");
+      showToast("Error", "Failed to load default students.", "error");
     }
   };
 

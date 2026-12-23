@@ -1,4 +1,5 @@
 import { useRef } from "react";
+import { showToast } from "@/utils/showToast";
 
 export function useWhatsAppTab() {
   const waTabRef = useRef(null);
@@ -7,7 +8,7 @@ export function useWhatsAppTab() {
     if (!waTabRef.current || waTabRef.current.closed) {
       waTabRef.current = window.open("https://web.whatsapp.com", "whatsappTab");
       if (!waTabRef.current) {
-        alert("Popup blocked. Please allow popups for this site.");
+        showToast("Popup blocked", "Please allow popups for this site.", "warning");
       }
     } else {
       waTabRef.current.focus();
@@ -24,7 +25,7 @@ export function useWhatsAppTab() {
     } else {
       waTabRef.current = window.open(url, "whatsappTab");
       if (!waTabRef.current) {
-        alert("Popup blocked. Please allow popups for this site.");
+        showToast("Popup blocked", "Please allow popups for this site.", "warning");
       }
     }
   };

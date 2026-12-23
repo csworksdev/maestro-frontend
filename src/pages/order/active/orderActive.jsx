@@ -4,6 +4,7 @@ import Loading from "@/components/Loading";
 import Button from "@/components/ui/Button";
 import { Link, useNavigate } from "react-router-dom";
 import Swal from "sweetalert2";
+import { showToast } from "@/utils/showToast";
 import {
   DeleteOrder,
   getOrderAll,
@@ -16,14 +17,14 @@ import TableAction from "@/components/globals/table/tableAction";
 import Modal from "@/components/ui/Modal";
 import DetailOrder from "./detail";
 import { Icon } from "@iconify/react";
-import Tooltip from "@/components/ui/Tooltip";
+import { orderMeetingsColumn } from "@/components/OrderMeetings";
 import { DateTime } from "luxon";
 import { toProperCase } from "@/utils";
 import EditModal from "./editModal";
 import { useAuthStore } from "@/redux/slicers/authSlice";
 import MutasiSiswaModal from "./mutasiSiswa";
 import FrequencyModal from "./frequencyModal";
-import FilterModal, { EMPTY_FILTERS } from "./filterModal";
+import FilterSidebar, { EMPTY_FILTERS } from "./filterModal";
 
 const ACTION_SHARED_CLASS = "shadow-sm transition-colors";
 
@@ -154,7 +155,7 @@ const OrderActive = ({ is_finished = null }) => {
   const [editModalVisible, setEditModalVisible] = useState(false);
   const [mutasiModalVisible, setMutasiModalVisible] = useState(false);
   const [frequencyModalVisible, setFrequencyModalVisible] = useState(false);
-  const [filterModalVisible, setFilterModalVisible] = useState(false);
+  const [filterSidebarVisible, setFilterSidebarVisible] = useState(false);
   const [filters, setFilters] = useState(EMPTY_FILTERS);
   const [isEdited, setisEdited] = useState(false);
   const [modalData, setModalData] = useState(null);
@@ -170,6 +171,7 @@ const OrderActive = ({ is_finished = null }) => {
   ) => {
     try {
       setIsLoading(true);
+      setListData();
       const params = {
         page: page + 1,
         page_size: size,
@@ -190,32 +192,33 @@ const OrderActive = ({ is_finished = null }) => {
         params.filter_payment_status = activeFilters.filter_payment_status;
       }
 
-      const res = await getOrderAll(params);
-      if (!res?.data) {
-        throw new Error("Order response is empty");
-      }
+      getOrderAll(params)
+        .then((res) => {
+          const updateData = res.data.results.map((item) => ({
+            ...item,
+            listname: (item.students || [])
+              .map((i) => i.student_fullname)
+              .join(", "),
+            orderRegistrationStatus: getOrderRegistrationStatus(
+              item.students || [],
+            ),
+          }));
 
-      const results = Array.isArray(res.data.results) ? res.data.results : [];
-      const updateData = results.map((item) => ({
-        ...item,
-        listname: (item.students || [])
-          .map((i) => i.student_fullname)
-          .join(", "),
-        orderRegistrationStatus: getOrderRegistrationStatus(
-          item.students || [],
-        ),
-      }));
-
-      setListData({
-        ...res.data,
-        count: res.data.count ?? updateData.length,
-        results: updateData,
-      });
+          res = {
+            ...res,
+            data: {
+              ...res.data,
+              results: updateData,
+            },
+          };
+          setListData(res.data);
+        })
+        .catch((error) => {
+          console.error("Error fetching order data:", error);
+        })
+        .finally(() => setIsLoading(false));
     } catch (error) {
-      console.error("Error fetching order data:", error);
-      setListData({ count: 0, results: [] });
-    } finally {
-      setIsLoading(false);
+      console.error("Error fetching data", error);
     }
   };
 
@@ -243,7 +246,7 @@ const OrderActive = ({ is_finished = null }) => {
     setPageIndex(0); // Reset to first page on search
   };
 
-  const handleApplyFilter = (newFilters) => {
+  const handleFilterChange = (newFilters) => {
     setFilters(newFilters);
     setPageIndex(0); // Reset to first page on filter change
   };
@@ -263,7 +266,7 @@ const OrderActive = ({ is_finished = null }) => {
       if (result.isConfirmed) {
         DeleteOrder(e.order_id).then((res) => {
           if (res.status) {
-            Swal.fire("Deleted!", "Your file has been deleted.", "success");
+            showToast("Deleted!", "Your file has been deleted.", "success");
             fetchData(pageIndex, pageSize, searchQuery);
           }
         });
@@ -305,14 +308,14 @@ const OrderActive = ({ is_finished = null }) => {
       if (result.isConfirmed) {
         try {
           await SettleOrder(e.order_id);
-          Swal.fire(
+          showToast(
             "Berhasil!",
             "Status berhasil diubah ke Settled.",
             "success",
           );
           fetchData(pageIndex, pageSize, searchQuery);
         } catch {
-          Swal.fire(
+          showToast(
             "Gagal!",
             "Terjadi kesalahan saat mengubah status.",
             "error",
@@ -361,7 +364,7 @@ const OrderActive = ({ is_finished = null }) => {
 
   const actionBlueprints = [
     {
-      name: "detail",
+      name: "Detail Paket",
       icon: "heroicons-outline:eye",
       intent: "success",
       handler: handleDetail,
@@ -410,6 +413,11 @@ const OrderActive = ({ is_finished = null }) => {
   const actionsAdmin = buildActions(
     actionBlueprints.filter((action) =>
       ["Perpanjang Paket", "Atur Frekuensi"].includes(action.name),
+    ),
+  );
+  const finishedActions = buildActions(
+    actionBlueprints.filter((action) =>
+      ["Detail Paket", "Perpanjang Paket"].includes(action.name),
     ),
   );
 
@@ -595,89 +603,7 @@ const OrderActive = ({ is_finished = null }) => {
         return <span>{row?.cell?.value}</span>;
       },
     },
-    {
-      Header: "Pertemuan",
-      accessor: "detail",
-      id: "detail",
-      width: 200,
-      Cell: (row) => {
-        let data = row?.cell?.value;
-        const unique = [
-          ...data.reduce((a, c) => a.set(c.meet, c), new Map()).values(),
-        ];
-
-        return (
-          <div className="flex flex-col">
-            {unique
-              .sort((a, b) => a.meet - b.meet)
-              .map((item, index) => (
-                <div
-                  className="flex flex-row text-center justify-center text-nowrap items-center gap-1"
-                  key={index}
-                >
-                  {item.real_date !== null ? (
-                    <>
-                      <span>
-                        {item.meet}. {item.real_date}
-                      </span>
-                      <span>
-                        {item.is_presence ? (
-                          <Tooltip
-                            placement="top"
-                            arrow
-                            content={"Sudah Absen"}
-                          >
-                            <div
-                              className={`w-full border-b border-b-gray-500 border-opacity-10 py-2 text-sm last:mb-0 cursor-pointer 
-                      first:rounded-t last:rounded-b flex space-x-2 items-center rtl:space-x-reverse
-                    `}
-                              key={index}
-                            >
-                              <span className="text-base">
-                                <Icon
-                                  icon="heroicons-outline:check"
-                                  color="green"
-                                  style={{ height: "20px", width: "20px" }}
-                                />
-                              </span>
-                            </div>
-                          </Tooltip>
-                        ) : null}
-                      </span>
-                      <span>
-                        {item.is_paid ? (
-                          <Tooltip
-                            placement="top"
-                            arrow
-                            content={"Sudah dibayar"}
-                          >
-                            <div
-                              className={`w-full border-b border-b-gray-500 border-opacity-10 py-2 text-sm last:mb-0 cursor-pointer 
-                        first:rounded-t last:rounded-b flex space-x-2 items-center rtl:space-x-reverse
-                      `}
-                              key={index}
-                            >
-                              <span className="text-base">
-                                <Icon
-                                  icon="heroicons-outline:currency-dollar"
-                                  color="green"
-                                  style={{ height: "20px", width: "20px" }}
-                                />
-                              </span>
-                            </div>
-                          </Tooltip>
-                        ) : null}
-                      </span>
-                    </>
-                  ) : (
-                    "[...]"
-                  )}
-                </div>
-              ))}
-          </div>
-        );
-      },
-    },
+    orderMeetingsColumn("detail"),
     {
       Header: "action",
       accessor: "action",
@@ -685,10 +611,26 @@ const OrderActive = ({ is_finished = null }) => {
       sticky: "right",
       Cell: (row) => {
         if (row?.row?.original?.is_finish === true) {
+          const canManageFinishedOrder = [
+            "Superuser",
+            "Finance",
+            "Admin",
+          ].includes(roles);
+
           return (
-            <span className="inline-flex items-center rounded bg-slate-100 px-2 py-1 text-xs font-semibold text-slate-600 dark:bg-slate-700 dark:text-slate-200">
-              Order selesai
-            </span>
+            <div className="flex flex-wrap justify-center items-center gap-2">
+              <span className="inline-flex items-center rounded bg-slate-100 px-2 py-1 text-xs font-semibold text-slate-600 dark:bg-slate-700 dark:text-slate-200">
+                Order selesai
+              </span>
+              {canManageFinishedOrder &&
+                finishedActions.map((action, index) => (
+                  <TableAction
+                    key={action.id || action.name || index}
+                    action={action}
+                    row={row}
+                  />
+                ))}
+            </div>
           );
         } else {
           if (roles == "Superuser" || roles == "Finance") {
@@ -743,11 +685,7 @@ const OrderActive = ({ is_finished = null }) => {
     },
   ];
 
-  const fixColumn = () => {
-    let newData = [...COLUMNS];
-    if (is_finished === true) newData.splice(-1);
-    return newData;
-  };
+  const fixColumn = () => [...COLUMNS];
 
   const updatedListData = (newData) => {
     let data = [...listData.results];
@@ -774,28 +712,32 @@ const OrderActive = ({ is_finished = null }) => {
 
   return (
     <>
+      <button
+        type="button"
+        aria-label="Buka filter order"
+        aria-expanded={filterSidebarVisible}
+        onClick={() => setFilterSidebarVisible(true)}
+        className="fixed right-0 top-1/2 z-[890] flex -translate-y-1/2 items-center gap-2 rounded-l-lg bg-slate-800 px-3 py-3 text-sm font-medium text-white shadow-lg transition-colors hover:bg-primary-600 dark:bg-slate-700 dark:hover:bg-primary-600"
+      >
+        <Icon icon="heroicons-outline:adjustments-horizontal" className="text-lg" />
+        <span className="hidden sm:inline">Filter</span>
+        {activeFilterCount > 0 && (
+          <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-primary-500 px-1 text-xs font-semibold text-white">
+            {activeFilterCount}
+          </span>
+        )}
+      </button>
+      <FilterSidebar
+        defaultFilters={filters}
+        isOpen={filterSidebarVisible}
+        onChange={handleFilterChange}
+        onClose={() => setFilterSidebarVisible(false)}
+      />
       {isLoading ? (
         <Loading />
       ) : (
         <>
           <div className="flex flex-wrap items-center gap-3 mb-5">
-            <Button
-              className="shrink-0 bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-slate-700 dark:text-slate-200"
-              onClick={() => setFilterModalVisible(true)}
-            >
-              <span className="flex items-center">
-                <Icon
-                  icon="heroicons-outline:adjustments-horizontal"
-                  className="mr-2"
-                />
-                Filter
-                {activeFilterCount > 0 && (
-                  <span className="ml-2 inline-flex h-5 w-5 items-center justify-center rounded-full bg-primary-500 text-xs font-semibold text-white">
-                    {activeFilterCount}
-                  </span>
-                )}
-              </span>
-            </Button>
             <div className="min-w-[240px] flex-1 [&>div]:mb-0">
               <Search searchValue={searchQuery} handleSearch={handleSearch} />
             </div>
@@ -859,20 +801,6 @@ const OrderActive = ({ is_finished = null }) => {
                 defaultOrder={modalData}
                 onClose={() => setMutasiModalVisible(false)}
                 isEdit={(e) => setisEdited(e)}
-              />
-            </Modal>
-          )}
-          {filterModalVisible && (
-            <Modal
-              title="Filter Order"
-              activeModal={filterModalVisible}
-              onClose={() => setFilterModalVisible(false)}
-              className="max-w-lg"
-            >
-              <FilterModal
-                defaultFilters={filters}
-                onApply={handleApplyFilter}
-                onClose={() => setFilterModalVisible(false)}
               />
             </Modal>
           )}

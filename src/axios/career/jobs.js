@@ -1,7 +1,16 @@
 import { axiosConfig } from "../config";
+import { isLocalApiProxy } from "@/utils/apiUrl";
 
+const storageApiBaseUrl = String(
+  import.meta.env.VITE_STORAGE_API_URL || "",
+).replace(/\/$/, "");
+const useLocalProxy = isLocalApiProxy();
 export const getCareerJobs = (params) => {
   return axiosConfig.get("/api/career/jobs/", { params });
+};
+
+export const getCareerApplicationFormOptions = () => {
+  return axiosConfig.get("/career/jobs/form/");
 };
 
 export const getCareerJob = (id) => {
@@ -33,19 +42,35 @@ export const getCareerDashboardJobs = (params, options = {}) => {
 };
 
 export const getCareerDashboardApplications = (params, options = {}) => {
-  return axiosConfig.get("/api/career/dashboard/applications/", { ...options, params });
+  return axiosConfig.get("/api/career/dashboard/applications/", {
+    ...options,
+    params,
+  });
 };
 
 export const getCareerDashboardDepartments = (params, options = {}) => {
-  return axiosConfig.get("/api/career/dashboard/departments/", { ...options, params });
+  return axiosConfig.get("/api/career/dashboard/departments/", {
+    ...options,
+    params,
+  });
 };
 
 export const getCareerDashboardBranches = (params, options = {}) => {
-  return axiosConfig.get("/api/career/dashboard/branches/", { ...options, params });
+  return axiosConfig.get("/api/career/dashboard/branches/", {
+    ...options,
+    params,
+  });
 };
 
 export const getCareerApplications = (params) => {
   return axiosConfig.get("/api/career/applications/", { params });
+};
+
+export const exportCareerApplications = (params) => {
+  return axiosConfig.get("/api/career/applications/export/", {
+    params,
+    responseType: "blob",
+  });
 };
 
 export const getCareerApplication = (id) => {
@@ -57,18 +82,59 @@ export const startCareerApplication = (id) => {
 };
 
 export const processCareerApplicationStage = (id, data) => {
-  return axiosConfig.post(`/api/career/applications/${id}/stage-process/`, data);
+  return axiosConfig.post(
+    `/api/career/applications/${id}/stage-process/`,
+    data,
+  );
 };
 
 export const saveCareerApplicationStageCustomData = (
   applicationId,
   stageId,
-  customData
+  customData,
 ) => {
   return axiosConfig.post(
     `/api/career/applications/${applicationId}/stages/${stageId}/custom-data/`,
-    { custom_data: customData }
+    { custom_data: customData },
   );
+};
+
+export const uploadCareerApplicationAttachment = (file) => {
+  const formData = new FormData();
+  formData.append("file", file);
+  formData.append("folder", "career/applications/attachments");
+
+  const storageUrl = useLocalProxy
+    ? "/__storage_api/api/storage/"
+    : storageApiBaseUrl
+      ? `${storageApiBaseUrl}/api/storage/`
+      : "/api/storage/";
+
+  return axiosConfig.post(storageUrl, formData, {
+    ...(useLocalProxy ? { baseURL: window.location.origin } : {}),
+    headers: {
+      "Content-Type": "multipart/form-data",
+    },
+  });
+};
+
+export const deleteCareerApplicationAttachment = (fileKey) => {
+  const storageUrl = useLocalProxy
+    ? "/__storage_api/api/storage/"
+    : storageApiBaseUrl
+      ? `${storageApiBaseUrl}/api/storage/`
+      : "/api/storage/";
+
+  const formData = new FormData();
+  formData.append("file_key", fileKey);
+
+  return axiosConfig.delete(storageUrl, {
+    ...(useLocalProxy ? { baseURL: window.location.origin } : {}),
+    data: formData,
+    headers: {
+      "Content-Type": "multipart/form-data",
+    },
+  });
 };
 
 export const startCareerApplications = (data) => {
@@ -78,14 +144,14 @@ export const startCareerApplications = (data) => {
 export const createCareerApplicationTrainer = (applicationId) => {
   return axiosConfig.post(
     `/api/career/applications/${applicationId}/create-trainer/`,
-    { application_id: [applicationId] }
+    { application_id: [applicationId] },
   );
 };
 
 export const createCareerApplicationTrainersBulk = (data) => {
   return axiosConfig.post(
     "/api/career/applications/create-trainer-bulk/",
-    data
+    data,
   );
 };
 
@@ -102,7 +168,10 @@ export const addCareerStage = (departmentId, data) => {
 };
 
 export const editCareerStage = (departmentId, stageId, data) => {
-  return axiosConfig.put(`/api/career/stages/${departmentId}/${stageId}/`, data);
+  return axiosConfig.put(
+    `/api/career/stages/${departmentId}/${stageId}/`,
+    data,
+  );
 };
 
 export const deleteCareerStage = (departmentId, stageId) => {

@@ -5,7 +5,7 @@ import { useLocation, useNavigate } from "react-router-dom";
 import { yupResolver } from "@hookform/resolvers/yup";
 import * as yup from "yup";
 import { useForm } from "react-hook-form";
-import Swal from "sweetalert2";
+import { showToast } from "@/utils/showToast";
 import { AddUsers, EditUsers } from "@/axios/userManagement/user";
 import Select from "@/components/ui/Select";
 import { getRolesAll } from "@/axios/userManagement/role";
@@ -73,13 +73,13 @@ const Edit = () => {
     AddUsers(data)
       .then((res) => {
         if (res) {
-          Swal.fire("Added!", "User has been added.", "success").then(() =>
+          showToast("Added!", "User has been added.", "success").then(() =>
             navigate(-1)
           );
         }
       })
       .catch((error) => {
-        Swal.fire("Error!", "There was an error adding the user.", "error");
+        showToast("Error!", "There was an error adding the user.", "error");
       });
   };
 
@@ -87,13 +87,13 @@ const Edit = () => {
     EditUsers(data.user_id, updatedData)
       .then((res) => {
         if (res) {
-          Swal.fire("Edited!", "User has been edited.", "success").then(() =>
+          showToast("Edited!", "User has been edited.", "success").then(() =>
             navigate(-1)
           );
         }
       })
       .catch((error) => {
-        Swal.fire("Error!", "There was an error editing the user.", "error");
+        showToast("Error!", "There was an error editing the user.", "error");
       });
   };
 

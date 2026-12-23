@@ -17,8 +17,6 @@ import {
   searchSiswa,
 } from "@/axios/masterdata/siswa";
 import Loading from "@/components/Loading";
-import { AddOrderDetail } from "@/axios/masterdata/orderDetail";
-import { AddOrderScheduleV2 } from "@/axios/schedule/orderSchedule";
 import { AddOrder } from "@/axios/masterdata/order";
 import { XenditCreatePaymentLink } from "@/axios/xendit";
 import { toProperCase, toNormalizePhone } from "@/utils";
@@ -26,7 +24,7 @@ import { generateExternalId } from "@/utils/xendit-uuid";
 import InputGroup from "@/components/ui/InputGroup";
 import Flatpickr from "react-flatpickr";
 import AsyncSelect from "react-select/async";
-import Swal from "sweetalert2";
+import { showToast } from "@/utils/showToast";
 import { useAuthStore } from "@/redux/slicers/authSlice";
 
 // status registrasi
@@ -100,6 +98,7 @@ const AddJadwal = ({
   const [, forceUpdate] = useReducer((x) => x + 1, 0);
   const [isSplitInvoice, setIsSplitInvoice] = useState(false);
   const [isInvoice, setIsInvoice] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   // fetch old students
   const [defaultStudentOptions, setDefaultStudentOptions] = useState([]);
@@ -341,55 +340,13 @@ const AddJadwal = ({
                     student_id: student.student_id,
                     is_new: student.is_new,
                   })),
-            invoice_id: invoiceExternalId,
+            invoice_id: null,
           };
 
           const res = await AddOrder(updatedData);
 
           if (res) {
-            // ⬇️ KUMPULKAN SEMUA PROMISE DARI AddOrderDetail
-            const orderDetailPromises = [];
-
-            updatedData.students.forEach((student) => {
-              for (let i = 0; i < product.meetings; i++) {
-                const temp = {
-                  order: res.data.order_id,
-                  day: inputValue.day,
-                  time: inputValue.time,
-                  price_per_meet: Math.floor(
-                    (product.price * parseInt(inputValue.trainer_percentage)) /
-                      100 /
-                      product.meetings,
-                  ),
-                  schedule_date: DateTime.now()
-                    .plus({ days: 7 * (i + 1) })
-                    .toFormat("yyyy-MM-dd"),
-                  student: student.student_id,
-                  meet: i + 1,
-                  is_presence: false,
-                  presence_by_id: inputValue.trainer.trainer_id,
-                };
-
-                orderDetailPromises.push(AddOrderDetail(temp)); // tanpa await
-              }
-            });
-
-            await Promise.all(orderDetailPromises); // baru dijalankan bareng-bareng
-
-            // ✅ BARU LANJUTKAN KE AddOrderScheduleV2
-            const params = {
-              branch: inputValue.branch,
-              pool: inputValue.pool.value,
-              trainer: inputValue.trainer.trainer_id,
-              order: res.data.order_id, // ini typo sebelumnya: res.order_id (harusnya res.data.order_id)
-              day: inputValue.day,
-              time: inputValue.time,
-              is_free: true,
-            };
-            let data = await AddOrderScheduleV2(params);
-            if (data.data.status === "success") {
-              completedOrders += 1;
-            }
+            completedOrders += 1;
           }
         }
         // else {
@@ -470,6 +427,9 @@ const AddJadwal = ({
   };
 
   const onSubmit = async (newData) => {
+    if (isSubmitting) return;
+
+    setIsSubmitting(true);
     try {
       const newStudents = await submitNewStudent();
       const allStudents = [...selectedStudents, ...newStudents];
@@ -509,6 +469,8 @@ const AddJadwal = ({
       await createInvoice({ ...newData, updatedStudents });
     } catch (err) {
       console.error("Gagal submit atau membuat invoice:", err);
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
@@ -792,7 +754,7 @@ const AddJadwal = ({
     if (selectedOptions.length <= maxStudents) {
       setSelectedOldStudents(selectedOptions);
     } else {
-      Swal.fire(
+      showToast(
         "Limit Exceeded",
         `You can only select up to ${maxStudents} students.`,
         "warning",
@@ -812,7 +774,7 @@ const AddJadwal = ({
       callback(students);
     } catch (error) {
       setStudentLoadingError(error);
-      Swal.fire("Error", "Failed to load student options.", "error");
+      showToast("Error", "Failed to load student options.", "error");
       callback([]);
     }
   };
@@ -832,7 +794,7 @@ const AddJadwal = ({
       setDefaultStudentOptions(students);
     } catch (error) {
       setStudentLoadingError(error);
-      Swal.fire("Error", "Failed to load default students.", "error");
+      showToast("Error", "Failed to load default students.", "error");
     }
   };
 
@@ -1524,7 +1486,8 @@ const AddJadwal = ({
             <Button
               type="submit"
               className="btn btn-dark"
-              disabled={selectedProduct.length === 0}
+              isLoading={isSubmitting}
+              disabled={selectedProduct.length === 0 || isSubmitting}
             >
               Buat Order
             </Button>

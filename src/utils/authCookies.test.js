@@ -46,11 +46,13 @@ describe("authCookies", () => {
     );
 
     expect(window.localStorage.getItem(AUTH_STORAGE_KEY)).toBeNull();
-    expect(JSON.parse(window.sessionStorage.getItem(AUTH_STORAGE_KEY))).toEqual({
-      access: "session-access",
-      refresh: "session-refresh",
-      data: { user_id: "7", roles: "Coach" },
-    });
+    expect(JSON.parse(window.sessionStorage.getItem(AUTH_STORAGE_KEY))).toEqual(
+      {
+        access: "session-access",
+        refresh: "session-refresh",
+        data: { user_id: "7", roles: "Coach" },
+      },
+    );
   });
 
   it("clears mirrored auth storage on logout", () => {

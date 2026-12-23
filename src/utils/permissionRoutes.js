@@ -1,10 +1,6 @@
 import { hasAnyPermission } from "@/utils/accessControl";
 
-const ALWAYS_ALLOWED_PATHS = new Set([
-  "",
-  "dashboard",
-  "notifications",
-]);
+const ALWAYS_ALLOWED_PATHS = new Set(["", "dashboard", "notifications"]);
 
 const ROUTE_MODELS = [
   { path: "role-menu", permissions: ["change_group", "change_menu"] },
@@ -200,7 +196,8 @@ const getRouteRule = (path) => {
   const normalizedPath = normalizePath(path);
   return ROUTE_MODELS.find(
     (rule) =>
-      normalizedPath === rule.path || normalizedPath.startsWith(`${rule.path}/`),
+      normalizedPath === rule.path ||
+      normalizedPath.startsWith(`${rule.path}/`),
   );
 };
 
@@ -247,7 +244,10 @@ export const canAccessPath = ({
   const normalizedPath = normalizePath(pathname);
   const firstSegment = normalizedPath.split("/")[0] || "";
 
-  if (ALWAYS_ALLOWED_PATHS.has(normalizedPath) || ALWAYS_ALLOWED_PATHS.has(firstSegment)) {
+  if (
+    ALWAYS_ALLOWED_PATHS.has(normalizedPath) ||
+    ALWAYS_ALLOWED_PATHS.has(firstSegment)
+  ) {
     return true;
   }
 
@@ -263,11 +263,14 @@ export const canAccessPath = ({
   const permissionCandidates = getRoutePermissionCandidates(normalizedPath);
   const hasPermissionData = permissionCodes.length > 0;
   const hasPermissionAccess =
-    hasPermissionData && hasAnyPermission(permissionCodes, permissionCandidates);
+    hasPermissionData &&
+    hasAnyPermission(permissionCodes, permissionCandidates);
 
   if (hasMenuAccess) {
     if (allowMenuAccessOnly) return true;
-    return !hasPermissionData || !permissionCandidates.length || hasPermissionAccess;
+    return (
+      !hasPermissionData || !permissionCandidates.length || hasPermissionAccess
+    );
   }
 
   if (permissionCandidates.length) {

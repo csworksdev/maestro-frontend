@@ -70,7 +70,9 @@ export const processApplicationStage = async ({
     if (status === "rejected") {
       const startedStageId = getStageId(startedStage);
       if (!startedStageId) {
-        throw new Error("Tahap awal pelamar tidak ditemukan dari response start.");
+        throw new Error(
+          "Tahap awal pelamar tidak ditemukan dari response start.",
+        );
       }
 
       await submitApplicationDecision(targetApplicationId, {

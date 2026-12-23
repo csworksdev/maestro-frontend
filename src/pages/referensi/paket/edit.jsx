@@ -5,7 +5,7 @@ import { useLocation, useNavigate } from "react-router-dom";
 import { yupResolver } from "@hookform/resolvers/yup";
 import * as yup from "yup";
 import { useForm } from "react-hook-form";
-import Swal from "sweetalert2";
+import { showToast } from "@/utils/showToast";
 import { AddPaket, EditPaket } from "@/axios/referensi/paket";
 
 const Edit = () => {
@@ -41,7 +41,7 @@ const Edit = () => {
   const handleAdd = (data) => {
     AddPaket(data).then((res) => {
       if (res.status)
-        Swal.fire("Added!", "Your file has been Added.", "success").then(() =>
+        showToast("Added!", "Your file has been Added.", "success").then(() =>
           navigate(-1)
         );
     });
@@ -50,12 +50,12 @@ const Edit = () => {
   const handleUpdate = (updatedData) => {
     EditPaket(data.package_id, updatedData)
       .then(() => {
-        Swal.fire("Edited!", "Your file has been Edited.", "success").then(() =>
+        showToast("Edited!", "Your file has been Edited.", "success").then(() =>
           navigate(-1)
         );
       })
       .catch((error) => {
-        Swal.fire("Failed!", `${error}`, "error");
+        showToast("Failed!", `${error}`, "error");
       });
   };
 

@@ -4,8 +4,11 @@ import {
   AddTrainer,
   DeleteTrainer,
   EditTrainer,
+  getTrainerDocuments,
+  deleteTrainerDocument,
   getTrainerAll,
   getTrainerAllNew,
+  resetTrainerPassword,
 } from "../../../src/axios/masterdata/trainer";
 
 const { mockGet, mockPost, mockPut, mockDelete } = vi.hoisted(() => ({
@@ -88,6 +91,32 @@ describe("trainer api", () => {
 
     expect(result).toBe(response);
     expect(mockDelete).toHaveBeenCalledWith("/api/trainer/3/");
+  });
+
+  it("resets trainer password without exposing it in the request body", async () => {
+    const response = { status: 200 };
+    mockPut.mockResolvedValue(response);
+
+    const result = await resetTrainerPassword(9);
+
+    expect(result).toBe(response);
+    expect(mockPut).toHaveBeenCalledWith("/api/trainer/9/reset-password/");
+  });
+
+  it("uses the configured production API for trainer documents", async () => {
+    mockGet.mockResolvedValue({ data: { results: [] } });
+    mockDelete.mockResolvedValue({ status: 204 });
+
+    await getTrainerDocuments("trainer/1", { page: 2 });
+    await deleteTrainerDocument("trainer/1", "document/2");
+
+    expect(mockGet).toHaveBeenCalledWith(
+      "/api/trainer/trainer%2F1/documents/",
+      { params: { page: 2 } },
+    );
+    expect(mockDelete).toHaveBeenCalledWith(
+      "/api/trainer/trainer%2F1/documents/document%2F2/",
+    );
   });
 
   it("logs errors and returns undefined", async () => {

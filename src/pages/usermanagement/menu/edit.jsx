@@ -6,7 +6,7 @@ import { useLocation, useNavigate } from "react-router-dom";
 import { yupResolver } from "@hookform/resolvers/yup";
 import * as yup from "yup";
 import { useForm } from "react-hook-form";
-import Swal from "sweetalert2";
+import { showToast } from "@/utils/showToast";
 import { AddMenus, EditMenus } from "@/axios/userManagement/menu";
 
 const Edit = () => {
@@ -43,13 +43,13 @@ const Edit = () => {
     AddMenus(data)
       .then((res) => {
         if (res) {
-          Swal.fire("Added!", "Menu has been added.", "success").then(() =>
+          showToast("Added!", "Menu has been added.", "success").then(() =>
             navigate(-1)
           );
         }
       })
       .catch((error) => {
-        Swal.fire("Error!", "There was an error adding the menu.", "error");
+        showToast("Error!", "There was an error adding the menu.", "error");
       });
   };
 
@@ -57,13 +57,13 @@ const Edit = () => {
     EditMenus(data.menu_id, updatedData)
       .then((res) => {
         if (res) {
-          Swal.fire("Edited!", "Menu has been edited.", "success").then(() =>
+          showToast("Edited!", "Menu has been edited.", "success").then(() =>
             navigate(-1)
           );
         }
       })
       .catch((error) => {
-        Swal.fire("Error!", "There was an error editing the menu.", "error");
+        showToast("Error!", "There was an error editing the menu.", "error");
       });
   };
 

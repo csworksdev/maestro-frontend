@@ -13,7 +13,7 @@ import { login } from "@/axios/auth/auth";
 import { requestAndSendToken } from "@/utils/fcm";
 import { axiosConfig } from "@/axios/config";
 import { DateTime } from "luxon";
-import Swal from "sweetalert2";
+import { showToast } from "@/utils/showToast";
 import { loadAuthenticatedAccess } from "@/services/authAccess";
 
 const schema = yup.object({
@@ -54,7 +54,7 @@ const LoginForm = () => {
 
         if (!accessResult || accessResult.accessError) {
           logOut();
-          await Swal.fire({
+          await showToast({
             icon: "error",
             title: "Backend access belum terhubung",
             text:
@@ -67,7 +67,7 @@ const LoginForm = () => {
         // ✅ Simpan presence default
         localStorage.setItem(
           "presenceSelected",
-          DateTime.now().toFormat("c") - 1
+          DateTime.now().toFormat("c") - 1,
         );
 
         // ✅ Kirim FCM token setelah login berhasil
@@ -83,13 +83,13 @@ const LoginForm = () => {
                 headers: {
                   Authorization: `Bearer ${access}`,
                 },
-              }
+              },
             );
             // console.log("✅ FCM token disimpan di server");
           } catch (err) {
             console.error(
               "❌ Gagal simpan FCM token:",
-              err.response?.data || err.message
+              err.response?.data || err.message,
             );
             return false;
           }
@@ -98,7 +98,7 @@ const LoginForm = () => {
         // ✅ Baru pindah ke dashboard
         navigate("/");
       } else {
-        Swal.fire({
+        showToast({
           title: "username or password invalid",
         });
       }
@@ -137,7 +137,7 @@ const LoginForm = () => {
     };
 
     const timeouts = [0, 80, 160, 320, 640].map((delay) =>
-      setTimeout(syncAutofillValues, delay)
+      setTimeout(syncAutofillValues, delay),
     );
     const intervalId = setInterval(syncAutofillValues, 500);
 

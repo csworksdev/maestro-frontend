@@ -36,11 +36,9 @@ export const RECRUITMENT_STAGE_DEFINITIONS = [
   },
 ];
 
-export const RECRUITMENT_STAGE_ROUTES =
-  RECRUITMENT_STAGE_DEFINITIONS.flatMap((stage) => [
-    stage.route,
-    `tahapan/${stage.route}`,
-  ]);
+export const RECRUITMENT_STAGE_ROUTES = RECRUITMENT_STAGE_DEFINITIONS.flatMap(
+  (stage) => [stage.route, `tahapan/${stage.route}`],
+);
 
 const normalizeStageText = (value = "") =>
   String(value || "")

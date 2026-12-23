@@ -4,6 +4,7 @@ import { getPresenceById } from "@/axios/trainer/presence";
 import Loading from "@/components/Loading";
 import Button from "@/components/ui/Button";
 import Swal from "sweetalert2";
+import { showToast } from "@/utils/showToast";
 import { UpdatePresenceById } from "@/axios/trainer/presence";
 import Flatpickr from "react-flatpickr";
 import { DateTime } from "luxon";
@@ -284,7 +285,7 @@ const PresenceCopy1 = () => {
       );
 
       if (missingProgress.length) {
-        await Swal.fire({
+        await showToast({
           title: "Oops!",
           html: `
             <div class="text-left">
@@ -335,7 +336,7 @@ const PresenceCopy1 = () => {
       if (!confirmation.isConfirmed) return;
 
       if (!checkMeetThreshold(updatedData)) {
-        await Swal.fire({
+        await showToast({
           title: "Oops!",
           text: "Silahkan isi pertemuan sebelumnya.",
           icon: "error",
@@ -373,7 +374,7 @@ const PresenceCopy1 = () => {
       const updateRes = await UpdatePresenceById(order_id, params);
       if (!updateRes) throw new Error("Failed to update presence");
 
-      await Swal.fire({
+      await showToast({
         title: hasStudentsInfo
           ? `Absensi ${updatedData.students_info.length} siswa`
           : `Siswa "${updatedData.students_info?.[0]?.fullname ?? "-"}"`,
@@ -384,7 +385,7 @@ const PresenceCopy1 = () => {
 
       fetchData();
     } catch (error) {
-      await Swal.fire({
+      await showToast({
         title: "Error",
         text: "Terjadi kesalahan saat memproses data. Silakan coba lagi.",
         icon: "error",
@@ -399,7 +400,7 @@ const PresenceCopy1 = () => {
       const targetOrder = orders.find((order) => order.order_id === identifier);
 
       if (!targetOrder) {
-        await Swal.fire({
+        await showToast({
           title: "Oops!",
           text: "Data order tidak ditemukan.",
           icon: "error",
@@ -413,7 +414,7 @@ const PresenceCopy1 = () => {
       );
 
       if (!meetDetails.length) {
-        await Swal.fire({
+        await showToast({
           title: "Oops!",
           text: "Detail siswa untuk pertemuan ini tidak ditemukan.",
           icon: "error",
@@ -426,7 +427,7 @@ const PresenceCopy1 = () => {
       const missingTime = meetDetails.some((detail) => !detail.real_time);
 
       if (missingDate || missingTime) {
-        await Swal.fire({
+        await showToast({
           title: "Oops!",
           text: "Silahkan isi tanggal dan jam kehadiran terlebih dahulu.",
           icon: "error",
@@ -437,7 +438,7 @@ const PresenceCopy1 = () => {
 
       const missingProgress = getDetailsMissingProgress(meetDetails);
       if (missingProgress.length) {
-        await Swal.fire({
+        await showToast({
           title: "Oops!",
           html: `
             <div class="text-left">
@@ -496,7 +497,7 @@ const PresenceCopy1 = () => {
       updatedItem &&
       (!updatedItem.real_date || !updatedItem.real_time)
     ) {
-      await Swal.fire({
+      await showToast({
         title: "Oops!",
         text: "Silahkan isi tanggal atau jam kehadiran.",
         icon: "error",

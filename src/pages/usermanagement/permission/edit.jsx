@@ -5,7 +5,7 @@ import { useLocation, useNavigate } from "react-router-dom";
 import { yupResolver } from "@hookform/resolvers/yup";
 import * as yup from "yup";
 import { useForm } from "react-hook-form";
-import Swal from "sweetalert2";
+import { showToast } from "@/utils/showToast";
 import {
   AddPermissions,
   EditPermissions,
@@ -40,13 +40,13 @@ const Edit = () => {
     AddPermissions(data)
       .then((res) => {
         if (res) {
-          Swal.fire("Added!", "Permission has been added.", "success").then(
+          showToast("Added!", "Permission has been added.", "success").then(
             () => navigate(-1)
           );
         }
       })
       .catch((error) => {
-        Swal.fire(
+        showToast(
           "Error!",
           "There was an error adding the permission.",
           "error"
@@ -58,13 +58,13 @@ const Edit = () => {
     EditPermissions(data.permission_id, updatedData)
       .then((res) => {
         if (res) {
-          Swal.fire("Edited!", "Permission has been edited.", "success").then(
+          showToast("Edited!", "Permission has been edited.", "success").then(
             () => navigate(-1)
           );
         }
       })
       .catch((error) => {
-        Swal.fire(
+        showToast(
           "Error!",
           "There was an error editing the permission.",
           "error"

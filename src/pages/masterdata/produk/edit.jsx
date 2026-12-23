@@ -5,7 +5,7 @@ import { useLocation, useNavigate } from "react-router-dom";
 import { yupResolver } from "@hookform/resolvers/yup";
 import * as yup from "yup";
 import { useForm } from "react-hook-form";
-import Swal from "sweetalert2";
+import { showToast } from "@/utils/showToast";
 import { getPaketAll } from "@/axios/referensi/paket";
 import Select from "@/components/ui/Select";
 import { getKolamAll } from "@/axios/referensi/kolam";
@@ -103,7 +103,7 @@ const Edit = () => {
     try {
       const res = await AddProduk(newData);
       if (res.status) {
-        Swal.fire("Added!", "Your product has been added.", "success").then(
+        showToast("Added!", "Your product has been added.", "success").then(
           () => navigate(-1)
         );
       }
@@ -116,7 +116,7 @@ const Edit = () => {
     try {
       const res = await EditProduk(data.product_id, updatedData);
       if (res.status) {
-        Swal.fire("Updated!", "Your product has been updated.", "success").then(
+        showToast("Updated!", "Your product has been updated.", "success").then(
           () => navigate(-1)
         );
       }

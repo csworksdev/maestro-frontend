@@ -5,7 +5,7 @@ import { useLocation, useNavigate } from "react-router-dom";
 import { yupResolver } from "@hookform/resolvers/yup";
 import * as yup from "yup";
 import { useForm } from "react-hook-form";
-import Swal from "sweetalert2";
+import { showToast } from "@/utils/showToast";
 import { AddKolam, EditKolam } from "@/axios/referensi/kolam";
 import Textarea from "@/components/ui/Textarea";
 import Select from "@/components/ui/Select";
@@ -23,6 +23,8 @@ const Edit = () => {
   const FormValidationSchema = yup
     .object({
       name: yup.string().required("Nama Kolam is required"),
+      entry_fee: yup.number().typeError("Biaya masuk harus berupa angka").min(0, "Biaya masuk tidak boleh negatif").required("Biaya masuk wajib diisi"),
+      pengantar_fee: yup.number().typeError("Biaya pengantar harus berupa angka").min(0, "Biaya pengantar tidak boleh negatif").required("Biaya pengantar wajib diisi"),
     })
     .required();
 
@@ -36,6 +38,10 @@ const Edit = () => {
   } = useForm({
     resolver: yupResolver(FormValidationSchema),
     mode: "all",
+    defaultValues: {
+      entry_fee: data.entry_fee ?? 0,
+      pengantar_fee: data.pengantar_fee ?? 0,
+    },
   });
 
   const handleCancel = () => {
@@ -67,7 +73,7 @@ const Edit = () => {
   const handleAdd = (data) => {
     AddKolam(data).then((res) => {
       if (res.status) {
-        Swal.fire("Added!", "Your file has been added.", "success").then(() =>
+        showToast("Added!", "Your file has been added.", "success").then(() =>
           navigate(-1)
         );
       }
@@ -75,22 +81,28 @@ const Edit = () => {
   };
 
   const handleUpdate = (updatedData) => {
-    EditKolam(data.pool_id, updatedData).then((res) => {
-      if (res.status) {
-        Swal.fire("Edited!", "Your file has been edited.", "success").then(() =>
-          navigate(-1)
-        );
-      }
-    });
+    EditKolam(data.pool_id, updatedData)
+      .then(() => showToast("Tersimpan", "Data kolam berhasil diperbarui.", "success"))
+      .then(() => navigate(-1))
+      .catch((error) =>
+        showToast(
+          "Kolam belum diperbarui",
+          error.response?.data?.message ?? "Gagal menyimpan perubahan kolam.",
+          "error",
+        ),
+      );
   };
 
-  const onSubmit = (data) => {
+  const onSubmit = (formData) => {
     const updatedEvent = {
-      ...data,
-      name: data.name,
-      address: data.address,
-      phone: data.phone,
-      branch: data.branch,
+      ...formData,
+      name: formData.name,
+      address: formData.address,
+      phone: formData.phone,
+      branch: formData.branch,
+      entry_fee: Number(formData.entry_fee),
+      pengantar_fee: Number(formData.pengantar_fee),
+      is_active: isUpdate ? (data.is_active ?? true) : true,
     };
 
     if (isUpdate) {
@@ -140,6 +152,26 @@ const Edit = () => {
             numericOnly: true,
           }}
         />
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+          <Textinput
+            name="entry_fee"
+            label="Biaya Masuk Kolam"
+            type="number"
+            placeholder="Masukkan biaya masuk kolam"
+            register={register}
+            error={errors.entry_fee?.message}
+            min="0"
+          />
+          <Textinput
+            name="pengantar_fee"
+            label="Biaya Pengantar"
+            type="number"
+            placeholder="Masukkan biaya pengantar"
+            register={register}
+            error={errors.pengantar_fee?.message}
+            min="0"
+          />
+        </div>
         <Select
           name="branch"
           label="Cabang"

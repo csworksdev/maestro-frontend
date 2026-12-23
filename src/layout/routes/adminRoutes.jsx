@@ -18,6 +18,8 @@ const DashboardSales = lazy(() => import("@/pages/newDashboard/sales"));
 // Master Data
 const Siswa = lazy(() => import("@/pages/masterdata/siswa"));
 const EditSiswa = lazy(() => import("@/pages/masterdata/siswa/edit"));
+const Kolam = lazy(() => import("@/pages/referensi/kolam"));
+const EditKolam = lazy(() => import("@/pages/referensi/kolam/edit"));
 
 // Order
 const Order = lazy(() => import("@/pages/order/active"));
@@ -28,6 +30,8 @@ const EditOrder = lazy(() => import("@/pages/order/active/edit"));
 const DetailOrder = lazy(() => import("@/pages/order/active/detail"));
 const CekJadwal = lazy(() => import("@/pages/order/cekJadwal/cekJadwal"));
 const Broadcast = lazy(() => import("@/pages/broadcast"));
+const FollowUpDashboard = lazy(() => import("@/pages/autoFollowUp/Dashboard"));
+const AutoFollowUp = lazy(() => import("@/pages/autoFollowUp"));
 
 // Xendit
 const XenditTransaction = lazy(() => import("@/pages/xendit/transaction"));
@@ -55,21 +59,31 @@ const Leave = lazy(() => import("@/pages/izin/admin/leave"));
 const FolloupPerpanjang = lazy(() => import("@/pages/perpanjangpaket/index"));
 const EditPromo = lazy(() => import("@/pages/masterdata/promo/edit"));
 const NotificationPage = lazy(() => import("@/pages/utility/notifications"));
+const Blogs = lazy(() => import("@/pages/blogs"));
+const BlogForm = lazy(() => import("@/pages/blogs/form"));
+const BlogMedia = lazy(() => import("@/pages/blogs/media"));
+const BlogTags = lazy(() => import("@/pages/blogs/tags"));
+const BlogCategories = lazy(() => import("@/pages/blogs/categories"));
 const RescheduleApprovedAdmin = lazy(
   () => import("@/pages/reschedule/admin/approved"),
 );
-const RoleMenuBuilder = lazy(() => import("@/pages/usermanagement/role-menu"));
+const RoleMenuBuilder = lazy(() => import("@/pages/usermanagement/menu"));
 const RoleUser = lazy(() => import("@/pages/usermanagement/role"));
 const EditRoleUser = lazy(() => import("@/pages/usermanagement/role/edit"));
-const PermissionBuilder = lazy(() => import("@/pages/usermanagement/permission"));
-const Department = lazy(() => import("@/pages/usermanagement/department"));
-const EditDepartment = lazy(() => import("@/pages/usermanagement/department/edit"));
-const Loker = lazy(() => import("@/pages/usermanagement/loker"));
-const EditLoker = lazy(() => import("@/pages/usermanagement/loker/edit"));
-const Rekruitmen = lazy(() => import("@/pages/usermanagement/rekruitmen"));
-const RekruitmenDetail = lazy(
-  () => import("@/pages/usermanagement/rekruitmen/detail"),
+const PermissionBuilder = lazy(
+  () => import("@/pages/usermanagement/permission"),
 );
+const Department = lazy(() => import("@/pages/usermanagement/department"));
+const EditDepartment = lazy(
+  () => import("@/pages/usermanagement/department/edit"),
+);
+
+const Loker = lazy(() => import("@/pages/karir/loker"));
+const EditLoker = lazy(() => import("@/pages/usermanagement/loker/edit"));
+const Rekruitmen = lazy(() => import("@/pages/karir/rekruitmen"));
+const RekruitmenDetail = lazy(() => import("@/pages/karir/rekruitmen/detail"));
+const Tahapan = lazy(() => import("@/pages/karir/tahapan"));
+const DashboardKarir = lazy(() => import("@/pages/karir/dashboard"));
 const RecruitmentStagePage = lazy(
   () => import("@/pages/usermanagement/rekruitmen/stage"),
 );
@@ -77,7 +91,10 @@ import { RECRUITMENT_STAGE_DEFINITIONS } from "@/pages/usermanagement/rekruitmen
 
 const recruitmentStageRouteAliases = RECRUITMENT_STAGE_DEFINITIONS.flatMap(
   (stage) => [
-    { path: stage.route, element: <RecruitmentStagePage stageKey={stage.key} /> },
+    {
+      path: stage.route,
+      element: <RecruitmentStagePage stageKey={stage.key} />,
+    },
     {
       path: `tahapan/${stage.route}`,
       element: <RecruitmentStagePage stageKey={stage.key} />,
@@ -90,15 +107,26 @@ const routeAliases = [
   { path: "siswa", element: <Siswa /> },
   { path: "siswa/add", element: <EditSiswa /> },
   { path: "siswa/Edit", element: <EditSiswa /> },
+  { path: "kolam", element: <Kolam /> },
+  { path: "kolam/add", element: <EditKolam /> },
+  { path: "kolam/Edit", element: <EditKolam /> },
   { path: "kontakwati", element: <KontakWati /> },
   { path: "promo", element: <Promo /> },
   { path: "promo/add", element: <EditPromo /> },
   { path: "promo/Edit", element: <EditPromo /> },
+  { path: "blogs", element: <Blogs /> },
+  { path: "blogs/add", element: <BlogForm /> },
+  { path: "blogs/:blogId/edit", element: <BlogForm /> },
+  { path: "blogs/media", element: <BlogMedia /> },
+  { path: "blogs/tags", element: <BlogTags /> },
+  { path: "blogs/categories", element: <BlogCategories /> },
   { path: "order", element: <Order /> },
   { path: "order/detail", element: <DetailOrder /> },
   { path: "order/expired", element: <OrderExpired /> },
   { path: "order/waitinglist", element: <Waitinglist /> },
   { path: "cek-jadwal", element: <CekJadwal /> },
+  { path: "dashboard-follow-up", element: <FollowUpDashboard /> },
+  { path: "follow-up", element: <AutoFollowUp /> },
   { path: "broadcast", element: <Broadcast /> },
   { path: "xendit/transaction", element: <XenditTransaction /> },
   { path: "xendit/invoice-history", element: <XenditInvoiceHistory /> },
@@ -143,6 +171,7 @@ const AdminRoutes = () => {
         }
       >
         <Route index element={<Navigate to="order" replace />} />
+        <Route path="notifications" element={<NotificationPage />} />
         <Route path="dashboard">
           //#region Dashboar operasional
           {/* <Route element={<Dashboard />} /> */}
@@ -155,6 +184,11 @@ const AdminRoutes = () => {
           <Route path="add" element={<EditSiswa />} />
           <Route path="Edit" element={<EditSiswa />} />
         </Route>
+        <Route path="kolam">
+          <Route index element={<Kolam />} />
+          <Route path="add" element={<EditKolam />} />
+          <Route path="Edit" element={<EditKolam />} />
+        </Route>
         <Route path="kontakwati">
           <Route index element={<KontakWati />} />
         </Route>
@@ -162,6 +196,14 @@ const AdminRoutes = () => {
           <Route index element={<Promo />} />
           <Route path="add" element={<EditPromo />} />
           <Route path="Edit" element={<EditPromo />} />
+        </Route>
+        <Route path="blogs">
+          <Route index element={<Blogs />} />
+          <Route path="add" element={<BlogForm />} />
+          <Route path=":blogId/edit" element={<BlogForm />} />
+          <Route path="media" element={<BlogMedia />} />
+          <Route path="tags" element={<BlogTags />} />
+          <Route path="categories" element={<BlogCategories />} />
         </Route>
         //#endregion
         {/*  */}
@@ -178,6 +220,8 @@ const AdminRoutes = () => {
         <Route path="cek-jadwal">
           <Route index element={<CekJadwal />} />
         </Route>
+        <Route path="dashboard-follow-up" element={<FollowUpDashboard />} />
+        <Route path="follow-up" element={<AutoFollowUp />} />
         <Route path="broadcast">
           <Route index element={<Broadcast />} />
         </Route>
@@ -209,8 +253,15 @@ const AdminRoutes = () => {
           <Route path="dashboard" element={<DashboardKarir />} />
           <Route path="loker" element={<Loker />} />
           <Route path="rekruitmen" element={<Rekruitmen />} />
-          <Route path="rekruitmen/:applicationId" element={<RekruitmenDetail />} />
+          <Route
+            path="rekruitmen/:applicationId"
+            element={<RekruitmenDetail />}
+          />
           <Route path="tahapan" element={<Tahapan />} />
+          <Route
+            path="tahapan/:applicationId"
+            element={<RekruitmenDetail />}
+          />
         </Route>
         //#endregion
         {/* Followup Perpanjang */}

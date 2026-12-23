@@ -1,5 +1,12 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import Swal from "sweetalert2";
+import { showToast } from "@/utils/showToast";
 import Card from "@/components/ui/Card";
 import Button from "@/components/ui/Button";
 import Icon from "@/components/ui/Icon";
@@ -16,10 +23,7 @@ import {
   updatePermission,
 } from "@/axios/userManagement/access";
 import { useAuthStore } from "@/redux/slicers/authSlice";
-import {
-  extractList,
-  hasAnyPermission,
-} from "@/utils/accessControl";
+import { extractList, hasAnyPermission } from "@/utils/accessControl";
 import { isSuperuserRole } from "@/utils/sidebarPreviewMenu";
 
 const LIST_PARAMS = {
@@ -76,7 +80,9 @@ const getResponseHeader = (response, headerName) => {
 
 const assertJsonResponse = (response, resourceName) => {
   const payload = getResponsePayload(response);
-  const contentType = String(getResponseHeader(response, "content-type")).toLowerCase();
+  const contentType = String(
+    getResponseHeader(response, "content-type"),
+  ).toLowerCase();
   const ngrokErrorCode = getResponseHeader(response, "ngrok-error-code");
 
   if (
@@ -108,7 +114,8 @@ const extractResponseList = (response, resourceKey) => {
 
   if (Array.isArray(payload?.results)) return payload.results;
   if (Array.isArray(payload?.data?.results)) return payload.data.results;
-  if (Array.isArray(payload?.data?.data?.results)) return payload.data.data.results;
+  if (Array.isArray(payload?.data?.data?.results))
+    return payload.data.data.results;
   if (resourceKey && Array.isArray(payload?.[resourceKey])) {
     return payload[resourceKey];
   }
@@ -149,8 +156,8 @@ const getPermissionCode = (permission) => {
 const getPermissionAction = (permission) => {
   const code = getPermissionCode(permission).toLowerCase();
   return (
-    PERMISSION_ACTIONS.find((action) => code.startsWith(`${action.key}_`))?.key ||
-    "other"
+    PERMISSION_ACTIONS.find((action) => code.startsWith(`${action.key}_`))
+      ?.key || "other"
   );
 };
 
@@ -171,11 +178,15 @@ const getPermissionModule = (permission) => {
 
   const code = getPermissionCode(permission).toLowerCase();
   const action = getPermissionAction(permission);
-  return action === "other" ? "other" : code.replace(`${action}_`, "") || "other";
+  return action === "other"
+    ? "other"
+    : code.replace(`${action}_`, "") || "other";
 };
 
 const getPermissionKey = (permission) =>
-  String(permission?.id ?? getPermissionRawCode(permission) ?? permission?.name);
+  String(
+    permission?.id ?? getPermissionRawCode(permission) ?? permission?.name,
+  );
 
 const normalizePermissionItem = (permission) => {
   const code = getPermissionCode(permission);
@@ -185,7 +196,8 @@ const normalizePermissionItem = (permission) => {
 
   return {
     ...permission,
-    content_type: permission?.content_type || permission?.content_type_model || module,
+    content_type:
+      permission?.content_type || permission?.content_type_model || module,
     id,
     code,
     action,
@@ -226,7 +238,10 @@ const requestPermissionPage = async (page) => {
   let lastError;
   for (let attempt = 1; attempt <= 3; attempt += 1) {
     try {
-      const response = await getPermissionCatalog({ ...PERMISSION_LIST_PARAMS, page });
+      const response = await getPermissionCatalog({
+        ...PERMISSION_LIST_PARAMS,
+        page,
+      });
       assertJsonResponse(response, "Katalog permission");
       return response;
     } catch (error) {
@@ -266,7 +281,10 @@ const requestRolePermissionPage = async (roleId, page) => {
   return fallbackResponse;
 };
 
-const loadAllPermissionCatalog = async ({ startPage = 1, initialItems = [] } = {}) => {
+const loadAllPermissionCatalog = async ({
+  startPage = 1,
+  initialItems = [],
+} = {}) => {
   const items = [...initialItems];
   let page = startPage;
   let failedPage = null;
@@ -388,7 +406,9 @@ const PermissionToggle = ({
       <div className="flex items-start justify-between gap-3">
         <span
           className={`flex h-9 w-9 shrink-0 items-center justify-center rounded bg-slate-50 dark:bg-slate-900 ${
-            checked ? "text-primary-600 dark:text-primary-200" : "text-slate-400"
+            checked
+              ? "text-primary-600 dark:text-primary-200"
+              : "text-slate-400"
           }`}
         >
           <Icon icon={icon} className="text-lg" />
@@ -460,7 +480,8 @@ const Permissions = () => {
   const [selectedIds, setSelectedIds] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isCatalogLoadingMore, setIsCatalogLoadingMore] = useState(false);
-  const [isRolePermissionsLoading, setIsRolePermissionsLoading] = useState(false);
+  const [isRolePermissionsLoading, setIsRolePermissionsLoading] =
+    useState(false);
   const [loadError, setLoadError] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
   const [moduleFilter, setModuleFilter] = useState("all");
@@ -482,7 +503,9 @@ const Permissions = () => {
 
   const selectedRole = useMemo(
     () =>
-      roles.find((role) => normalizeRoleId(role) === String(selectedRoleId)) || {
+      roles.find(
+        (role) => normalizeRoleId(role) === String(selectedRoleId),
+      ) || {
         id: selectedRoleId,
         name: Array.isArray(rolesValue) ? rolesValue[0] : rolesValue || "Role",
       },
@@ -505,12 +528,12 @@ const Permissions = () => {
 
   const allPermissions = useMemo(
     () =>
-      catalog
-        .map(normalizePermissionItem)
-        .filter((permission, index, list) => {
-          const code = getPermissionCode(permission);
-          return list.findIndex((item) => getPermissionCode(item) === code) === index;
-        }),
+      catalog.map(normalizePermissionItem).filter((permission, index, list) => {
+        const code = getPermissionCode(permission);
+        return (
+          list.findIndex((item) => getPermissionCode(item) === code) === index
+        );
+      }),
     [catalog],
   );
 
@@ -523,7 +546,8 @@ const Permissions = () => {
     [allPermissions],
   );
   const moduleOptions = useMemo(
-    () => moduleGroups.map((group) => ({ value: group.key, label: group.label })),
+    () =>
+      moduleGroups.map((group) => ({ value: group.key, label: group.label })),
     [moduleGroups],
   );
 
@@ -550,38 +574,44 @@ const Permissions = () => {
       .filter((group) => group.permissions.length);
   }, [moduleGroups, moduleFilter, searchQuery]);
 
-  const resolveRolePermissionIds = useCallback(async (roleId, normalizedCatalog) => {
-    if (!roleId) {
-      return [];
-    }
+  const resolveRolePermissionIds = useCallback(
+    async (roleId, normalizedCatalog) => {
+      if (!roleId) {
+        return [];
+      }
 
-    const rolePermissions = await loadAllRolePermissions(roleId);
-    const catalogByCode = new Map(
-      normalizedCatalog.map((permission) => [
-        getPermissionCode(permission).toLowerCase(),
-        permission,
-      ]),
-    );
-    const catalogById = new Map(
-      normalizedCatalog.map((permission) => [String(permission.id), permission]),
-    );
-    const nextIds = rolePermissions
-      .map((permission) => {
-        const permissionData =
-          permission?.permission && typeof permission.permission === "object"
-            ? permission.permission
-            : permission;
-        const normalizedPermission = normalizePermissionItem(permissionData);
-        const code = getPermissionCode(normalizedPermission).toLowerCase();
-        const matchByCode = code ? catalogByCode.get(code) : null;
-        if (matchByCode) return matchByCode.id;
+      const rolePermissions = await loadAllRolePermissions(roleId);
+      const catalogByCode = new Map(
+        normalizedCatalog.map((permission) => [
+          getPermissionCode(permission).toLowerCase(),
+          permission,
+        ]),
+      );
+      const catalogById = new Map(
+        normalizedCatalog.map((permission) => [
+          String(permission.id),
+          permission,
+        ]),
+      );
+      const nextIds = rolePermissions
+        .map((permission) => {
+          const permissionData =
+            permission?.permission && typeof permission.permission === "object"
+              ? permission.permission
+              : permission;
+          const normalizedPermission = normalizePermissionItem(permissionData);
+          const code = getPermissionCode(normalizedPermission).toLowerCase();
+          const matchByCode = code ? catalogByCode.get(code) : null;
+          if (matchByCode) return matchByCode.id;
 
-        const referenceId = String(getPermissionReferenceId(permission));
-        return catalogById.get(referenceId)?.id;
-      })
-      .filter(Boolean);
-    return uniq(nextIds);
-  }, []);
+          const referenceId = String(getPermissionReferenceId(permission));
+          return catalogById.get(referenceId)?.id;
+        })
+        .filter(Boolean);
+      return uniq(nextIds);
+    },
+    [],
+  );
 
   useEffect(() => {
     let isMounted = true;
@@ -618,7 +648,9 @@ const Permissions = () => {
         })
           .then((catalogResult) => {
             if (!isMounted) return;
-            const completeCatalog = catalogResult.items.map(normalizePermissionItem);
+            const completeCatalog = catalogResult.items.map(
+              normalizePermissionItem,
+            );
             setCatalog(completeCatalog);
             if (catalogResult.failedPage) {
               setLoadError(
@@ -640,7 +672,12 @@ const Permissions = () => {
           });
       } catch (error) {
         if (isMounted) {
-          setLoadError(getErrorMessage(error, "Gagal mengambil data permission dari backend."));
+          setLoadError(
+            getErrorMessage(
+              error,
+              "Gagal mengambil data permission dari backend.",
+            ),
+          );
           setRoles([]);
           setCatalog([]);
           setSelectedIds([]);
@@ -669,7 +706,10 @@ const Permissions = () => {
       ...(userRoleIds || []),
     ]);
     setSelectedRoleId((currentRoleId) => {
-      if (currentRoleId && roles.some((role) => normalizeRoleId(role) === currentRoleId)) {
+      if (
+        currentRoleId &&
+        roles.some((role) => normalizeRoleId(role) === currentRoleId)
+      ) {
         return currentRoleId;
       }
       const preferredRoleId = preferredRoleIds.find((roleId) =>
@@ -711,14 +751,16 @@ const Permissions = () => {
 
     resolveRolePermissionIds(selectedRoleId, catalog)
       .then((nextIds) => {
-        if (!isMounted || rolePermissionRequestRef.current !== requestId) return;
+        if (!isMounted || rolePermissionRequestRef.current !== requestId)
+          return;
         if (!isRoleChanged && isDirtyRef.current) return;
         setSelectedIds(nextIds);
         isDirtyRef.current = false;
         setIsDirty(false);
       })
       .catch((error) => {
-        if (!isMounted || rolePermissionRequestRef.current !== requestId) return;
+        if (!isMounted || rolePermissionRequestRef.current !== requestId)
+          return;
         console.error("Failed to load role permissions:", error);
         setSelectedIds([]);
         isDirtyRef.current = false;
@@ -776,7 +818,10 @@ const Permissions = () => {
       setIsRolePermissionsLoading(true);
 
       try {
-        const nextIds = await resolveRolePermissionIds(roleId, normalizedCatalog);
+        const nextIds = await resolveRolePermissionIds(
+          roleId,
+          normalizedCatalog,
+        );
         if (rolePermissionRequestRef.current === requestId) {
           setSelectedIds(nextIds);
           isDirtyRef.current = false;
@@ -799,7 +844,10 @@ const Permissions = () => {
       name: permission.name || "",
       codename: permission.codename || permission.code || "",
       content_type:
-        permission.content_type || permission.content_type_model || permission.module || "",
+        permission.content_type ||
+        permission.content_type_model ||
+        permission.module ||
+        "",
     });
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
@@ -814,7 +862,11 @@ const Permissions = () => {
       content_type: permissionForm.content_type.trim(),
     };
     if (!payload.name || !payload.codename || !payload.content_type) {
-      Swal.fire("Data belum lengkap", "Name, codename, dan content_type wajib diisi.", "warning");
+      showToast(
+        "Data belum lengkap",
+        "Name, codename, dan content_type wajib diisi.",
+        "warning",
+      );
       return;
     }
 
@@ -822,16 +874,24 @@ const Permissions = () => {
     try {
       if (editingPermissionId) {
         await updatePermission(editingPermissionId, payload);
-        Swal.fire("Updated!", "Permission berhasil diperbarui di backend.", "success");
+        showToast(
+          "Updated!",
+          "Permission berhasil diperbarui di backend.",
+          "success",
+        );
       } else {
         await createPermission(payload);
-        Swal.fire("Created!", "Permission berhasil dibuat di backend.", "success");
+        showToast(
+          "Created!",
+          "Permission berhasil dibuat di backend.",
+          "success",
+        );
       }
       const nextCatalog = await refreshPermissionCatalog();
       await refreshRolePermissions(selectedRoleId, nextCatalog);
       resetPermissionForm();
     } catch (error) {
-      Swal.fire(
+      showToast(
         "Error!",
         error?.response?.data?.detail ||
           error?.response?.data?.message ||
@@ -865,10 +925,15 @@ const Permissions = () => {
       setSelectedIds((current) =>
         current.filter((id) => String(id) !== String(permissionId)),
       );
-      if (String(editingPermissionId) === String(permissionId)) resetPermissionForm();
-      Swal.fire("Deleted!", "Permission berhasil dihapus dari backend.", "success");
+      if (String(editingPermissionId) === String(permissionId))
+        resetPermissionForm();
+      showToast(
+        "Deleted!",
+        "Permission berhasil dihapus dari backend.",
+        "success",
+      );
     } catch (error) {
-      Swal.fire(
+      showToast(
         "Error!",
         error?.response?.data?.detail ||
           error?.response?.data?.message ||
@@ -908,16 +973,22 @@ const Permissions = () => {
     try {
       await syncRolePermissionsByRoleId(
         selectedRoleId,
-        selectedIds.map(normalizePermissionIdForPayload).filter((id) => id !== null),
+        selectedIds
+          .map(normalizePermissionIdForPayload)
+          .filter((id) => id !== null),
       );
       await refreshRolePermissions(selectedRoleId, catalog);
       setIsDirty(false);
-      Swal.fire("Saved!", "Permission berhasil disimpan ke backend.", "success");
+      showToast(
+        "Saved!",
+        "Permission berhasil disimpan ke backend.",
+        "success",
+      );
     } catch (error) {
       console.error("Failed to sync role permissions:", error);
       isDirtyRef.current = true;
       setIsDirty(true);
-      Swal.fire(
+      showToast(
         "Error!",
         error?.response?.data?.detail ||
           error?.response?.data?.message ||
@@ -953,9 +1024,7 @@ const Permissions = () => {
       <Card
         bodyClass="overflow-hidden p-0"
         title="User Permission Builder"
-        subtitle={
-          "Atur permission per role langsung dari data backend."
-        }
+        subtitle={"Atur permission per role langsung dari data backend."}
         headerslot={
           <div className="flex flex-col gap-2 sm:flex-row">
             <Button
@@ -989,9 +1058,19 @@ const Permissions = () => {
             >
               <div className="mb-3 flex items-center justify-between gap-2">
                 <div className="text-sm font-semibold text-slate-900 dark:text-white">
-                  {editingPermissionId ? "Edit Permission" : "Create Permission"}
+                  {editingPermissionId
+                    ? "Edit Permission"
+                    : "Create Permission"}
                 </div>
-                {editingPermissionId && <button type="button" onClick={resetPermissionForm} className="text-xs text-slate-500 hover:text-primary-500">Cancel</button>}
+                {editingPermissionId && (
+                  <button
+                    type="button"
+                    onClick={resetPermissionForm}
+                    className="text-xs text-slate-500 hover:text-primary-500"
+                  >
+                    Cancel
+                  </button>
+                )}
               </div>
               <div className="space-y-3">
                 {[
@@ -1000,19 +1079,34 @@ const Permissions = () => {
                   ["content_type", "Content Type", "example"],
                 ].map(([field, label, placeholder]) => (
                   <label key={field} className="block">
-                    <span className="mb-1 block text-xs font-medium uppercase text-slate-500">{label}</span>
+                    <span className="mb-1 block text-xs font-medium uppercase text-slate-500">
+                      {label}
+                    </span>
                     <input
                       className="form-control w-full"
                       value={permissionForm[field]}
                       placeholder={placeholder}
-                      onChange={(event) => setPermissionForm((current) => ({ ...current, [field]: event.target.value }))}
+                      onChange={(event) =>
+                        setPermissionForm((current) => ({
+                          ...current,
+                          [field]: event.target.value,
+                        }))
+                      }
                     />
                   </label>
                 ))}
                 <Button
                   type="submit"
-                  text={editingPermissionId ? "Update Permission" : "Create Permission"}
-                  icon={editingPermissionId ? "heroicons-outline:pencil-square" : "heroicons-outline:plus"}
+                  text={
+                    editingPermissionId
+                      ? "Update Permission"
+                      : "Create Permission"
+                  }
+                  icon={
+                    editingPermissionId
+                      ? "heroicons-outline:pencil-square"
+                      : "heroicons-outline:plus"
+                  }
                   className="btn-dark w-full"
                   isLoading={isSaving}
                   disabled={isPermissionInteractionDisabled}
@@ -1032,13 +1126,17 @@ const Permissions = () => {
               >
                 {!roles.length && <option value="">Tidak ada role</option>}
                 {roles.map((role) => (
-                  <option key={normalizeRoleId(role)} value={normalizeRoleId(role)}>
+                  <option
+                    key={normalizeRoleId(role)}
+                    value={normalizeRoleId(role)}
+                  >
                     {getRoleName(role)}
                   </option>
                 ))}
               </select>
               <div className="mt-2 text-xs text-slate-500 dark:text-slate-400">
-                Role ini menjadi dasar data permission yang diambil dari backend.
+                Role ini menjadi dasar data permission yang diambil dari
+                backend.
               </div>
             </div>
 
@@ -1117,7 +1215,8 @@ const Permissions = () => {
                       {getRoleName(selectedRole)}
                     </span>
                     <span className="ml-2">
-                      {selectedIds.length}/{allPermissions.length} permission aktif
+                      {selectedIds.length}/{allPermissions.length} permission
+                      aktif
                     </span>
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
@@ -1207,7 +1306,9 @@ const Permissions = () => {
                           <button
                             type="button"
                             disabled={isPermissionInteractionDisabled}
-                            onClick={() => handleToggleModule(group, !allChecked)}
+                            onClick={() =>
+                              handleToggleModule(group, !allChecked)
+                            }
                             className={`h-10 shrink-0 rounded px-3 text-xs font-medium transition disabled:cursor-not-allowed disabled:opacity-50 ${
                               allChecked
                                 ? "bg-slate-100 text-slate-600 dark:bg-slate-700 dark:text-slate-200"
@@ -1277,14 +1378,17 @@ const Permissions = () => {
                                     onChange={() =>
                                       handleTogglePermission(permission.id)
                                     }
-                                    onEdit={() => handlePermissionEdit(permission)}
-                                    onDelete={() => handlePermissionDelete(permission)}
+                                    onEdit={() =>
+                                      handlePermissionEdit(permission)
+                                    }
+                                    onDelete={() =>
+                                      handlePermissionDelete(permission)
+                                    }
                                   />
                                 ))}
                             </div>
                           </div>
                         )}
-
                       </div>
                     );
                   })}

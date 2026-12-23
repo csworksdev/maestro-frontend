@@ -15,3 +15,24 @@
     checked:before:ring-offset-2 checked:before:dark:ring-slate-700 
     checked:before:dark:ring-offset-0;
 }
+
+.responsive-table-main > table {
+  min-width: var(--responsive-table-min-width);
+}
+
+.responsive-table-viewport {
+  width: 100%;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.responsive-table-track {
+  width: 100%;
+  min-width: 0;
+}
+
+.responsive-table-viewport .responsive-table-main {
+  min-width: 0;
+  overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch;
+}

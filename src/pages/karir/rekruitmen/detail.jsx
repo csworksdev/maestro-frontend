@@ -1,40 +1,44 @@
 import React from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useNavigate, useParams } from "react-router-dom";
+import { useLocation, useNavigate, useParams } from "react-router-dom";
 import Swal from "sweetalert2";
+import { showToast } from "@/utils/showToast";
 import Card from "@/components/ui/Card";
 import Icon from "@/components/ui/Icon";
 import CareerErrorState from "@/pages/karir/components/CareerErrorState";
 import {
   createCareerApplicationTrainer,
   getCareerApplication,
+  getCareerStages,
   processCareerApplicationStage,
   startCareerApplication,
 } from "@/axios/career/jobs";
 import getErrorMessage from "@/utils/careerErrorMessage";
+import { resolveProductionMediaUrl } from "@/utils/mediaUrl";
 
 const normalizeHref = (value) => {
   if (!value) {
     return "";
   }
 
-  const text = String(value);
-  const markdownUrl = text.match(/\((https?:\/\/[^)]+)\)/);
-  return markdownUrl?.[1] || text;
+  return resolveProductionMediaUrl(value);
 };
 
-const normalizeValue = (value) => String(value || "").trim().toLowerCase();
+const normalizeValue = (value) =>
+  String(value || "")
+    .trim()
+    .toLowerCase();
 
 const isAcceptedApplication = (application) =>
   [application?.status, application?.status_display].some((value) =>
-    ["accepted", "diterima"].includes(normalizeValue(value))
+    ["accepted", "diterima"].includes(normalizeValue(value)),
   );
 
 const isRejectedApplication = (application) =>
   [application?.status, application?.status_display].some((value) =>
     ["rejected", "ditolak", "failed", "not_passed", "declined"].includes(
-      normalizeValue(value)
-    )
+      normalizeValue(value),
+    ),
   );
 
 const toBoolean = (value) =>
@@ -95,7 +99,10 @@ const valueOrDash = (value) => {
 };
 
 const getStageCustomData = (stage) =>
-  stage?.custom_data || stage?.custom_field_values || stage?.custom_fields_values || {};
+  stage?.custom_data ||
+  stage?.custom_field_values ||
+  stage?.custom_fields_values ||
+  {};
 
 const formatCustomDataLabel = (value) =>
   String(value || "")
@@ -104,14 +111,100 @@ const formatCustomDataLabel = (value) =>
     .trim()
     .replace(/\b\w/g, (char) => char.toUpperCase());
 
+const getPayloadResults = (payload) => {
+  if (Array.isArray(payload)) return payload;
+  if (Array.isArray(payload?.results)) return payload.results;
+  if (Array.isArray(payload?.data)) return payload.data;
+  if (Array.isArray(payload?.data?.results)) return payload.data.results;
+  return [];
+};
+
+const getDepartmentId = (application) => {
+  const department = application?.department || application?.job?.department;
+
+  if (department && typeof department === "object") {
+    return department.department_id || department.id || "";
+  }
+
+  return department || application?.department_id || "";
+};
+
+const getStageCustomFields = (stage) => {
+  const fields =
+    stage?.custom_fields ||
+    stage?.stage_custom_fields ||
+    stage?.custom_field_definitions ||
+    stage?.stage_detail?.custom_fields ||
+    [];
+
+  return Array.isArray(fields) ? fields : [];
+};
+
 const isUrl = (value) => /^https?:\/\//i.test(String(value || ""));
+
+const MEDIA_BASE_URL = "https://media.maestroswim.com";
+const isStoredFileKey = (value) =>
+  /^(?:\/?career\/|\/?file\/)/i.test(String(value || ""));
+const getStoredFileUrl = (value) =>
+  resolveProductionMediaUrl(
+    isUrl(value)
+      ? value
+      : `${MEDIA_BASE_URL}/${String(value || "").replace(/^\/+/, "")}`,
+  );
+
+const normalizeStoredFile = (value) => {
+  if (!value) return { key: "", url: "" };
+
+  if (typeof value === "string") {
+    const text = value.trim();
+    if (!text || text === "[object Object]") return { key: "", url: "" };
+
+    if (text.startsWith("{") && text.endsWith("}")) {
+      try {
+        return normalizeStoredFile(JSON.parse(text));
+      } catch {
+        // It is a regular string, not serialized JSON.
+      }
+    }
+
+    if (isUrl(text)) {
+      const markerIndex = text.indexOf("/career/");
+      return {
+        key: markerIndex >= 0 ? text.slice(markerIndex + 1) : "",
+        url: text,
+      };
+    }
+
+    return isStoredFileKey(text)
+      ? { key: text.replace(/^\/+/, ""), url: getStoredFileUrl(text) }
+      : { key: "", url: "" };
+  }
+
+  if (typeof value !== "object") return { key: "", url: "" };
+
+  const rawKey = value.key ?? value.file_key;
+  const rawUrl = value.url ?? value.file_url;
+  const key =
+    typeof rawKey === "string" ? rawKey.trim().replace(/^\/+/, "") : "";
+  const url = typeof rawUrl === "string" ? rawUrl.trim() : "";
+  if (key || url) return { key, url: url || getStoredFileUrl(key) };
+
+  for (const nestedValue of Object.values(value)) {
+    const nested = normalizeStoredFile(nestedValue);
+    if (nested.key || nested.url) return nested;
+  }
+
+  return { key: "", url: "" };
+};
 
 const stageToneClass = {
   green: "border-success-200 bg-success-500/10 text-success-600",
   yellow: "border-warning-200 bg-warning-500/10 text-warning-600",
-  orange: "border-orange-200 bg-orange-500/10 text-orange-600 dark:border-orange-500/30 dark:bg-orange-500/10 dark:text-orange-300",
+  orange:
+    "border-orange-200 bg-orange-500/10 text-orange-600 dark:border-orange-500/30 dark:bg-orange-500/10 dark:text-orange-300",
   red: "border-danger-200 bg-danger-500/10 text-danger-600",
-  slate: "border-slate-200 bg-slate-100 text-slate-600 dark:border-slate-700 dark:bg-slate-700 dark:text-slate-200",
+  slate:
+    "border-slate-200 bg-slate-100 text-slate-600 dark:border-slate-700 dark:bg-slate-700 dark:text-slate-200",
 };
 
 const getStageTone = (status) => {
@@ -166,7 +259,9 @@ const getStageLabel = (stage) => {
 
 const getCurrentApplicationStage = (stages) =>
   stages.find((stage) =>
-    ["pending", "in_progress", "progress"].includes(normalizeValue(stage.status))
+    ["pending", "in_progress", "progress"].includes(
+      normalizeValue(stage.status),
+    ),
   ) || stages.at(-1);
 
 const getStageId = (stage) => stage?.stage || stage?.stage_id;
@@ -193,9 +288,24 @@ const Field = ({ label, value, href }) => (
   </div>
 );
 
-const Section = ({ title, children }) => (
-  <Card title={title} bodyClass="p-5 sm:p-6">
-    {children}
+const Section = ({ title, description, icon, children, className = "" }) => (
+  <Card bodyClass="flex h-full flex-col p-0" className={className}>
+    <div className="flex items-start gap-3 border-b border-slate-200 px-5 py-4 dark:border-slate-700 sm:px-6">
+      <span className="flex h-10 w-10 flex-none items-center justify-center rounded-lg bg-primary-50 text-primary-500 dark:bg-primary-500/10 dark:text-primary-300">
+        <Icon icon={icon} width={20} />
+      </span>
+      <div className="min-w-0">
+        <h2 className="text-base font-bold text-slate-900 dark:text-slate-100">
+          {title}
+        </h2>
+        {description ? (
+          <p className="mt-0.5 text-xs font-semibold leading-5 text-slate-500 dark:text-slate-400">
+            {description}
+          </p>
+        ) : null}
+      </div>
+    </div>
+    <div className="flex flex-1 flex-col p-5 sm:p-6">{children}</div>
   </Card>
 );
 
@@ -220,8 +330,18 @@ const ActionButton = ({ tone, icon, children, onClick, disabled }) => {
 
 const RekruitmenDetail = () => {
   const navigate = useNavigate();
+  const location = useLocation();
   const { applicationId } = useParams();
   const queryClient = useQueryClient();
+  const returnPath = location.pathname.startsWith("/karir/tahapan/")
+    ? "/karir/tahapan"
+    : "/karir/rekruitmen";
+  const handleBack = () =>
+    navigate(returnPath, {
+      state: location.state?.tahapanState
+        ? { tahapanState: location.state.tahapanState }
+        : undefined,
+    });
 
   const applicationQuery = useQuery({
     queryKey: ["careerApplication", applicationId],
@@ -233,15 +353,29 @@ const RekruitmenDetail = () => {
   });
 
   const application = applicationQuery.data || {};
+  const departmentId = getDepartmentId(application);
+  const stageDefinitionsQuery = useQuery({
+    queryKey: ["careerStageDefinitions", { departmentId }],
+    queryFn: async () => {
+      const res = await getCareerStages(departmentId, {
+        page: 1,
+        page_size: 100,
+        ordering: "stage_order",
+      });
+      return getPayloadResults(res.data);
+    },
+    enabled: Boolean(departmentId),
+    staleTime: 0,
+    refetchOnMount: "always",
+  });
+  const stageDefinitions = getPayloadResults(stageDefinitionsQuery.data);
   const certificateLinks = application?.upload_sertificates || [];
   const stages = [...(application?.stages || [])].sort(
-    (a, b) => (a.stage_order || 0) - (b.stage_order || 0)
+    (a, b) => (a.stage_order || 0) - (b.stage_order || 0),
   );
   const currentApplicationStage = getCurrentApplicationStage(stages);
   const swimmingStyles = application?.swimming_styles_display?.join(", ");
-  const sourceText = application?.source_name
-    ? `${application.source_display || application.source} - ${application.source_name}`
-    : application?.source_display || application?.source;
+  const sourceText = application?.source_display || application?.source;
 
   const processApplicationMutation = useMutation({
     mutationFn: async () => {
@@ -255,21 +389,23 @@ const RekruitmenDetail = () => {
       });
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["careerApplication", applicationId] });
+      queryClient.invalidateQueries({
+        queryKey: ["careerApplication", applicationId],
+      });
       queryClient.invalidateQueries({ queryKey: ["careerApplications"] });
-      Swal.fire(
+      showToast(
         "Berhasil",
         normalizeValue(application.status) === "pending"
           ? "Pelamar berhasil dimasukkan ke tahap pertama."
           : "Tahap rekrutmen berhasil diproses.",
-        "success"
+        "success",
       );
     },
     onError: (error) => {
-      Swal.fire(
+      showToast(
         "Gagal",
         getErrorMessage(error, "Tahap rekrutmen gagal diproses."),
-        "error"
+        "error",
       );
     },
   });
@@ -282,8 +418,9 @@ const RekruitmenDetail = () => {
         const res = await startCareerApplication(applicationId);
         const startedApplication = getApplicationPayload(res.data);
         stageId =
-          getStageId(getCurrentApplicationStage(startedApplication.stages || [])) ||
-          stageId;
+          getStageId(
+            getCurrentApplicationStage(startedApplication.stages || []),
+          ) || stageId;
       }
 
       return processCareerApplicationStage(applicationId, {
@@ -292,15 +429,17 @@ const RekruitmenDetail = () => {
       });
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["careerApplication", applicationId] });
+      queryClient.invalidateQueries({
+        queryKey: ["careerApplication", applicationId],
+      });
       queryClient.invalidateQueries({ queryKey: ["careerApplications"] });
-      Swal.fire("Berhasil", "Pelamar berhasil ditolak.", "success");
+      showToast("Berhasil", "Pelamar berhasil ditolak.", "success");
     },
     onError: (error) => {
-      Swal.fire(
+      showToast(
         "Gagal",
         getErrorMessage(error, "Pelamar gagal ditolak."),
-        "error"
+        "error",
       );
     },
   });
@@ -308,15 +447,21 @@ const RekruitmenDetail = () => {
   const createTrainerMutation = useMutation({
     mutationFn: () => createCareerApplicationTrainer(applicationId),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["careerApplication", applicationId] });
+      queryClient.invalidateQueries({
+        queryKey: ["careerApplication", applicationId],
+      });
       queryClient.invalidateQueries({ queryKey: ["careerApplications"] });
-      Swal.fire("Berhasil", "Pelamar berhasil ditambahkan sebagai pelatih.", "success");
+      showToast(
+        "Berhasil",
+        "Pelamar berhasil ditambahkan sebagai pelatih.",
+        "success",
+      );
     },
     onError: (error) => {
-      Swal.fire(
+      showToast(
         "Gagal",
         getErrorMessage(error, "Pelamar gagal ditambahkan sebagai pelatih."),
-        "error"
+        "error",
       );
     },
   });
@@ -340,10 +485,10 @@ const RekruitmenDetail = () => {
 
   const handleCreateTrainer = () => {
     if (toBoolean(application.is_trainer)) {
-      Swal.fire(
+      showToast(
         "Sudah terdaftar sebagai pelatih",
         "Pelamar ini sudah terdaftar sebagai pelatih.",
-        "info"
+        "info",
       );
       return;
     }
@@ -410,7 +555,7 @@ const RekruitmenDetail = () => {
       <div className="space-y-5">
         <button
           type="button"
-          onClick={() => navigate("/karir/rekruitmen")}
+          onClick={handleBack}
           className="inline-flex h-12 items-center gap-2 rounded-md bg-primary-500 px-5 text-sm font-bold text-white shadow-sm transition hover:bg-primary-600"
         >
           <Icon icon="heroicons-outline:arrow-uturn-left" width={18} />
@@ -431,7 +576,7 @@ const RekruitmenDetail = () => {
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <button
           type="button"
-          onClick={() => navigate("/karir/rekruitmen")}
+          onClick={handleBack}
           className="inline-flex h-12 items-center justify-center gap-2 rounded-md bg-primary-500 px-5 text-sm font-bold text-white shadow-sm transition hover:bg-primary-600 sm:w-auto"
         >
           <Icon icon="heroicons-outline:arrow-uturn-left" width={18} />
@@ -445,7 +590,9 @@ const RekruitmenDetail = () => {
               onClick={handleProcessApplication}
               disabled={isActionProcessing}
             >
-              {processApplicationMutation.isPending ? "Memproses..." : "Mulai Tahap"}
+              {processApplicationMutation.isPending
+                ? "Memproses..."
+                : "Mulai Tahap"}
             </ActionButton>
           )}
           {isAccepted && !isTrainer && (
@@ -454,7 +601,9 @@ const RekruitmenDetail = () => {
               onClick={handleCreateTrainer}
               disabled={isActionProcessing}
             >
-              {createTrainerMutation.isPending ? "Memproses..." : "Jadikan Pelatih"}
+              {createTrainerMutation.isPending
+                ? "Memproses..."
+                : "Jadikan Pelatih"}
             </ActionButton>
           )}
           {isTrainer && (
@@ -485,58 +634,32 @@ const RekruitmenDetail = () => {
         </div>
       </div>
 
-      <Card bodyClass="p-0">
-        <div className="border-b border-slate-200 px-5 py-5 dark:border-slate-700 sm:px-6">
-          <h1 className="text-xl font-bold text-slate-900 dark:text-slate-100">
-            {application.name || "-"}
-          </h1>
-          <p className="mt-1 text-sm font-bold text-slate-500">
-            {application.job_title || "-"} - {application.branch_name || "-"}
-          </p>
-        </div>
-
-        <div className="grid grid-cols-1 gap-x-10 gap-y-6 p-5 sm:grid-cols-2 sm:p-6 xl:grid-cols-4">
-          <Field label="Nama Lengkap" value={application.name} />
-          <Field label="Nama Panggilan" value={application.nickname} />
-          <Field
-            label="Email"
-            value={application.email}
-            href={
-              application.email && application.email !== "-"
-                ? `mailto:${application.email}`
-                : undefined
-            }
-          />
-          <Field label="No. Telepon" value={application.phone_number} />
-          <Field
-            label="WhatsApp"
-            value={application.phone_number}
-            href={application.whatsapp_link}
-          />
-          <Field
-            label="Instagram"
-            value={application.instagram}
-            href={application.instagram_link}
-          />
-          <Field label="Gender" value={application.gender_display} />
-          <Field label="Usia" value={calculateAge(application.birth_date)} />
-          <Field label="Tempat Lahir" value={application.birth_place} />
-          <Field label="Tanggal Lahir" value={formatDate(application.birth_date)} />
-          <Field
-            label="Status Pernikahan"
-            value={application.marital_status_display}
-          />
-          <Field label="Agama" value={application.religion_display} />
-        </div>
-      </Card>
-
-      <div className="grid grid-cols-1 gap-5 xl:grid-cols-2">
-        <Section title="Alamat">
-          <div className="space-y-5">
-            <Field label="Alamat KTP" value={application.address} />
-            <Field label="Domisili" value={application.domicile} />
+      <div className="grid grid-cols-1 gap-5 xl:grid-cols-3">
+        <Section
+          title={application.name || "Detail Pelamar"}
+          description={`${application.job_title || "-"} - ${
+            application.branch_name || "-"
+          }`}
+          icon="heroicons-outline:user-circle"
+          className="h-full xl:col-span-2"
+        >
+          <div className="grid flex-1 grid-cols-1 content-evenly gap-x-8 gap-y-5 sm:grid-cols-2 lg:grid-cols-3">
+            <Field label="Nama Lengkap" value={application.name} />
+            <Field label="Nama Panggilan" value={application.nickname} />
+            <Field label="Jenis Kelamin" value={application.gender_display} />
+            <Field label="Usia" value={calculateAge(application.birth_date)} />
             <Field
-              label="Tinggi / Berat"
+              label="Tanggal Lahir"
+              value={formatDate(application.birth_date)}
+            />
+            <Field label="Tempat Lahir" value={application.birth_place} />
+            <Field label="Agama" value={application.religion_display} />
+            <Field
+              label="Status Pernikahan"
+              value={application.marital_status_display}
+            />
+            <Field
+              label="Tinggi / Berat Badan"
               value={`${application.body_height || "-"} cm / ${
                 application.body_weight || "-"
               } kg`}
@@ -544,34 +667,66 @@ const RekruitmenDetail = () => {
           </div>
         </Section>
 
-        <Section title="Pendidikan">
-          <div className="grid grid-cols-1 gap-x-10 gap-y-5 sm:grid-cols-2">
-            <Field label="Jenjang" value={application.education_level_display} />
-            <Field label="Status" value={application.education_status_display} />
-            <Field label="Universitas" value={application.education_university} />
-            <Field label="Jurusan" value={application.education_major} />
+        <Section
+          title="Kontak"
+          description="Kanal komunikasi yang dapat dihubungi"
+          icon="heroicons-outline:phone"
+          className="h-full"
+        >
+          <div className="grid grid-cols-1 gap-y-5">
             <Field
-              label="Tahun Lulus"
-              value={application.education_graduation_year}
+              label="WhatsApp"
+              value={application.phone_number}
+              href={application.whatsapp_link}
+            />
+            <Field label="No. Telepon" value={application.phone_number} />
+            <Field
+              label="Email"
+              value={application.email}
+              href={
+                application.email && application.email !== "-"
+                  ? `mailto:${application.email}`
+                  : undefined
+              }
+            />
+            <Field
+              label="Instagram"
+              value={application.instagram}
+              href={application.instagram_link}
             />
           </div>
         </Section>
+      </div>
 
-        <Section title="Pengalaman & Preferensi">
-          <div className="grid grid-cols-1 gap-x-10 gap-y-5 sm:grid-cols-2">
-            <Field label="Sistem Kerja" value={application.contract_system_display} />
+      <div className="grid grid-cols-1 gap-5 xl:grid-cols-3">
+        <Section
+          title="Karier & Lamaran"
+          description="Pengalaman, kemampuan, serta preferensi lamaran pelamar"
+          icon="heroicons-outline:briefcase"
+          className="h-full xl:col-span-2"
+        >
+          <div className="grid grid-cols-1 gap-x-10 gap-y-5 sm:grid-cols-2 lg:grid-cols-3">
+            <Field
+              label="Sistem Kerja"
+              value={application.contract_system_display}
+            />
             <Field
               label="Pengalaman Coach"
               value={application.coach_experience_display}
             />
             <Field label="Gaya Renang" value={swimmingStyles} />
-            <Field label="Sumber Info" value={sourceText} />
-            <Field label="Nama Sumber" value={application.source_name} />
             <Field label="Sedang Bekerja" value={application.is_working} />
+            <Field label="Kanal Informasi" value={sourceText} />
+            <Field label="Detail Sumber" value={application.source_name} />
           </div>
         </Section>
 
-        <Section title="Dokumen">
+        <Section
+          title="Dokumen"
+          description="Berkas pendukung yang dilampirkan pelamar"
+          icon="heroicons-outline:folder-open"
+          className="h-full"
+        >
           <div className="space-y-5">
             <Field label="CV" value="Lihat CV" href={application.upload_cv} />
             <div>
@@ -603,16 +758,88 @@ const RekruitmenDetail = () => {
         </Section>
       </div>
 
-      <Section title="Tahapan Rekruitmen">
+      <div className="grid grid-cols-1 gap-5 xl:grid-cols-2">
+        <Section
+          title="Alamat"
+          description="Alamat identitas dan tempat tinggal saat ini"
+          icon="heroicons-outline:map-pin"
+        >
+          <div className="grid flex-1 content-evenly gap-y-5">
+            <Field label="Domisili" value={application.domicile} />
+            <Field label="Alamat KTP" value={application.address} />
+          </div>
+        </Section>
+
+        <Section
+          title="Pendidikan"
+          description="Riwayat pendidikan terakhir pelamar"
+          icon="heroicons-outline:academic-cap"
+        >
+          <div className="grid grid-cols-1 gap-x-10 gap-y-5 sm:grid-cols-2">
+            <Field
+              label="Jenjang"
+              value={application.education_level_display}
+            />
+            <Field
+              label="Status"
+              value={application.education_status_display}
+            />
+            <Field
+              label="Universitas"
+              value={application.education_university}
+            />
+            <Field label="Jurusan" value={application.education_major} />
+            <Field
+              label="Tahun Lulus"
+              value={application.education_graduation_year}
+            />
+          </div>
+        </Section>
+      </div>
+
+      <Section
+        title="Tahapan Rekrutmen"
+        description="Riwayat progres dan hasil setiap tahap seleksi"
+        icon="heroicons-outline:queue-list"
+      >
         <div className="space-y-3">
           {stages.length ? (
             stages.map((stage) => {
               const tone = getStageTone(stage.status);
-              const customDataEntries = Object.entries(getStageCustomData(stage)).filter(
+              const stageId = getStageId(stage);
+              const stageDefinition = stageDefinitions.find(
+                (item) =>
+                  String(item?.stage_id || item?.id || "") === String(stageId),
+              );
+              const definitionFields = getStageCustomFields(stageDefinition);
+              const configuredFields = definitionFields.length
+                ? definitionFields
+                : getStageCustomFields(stage);
+              const customFieldLabels = new Map(
+                configuredFields
+                  .filter((field) => field?.key && field?.label)
+                  .map((field) => [normalizeValue(field.key), field.label]),
+              );
+              const stageCustomData = getStageCustomData(stage);
+              const customDataByKey = new Map(
+                Object.entries(stageCustomData).map(([key, value]) => [
+                  normalizeValue(key),
+                  value,
+                ]),
+              );
+              const rawCustomDataEntries = configuredFields.length
+                ? configuredFields
+                    .filter((field) => field?.key)
+                    .map((field) => [
+                      field.key,
+                      customDataByKey.get(normalizeValue(field.key)),
+                    ])
+                : Object.entries(stageCustomData);
+              const customDataEntries = rawCustomDataEntries.filter(
                 ([, value]) =>
                   value !== null &&
                   value !== undefined &&
-                  String(value).trim() !== ""
+                  String(value).trim() !== "",
               );
 
               return (
@@ -624,13 +851,25 @@ const RekruitmenDetail = () => {
                     <h4 className="text-base font-bold text-slate-900 dark:text-slate-100">
                       {stage.stage_name || "-"}
                     </h4>
-                    <p className="mt-2 text-sm font-semibold text-slate-500">
-                      {stage.notes || "-"}
-                    </p>
+                    <div className="mt-3 rounded-md bg-slate-50 px-3 py-2 dark:bg-slate-800">
+                      <p className="text-[10px] font-bold uppercase text-slate-400">
+                        Catatan Lebih
+                      </p>
+                      <p className="mt-1 whitespace-pre-wrap break-words text-xs font-semibold text-slate-600 dark:text-slate-200">
+                        {stage.notes || "Belum ada catatan lebih."}
+                      </p>
+                    </div>
                     {customDataEntries.length ? (
                       <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
                         {customDataEntries.map(([key, value]) => {
-                          const textValue = String(value);
+                          const storedFile = normalizeStoredFile(value);
+                          const isFileValue = Boolean(storedFile.url);
+                          const textValue = isFileValue
+                            ? storedFile.url
+                            : String(value);
+                          const hrefValue = isFileValue
+                            ? storedFile.url
+                            : getStoredFileUrl(textValue);
 
                           return (
                             <div
@@ -638,11 +877,14 @@ const RekruitmenDetail = () => {
                               className="min-w-0 rounded-md bg-slate-50 px-3 py-2 dark:bg-slate-800"
                             >
                               <p className="text-[10px] font-bold uppercase text-slate-400">
-                                {formatCustomDataLabel(key)}
+                                {customFieldLabels.get(normalizeValue(key)) ||
+                                  formatCustomDataLabel(key)}
                               </p>
-                              {isUrl(textValue) ? (
+                              {isFileValue ||
+                              isUrl(textValue) ||
+                              isStoredFileKey(textValue) ? (
                                 <a
-                                  href={textValue}
+                                  href={hrefValue}
                                   target="_blank"
                                   rel="noreferrer"
                                   className="mt-1 block truncate text-xs font-bold text-primary-500 hover:underline"

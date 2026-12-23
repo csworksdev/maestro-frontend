@@ -7,10 +7,11 @@ import Biodata from "../../../src/pages/masterdata/trainer/biodata";
 
 const mockNavigate = vi.fn();
 
-const { mockAddTrainer, mockEditTrainer, mockGetCabangAll } = vi.hoisted(
+const { mockAddTrainer, mockEditTrainer, mockGetTrainerAll, mockGetCabangAll } = vi.hoisted(
   () => ({
     mockAddTrainer: vi.fn(),
     mockEditTrainer: vi.fn(),
+    mockGetTrainerAll: vi.fn(),
     mockGetCabangAll: vi.fn(),
   }),
 );
@@ -28,6 +29,7 @@ vi.mock("react-router-dom", async () => {
 vi.mock("@/axios/masterdata/trainer", () => ({
   AddTrainer: (...args) => mockAddTrainer(...args),
   EditTrainer: (...args) => mockEditTrainer(...args),
+  getTrainerAll: (...args) => mockGetTrainerAll(...args),
 }));
 
 vi.mock("@/axios/referensi/cabang", () => ({
@@ -67,12 +69,18 @@ vi.mock("@/components/ui/Textinput", () => ({
     defaultValue,
     type = "text",
     placeholder,
+    value,
+    readonly,
+    onChange,
   }) => (
     <label>
       {label}
       <input
         aria-label={label}
         defaultValue={defaultValue}
+        value={value}
+        readOnly={readonly}
+        onChange={onChange}
         placeholder={placeholder}
         type={type}
         {...(register ? register(name) : {})}
@@ -122,6 +130,7 @@ describe("Trainer biodata form", () => {
     mockNavigate.mockReset();
     mockAddTrainer.mockReset();
     mockEditTrainer.mockReset();
+    mockGetTrainerAll.mockReset();
     mockGetCabangAll.mockReset();
     mockSwalFire.mockReset();
   });
@@ -135,7 +144,10 @@ describe("Trainer biodata form", () => {
     mockGetCabangAll.mockResolvedValue({
       data: { results: [{ branch_id: 1, name: "Cabang A" }] },
     });
-    mockAddTrainer.mockResolvedValue({ status: true });
+    mockAddTrainer.mockResolvedValue({
+      status: true,
+      data: { trainer_id: 27, fullname: "Arya Adi Wijaya" },
+    });
     mockSwalFire.mockResolvedValue({});
 
     render(<Biodata isupdate="false" data={{}} updatedData={updatedData} />);
@@ -143,9 +155,14 @@ describe("Trainer biodata form", () => {
     const user = userEvent.setup();
     await screen.findByLabelText("Nama Trainer");
 
-    await user.type(screen.getByLabelText("Nama Trainer"), "Trainer A");
-    await user.type(screen.getByLabelText("Panggilan"), "TA");
+    await user.type(screen.getByLabelText("Nama Trainer"), "Arya Adi Wijaya");
+    expect(screen.getByLabelText("Nama Akuntansi (Untuk keperluan rekapan)")).toHaveValue("C. ARYA");
+    await user.type(screen.getByLabelText("Username/Nama Panggilan"), "arya");
     await user.type(screen.getByLabelText("Phone"), "081234567890");
+    await user.type(
+      screen.getByLabelText("Email"),
+      "rivancodes@gmail.com",
+    );
     await user.selectOptions(screen.getByLabelText("Jenis Kelamin"), "L");
     await user.type(screen.getByLabelText("Tanggal Lahir"), "1990-01-01");
     await user.type(screen.getByLabelText("Tanggal Registrasi"), "2024-01-05");
@@ -160,9 +177,11 @@ describe("Trainer biodata form", () => {
 
     const [payload] = mockAddTrainer.mock.calls[0];
     expect(payload).toMatchObject({
-      fullname: "Trainer A",
-      nickname: "TA",
+      fullname: "Arya Adi Wijaya",
+      nickname: "C. ARYA",
+      username: "arya",
       phone: "081234567890",
+      email: "rivancodes@gmail.com",
       gender: "L",
       precentage_fee: 10,
       is_active: false,
@@ -174,15 +193,19 @@ describe("Trainer biodata form", () => {
 
     await waitFor(() => {
       expect(mockSwalFire).toHaveBeenCalledWith(
-        "Added!",
-        "Your file has been added.",
-        "success",
+        expect.objectContaining({
+          title: "Berhasil!",
+          text: "Trainer berhasil ditambahkan.",
+          icon: "success",
+          toast: true,
+          showConfirmButton: false,
+        }),
       );
     });
 
     await waitFor(() => {
       expect(updatedData).toHaveBeenCalledWith(
-        expect.objectContaining(payload),
+        expect.objectContaining({ ...payload, trainer_id: 27 }),
       );
     });
   });
@@ -202,7 +225,9 @@ describe("Trainer biodata form", () => {
           trainer_id: 9,
           fullname: "Trainer Lama",
           nickname: "TL",
+          username: "trainer.lama",
           phone: "089876543210",
+          email: "trainer.lama@example.com",
           gender: "P",
           dob: "1989-01-01",
           reg_date: "2024-01-01",
@@ -222,6 +247,8 @@ describe("Trainer biodata form", () => {
     await user.type(screen.getByLabelText("Nama Trainer"), "Trainer Baru");
     await user.clear(screen.getByLabelText("Phone"));
     await user.type(screen.getByLabelText("Phone"), "081111111111");
+    await user.clear(screen.getByLabelText("Email"));
+    await user.type(screen.getByLabelText("Email"), "rivancodes@gmail.com");
     await user.clear(screen.getByLabelText("Bagi Hasil"));
     await user.type(screen.getByLabelText("Bagi Hasil"), "15");
     await user.selectOptions(screen.getByLabelText("Jenis Kelamin"), "P");
@@ -239,7 +266,10 @@ describe("Trainer biodata form", () => {
     expect(payload).toMatchObject({
       trainer_id: 9,
       fullname: "Trainer Baru",
+      nickname: "C. TRAINER",
+      username: "trainer.lama",
       phone: "081111111111",
+      email: "rivancodes@gmail.com",
       gender: "P",
       precentage_fee: 15,
       is_active: true,
@@ -251,9 +281,13 @@ describe("Trainer biodata form", () => {
 
     await waitFor(() => {
       expect(mockSwalFire).toHaveBeenCalledWith(
-        "Edited!",
-        "Your file has been edited.",
-        "success",
+        expect.objectContaining({
+          title: "Berhasil!",
+          text: "Data trainer berhasil diperbarui.",
+          icon: "success",
+          toast: true,
+          showConfirmButton: false,
+        }),
       );
     });
 
@@ -262,5 +296,86 @@ describe("Trainer biodata form", () => {
         expect.objectContaining(payload),
       );
     });
+  });
+
+  it("fetches the created trainer when the create response has no id", async () => {
+    const updatedData = vi.fn();
+    mockGetCabangAll.mockResolvedValue({ data: { results: [] } });
+    mockAddTrainer.mockResolvedValue({ status: 201, data: { status: true } });
+    mockGetTrainerAll.mockResolvedValue({
+      data: {
+        results: [
+          {
+            trainer_id: 31,
+            username: "trainer.baru",
+            email: "trainer@example.com",
+          },
+        ],
+      },
+    });
+    mockSwalFire.mockResolvedValue({});
+
+    render(<Biodata isupdate="false" data={{}} updatedData={updatedData} />);
+    const user = userEvent.setup();
+    await screen.findByLabelText("Nama Trainer");
+    await user.type(screen.getByLabelText("Nama Trainer"), "Trainer Baru");
+    await user.type(
+      screen.getByLabelText("Username/Nama Panggilan"),
+      "trainer.baru",
+    );
+    await user.type(screen.getByLabelText("Email"), "trainer@example.com");
+    await user.selectOptions(screen.getByLabelText("Jenis Kelamin"), "L");
+    await user.type(screen.getByLabelText("Bagi Hasil"), "10");
+    await user.click(screen.getByRole("button", { name: /Add Trainer/i }));
+
+    await waitFor(() => {
+      expect(mockGetTrainerAll).toHaveBeenCalledWith(
+        expect.objectContaining({ search: "trainer.baru" }),
+      );
+      expect(updatedData).toHaveBeenCalledWith(
+        expect.objectContaining({ trainer_id: 31 }),
+      );
+    });
+  });
+
+  it("shows the API error and restores the submit button", async () => {
+    mockGetCabangAll.mockResolvedValue({
+      data: { results: [{ branch_id: 1, name: "Cabang A" }] },
+    });
+    mockAddTrainer.mockRejectedValue({
+      response: {
+        data: { email: ["Email sudah digunakan."] },
+      },
+    });
+    mockSwalFire.mockResolvedValue({});
+
+    render(<Biodata isupdate="false" data={{}} />);
+
+    const user = userEvent.setup();
+    await screen.findByLabelText("Nama Trainer");
+    await user.type(screen.getByLabelText("Nama Trainer"), "Trainer Baru");
+    await user.type(
+      screen.getByLabelText("Username/Nama Panggilan"),
+      "trainer.baru",
+    );
+    await user.type(screen.getByLabelText("Email"), "trainer@example.com");
+    await user.selectOptions(screen.getByLabelText("Jenis Kelamin"), "L");
+    await user.type(screen.getByLabelText("Bagi Hasil"), "10");
+
+    await user.click(screen.getByRole("button", { name: /Add Trainer/i }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "email: Email sudah digunakan.",
+    );
+    expect(mockSwalFire).toHaveBeenCalledWith(
+      expect.objectContaining({
+        title: "Gagal!",
+        text: "email: Email sudah digunakan.",
+        icon: "error",
+        toast: true,
+        showConfirmButton: false,
+      }),
+    );
+    expect(screen.getByRole("button", { name: /Add Trainer/i })).toBeEnabled();
   });
 });

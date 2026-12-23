@@ -1,9 +1,11 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import Swal from "sweetalert2";
+import { showToast } from "@/utils/showToast";
 import Card from "@/components/ui/Card";
 import Button from "@/components/ui/Button";
 import Icon from "@/components/ui/Icon";
+import { resolveProductionMediaUrl } from "@/utils/mediaUrl";
 import Loading from "@/components/Loading";
 import Search from "@/components/globals/table/search";
 import Table from "@/components/globals/table/table";
@@ -116,9 +118,7 @@ const RecruitmentBadge = ({
   <span
     className={`inline-flex max-w-full items-center justify-center gap-1.5 rounded-full px-2.5 py-1 text-center text-[11px] font-semibold leading-4 ring-1 ${className}`}
   >
-    {icon ? (
-      <Icon icon={icon} className="h-3.5 w-3.5 flex-none" />
-    ) : null}
+    {icon ? <Icon icon={icon} className="h-3.5 w-3.5 flex-none" /> : null}
     <span className="min-w-0 break-words">{children}</span>
   </span>
 );
@@ -151,7 +151,7 @@ const CvLink = ({ href }) => {
 
   return (
     <a
-      href={href}
+      href={resolveProductionMediaUrl(href)}
       target="_blank"
       rel="noreferrer"
       className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-sky-50 px-2.5 py-1.5 text-[11px] font-semibold text-sky-700 ring-1 ring-sky-100 transition hover:bg-sky-100 hover:text-sky-800 dark:bg-sky-500/10 dark:text-sky-200 dark:ring-sky-500/20 dark:hover:bg-sky-500/20"
@@ -165,7 +165,9 @@ const CvLink = ({ href }) => {
 const RecruitmentStagePage = ({ stageKey }) => {
   const params = useParams();
   const navigate = useNavigate();
-  const activeStage = getRecruitmentStageDefinition(stageKey || params.stageKey);
+  const activeStage = getRecruitmentStageDefinition(
+    stageKey || params.stageKey,
+  );
   const [isLoading, setIsLoading] = useState(true);
   const [isProcessing, setIsProcessing] = useState(false);
   const [applications, setApplications] = useState([]);
@@ -208,7 +210,7 @@ const RecruitmentStagePage = ({ stageKey }) => {
       setMasterStagesByDepartment(Object.fromEntries(stageEntries));
     } catch (error) {
       console.error("Error fetching stage applications", error);
-      Swal.fire("Error!", "Gagal mengambil data tahapan.", "error");
+      showToast("Error!", "Gagal mengambil data tahapan.", "error");
     } finally {
       setIsLoading(false);
     }
@@ -300,10 +302,10 @@ const RecruitmentStagePage = ({ stageKey }) => {
         status,
         notes: result.value?.trim() || "",
       });
-      Swal.fire("Berhasil!", "Tahapan pelamar berhasil diproses.", "success");
+      showToast("Berhasil!", "Tahapan pelamar berhasil diproses.", "success");
       fetchData();
     } catch (error) {
-      Swal.fire("Error!", getErrorMessage(error), "error");
+      showToast("Error!", getErrorMessage(error), "error");
     } finally {
       setIsProcessing(false);
     }
@@ -420,11 +422,7 @@ const RecruitmentStagePage = ({ stageKey }) => {
         return (
           <div className="flex justify-center gap-1">
             {rowActions.map((action, index) => (
-              <TableAction
-                key={action.id || index}
-                action={action}
-                row={row}
-              />
+              <TableAction key={action.id || index} action={action} row={row} />
             ))}
           </div>
         );

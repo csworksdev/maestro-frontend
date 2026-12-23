@@ -1,6 +1,13 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { useNavigate } from "react-router-dom";
 import Swal from "sweetalert2";
+import { showToast } from "@/utils/showToast";
 import Card from "@/components/ui/Card";
 import Button from "@/components/ui/Button";
 import Checkbox from "@/components/ui/Checkbox";
@@ -46,10 +53,12 @@ const genderOptions = [
   { value: "female", label: "Perempuan" },
 ];
 
-const educationOptions = Object.entries(educationLabels).map(([value, label]) => ({
-  value,
-  label,
-}));
+const educationOptions = Object.entries(educationLabels).map(
+  ([value, label]) => ({
+    value,
+    label,
+  }),
+);
 
 const maritalOptions = [
   { value: "single", label: "Belum Menikah" },
@@ -197,7 +206,9 @@ const getOptionId = (...values) => {
   const value = values.find((item) => {
     if (item == null || item === "") return false;
     if (typeof item === "object") {
-      return Boolean(item.department_id || item.branch_id || item.job_id || item.id);
+      return Boolean(
+        item.department_id || item.branch_id || item.job_id || item.id,
+      );
     }
     return true;
   });
@@ -236,10 +247,34 @@ const getApplicationStageStatusDisplay = (application = {}, stage = null) => {
   );
 };
 
-const getGenderBadgeClass = (gender = "") =>
-  String(gender).toLowerCase() === "female"
-    ? "bg-pink-50 text-pink-700 ring-pink-100 dark:bg-pink-500/10 dark:text-pink-200 dark:ring-pink-500/20"
-    : "bg-sky-50 text-sky-700 ring-sky-100 dark:bg-sky-500/10 dark:text-sky-200 dark:ring-sky-500/20";
+const getGenderBadgeClass = (gender = "", genderDisplay = "") => {
+  const values = [gender, genderDisplay]
+    .map((value) =>
+      String(value || "")
+        .trim()
+        .toLowerCase()
+        .replace(/[_-]+/g, " "),
+    )
+    .filter(Boolean);
+
+  if (
+    values.some((value) =>
+      ["female", "f", "p", "perempuan", "wanita", "woman"].includes(value),
+    )
+  ) {
+    return "bg-pink-50 text-pink-700 ring-pink-100 dark:bg-pink-500/10 dark:text-pink-200 dark:ring-pink-500/20";
+  }
+
+  if (
+    values.some((value) =>
+      ["male", "m", "l", "laki laki", "pria", "man"].includes(value),
+    )
+  ) {
+    return "bg-sky-50 text-sky-700 ring-sky-100 dark:bg-sky-500/10 dark:text-sky-200 dark:ring-sky-500/20";
+  }
+
+  return undefined;
+};
 
 const getStageBadgeMeta = (value = "") => {
   const status = String(value).trim().toLowerCase();
@@ -326,9 +361,7 @@ const RecruitmentBadge = ({
   <span
     className={`inline-flex max-w-full items-center justify-center gap-1.5 rounded-full px-2.5 py-1 text-center text-[11px] font-semibold leading-4 ring-1 ${className}`}
   >
-    {icon ? (
-      <Icon icon={icon} className="h-3.5 w-3.5 flex-none" />
-    ) : null}
+    {icon ? <Icon icon={icon} className="h-3.5 w-3.5 flex-none" /> : null}
     <span className="min-w-0 break-words">{children}</span>
   </span>
 );
@@ -336,6 +369,48 @@ const RecruitmentBadge = ({
 const CenterCell = ({ children }) => (
   <div className="flex min-w-0 justify-center text-center">{children}</div>
 );
+
+const EducationDetails = ({ application = {} }) => {
+  const status =
+    application.education_status_display || application.education_status;
+  const normalizedStatus = String(
+    application.education_status || application.education_status_display || "",
+  )
+    .trim()
+    .toLowerCase();
+  const statusClassName = ["graduated", "lulusan", "lulus"].includes(
+    normalizedStatus,
+  )
+    ? "bg-emerald-50 text-emerald-700 ring-emerald-200 dark:bg-emerald-500/10 dark:text-emerald-300 dark:ring-emerald-500/30"
+    : [
+          "student",
+          "siswa",
+          "mahasiswa",
+          "masih sekolah",
+          "masih kuliah",
+        ].includes(normalizedStatus)
+      ? "bg-blue-50 text-blue-700 ring-blue-200 dark:bg-blue-500/10 dark:text-blue-300 dark:ring-blue-500/30"
+      : undefined;
+
+  return (
+    <div className="min-w-0 space-y-1 break-words text-xs">
+      <RecruitmentBadge className="bg-violet-50 text-violet-700 ring-violet-100 dark:bg-violet-500/10 dark:text-violet-200 dark:ring-violet-500/20">
+        {displayText(
+          application.education_level_display || application.education_level,
+        )}
+      </RecruitmentBadge>
+      <div className="text-slate-600 dark:text-slate-300">
+        {displayText(application.education_university)}
+      </div>
+      <div className="text-slate-500 dark:text-slate-400">
+        {displayText(application.education_major)}
+      </div>
+      <RecruitmentBadge className={statusClassName}>
+        {displayText(status)}
+      </RecruitmentBadge>
+    </div>
+  );
+};
 
 const getInitialFilters = () => ({
   filter_departement_id: "",
@@ -427,12 +502,7 @@ const filterMatches = (application, filters) => {
   return true;
 };
 
-const FilterCheckboxGroup = ({
-  group,
-  values,
-  disabled,
-  onToggle,
-}) => (
+const FilterCheckboxGroup = ({ group, values, disabled, onToggle }) => (
   <div className="border-t border-slate-100 pt-3 dark:border-slate-700/70">
     <div className="mb-2 text-[10px] font-semibold uppercase tracking-wide text-slate-500">
       {group.title}
@@ -623,7 +693,13 @@ const Rekruitmen = () => {
           : listData?.count || filteredResults.length,
       results: filteredResults,
     };
-  }, [filters, jobs.length, listData, selectedDepartmentId, selectedDepartmentJobs]);
+  }, [
+    filters,
+    jobs.length,
+    listData,
+    selectedDepartmentId,
+    selectedDepartmentJobs,
+  ]);
 
   const activeFilterCount = useMemo(
     () =>
@@ -638,22 +714,29 @@ const Rekruitmen = () => {
   const fetchInitialFilters = useCallback(async (signal) => {
     try {
       setIsInitialFilterLoading(true);
-      const [departmentResult, branchResult, jobResult] = await Promise.allSettled([
-        getDepartmentsAll(dropdownParams, { signal }),
-        getJobBranchesAll(dropdownParams, { signal }),
-        getJobsAll(dropdownParams, { signal }),
-      ]);
+      const [departmentResult, branchResult, jobResult] =
+        await Promise.allSettled([
+          getDepartmentsAll(dropdownParams, { signal }),
+          getJobBranchesAll(dropdownParams, { signal }),
+          getJobsAll(dropdownParams, { signal }),
+        ]);
 
       if (departmentResult.status === "fulfilled") {
         setDepartments(extractResults(departmentResult.value));
       } else if (!isCanceledRequest(departmentResult.reason)) {
-        console.error("Error fetching recruitment departments", departmentResult.reason);
+        console.error(
+          "Error fetching recruitment departments",
+          departmentResult.reason,
+        );
       }
 
       if (branchResult.status === "fulfilled") {
         setBranches(extractResults(branchResult.value));
       } else if (!isCanceledRequest(branchResult.reason)) {
-        console.error("Error fetching recruitment branches", branchResult.reason);
+        console.error(
+          "Error fetching recruitment branches",
+          branchResult.reason,
+        );
       }
 
       if (jobResult.status === "fulfilled") {
@@ -668,7 +751,7 @@ const Rekruitmen = () => {
         jobResult.status === "rejected";
 
       if (!signal?.aborted && hasRejectedRequest) {
-        Swal.fire(
+        showToast(
           "Peringatan",
           "Sebagian data filter rekruitmen gagal dimuat.",
           "warning",
@@ -677,7 +760,7 @@ const Rekruitmen = () => {
     } catch (error) {
       if (!isCanceledRequest(error)) {
         console.error("Error fetching recruitment filters", error);
-        Swal.fire("Error!", "Gagal memuat data filter rekruitmen.", "error");
+        showToast("Error!", "Gagal memuat data filter rekruitmen.", "error");
       }
     } finally {
       if (!signal?.aborted) {
@@ -723,48 +806,47 @@ const Rekruitmen = () => {
     }
   }, []);
 
-  const fetchData = useCallback(async (
-    page,
-    size,
-    query,
-    departmentId,
-    nextFilters,
-    signal,
-  ) => {
-    if (!departmentId) {
-      setListData({ count: 0, results: [] });
-      setIsLoading(false);
-      return;
-    }
-
-    const requestId = applicationRequestRef.current + 1;
-    applicationRequestRef.current = requestId;
-
-    try {
-      setIsLoading(true);
-      const res = await getApplicationsAll(normalizeParams({
-        page: page + 1,
-        page_size: size,
-        search: query,
-        ordering: "-id",
-        ...nextFilters,
-        filter_departement_id: departmentId,
-      }), { signal });
-
-      if (applicationRequestRef.current === requestId && !signal?.aborted) {
-        setListData(normalizeListData(res));
-      }
-    } catch (error) {
-      if (!isCanceledRequest(error)) {
-        console.error("Error fetching applications", error);
-        Swal.fire("Error!", "Gagal mengambil data rekruitmen.", "error");
-      }
-    } finally {
-      if (applicationRequestRef.current === requestId && !signal?.aborted) {
+  const fetchData = useCallback(
+    async (page, size, query, departmentId, nextFilters, signal) => {
+      if (!departmentId) {
+        setListData({ count: 0, results: [] });
         setIsLoading(false);
+        return;
       }
-    }
-  }, []);
+
+      const requestId = applicationRequestRef.current + 1;
+      applicationRequestRef.current = requestId;
+
+      try {
+        setIsLoading(true);
+        const res = await getApplicationsAll(
+          normalizeParams({
+            page: page + 1,
+            page_size: size,
+            search: query,
+            ordering: "-id",
+            ...nextFilters,
+            filter_departement_id: departmentId,
+          }),
+          { signal },
+        );
+
+        if (applicationRequestRef.current === requestId && !signal?.aborted) {
+          setListData(normalizeListData(res));
+        }
+      } catch (error) {
+        if (!isCanceledRequest(error)) {
+          console.error("Error fetching applications", error);
+          showToast("Error!", "Gagal mengambil data rekruitmen.", "error");
+        }
+      } finally {
+        if (applicationRequestRef.current === requestId && !signal?.aborted) {
+          setIsLoading(false);
+        }
+      }
+    },
+    [],
+  );
 
   useEffect(() => {
     const controller = new AbortController();
@@ -850,55 +932,59 @@ const Rekruitmen = () => {
     setPageIndex(0);
   };
 
-  const handleDetail = useCallback((application) => {
-    navigate(`detail/${application.application_id}`, {
-      state: { data: application },
-    });
-  }, [navigate]);
-
-  const handleDecision = useCallback(async (application, status) => {
-    const latestStage = getLatestApplicationStage(application);
-    const isApproved = status === "approved";
-    const isStarting = isApproved && !latestStage;
-    const processLabel = isStarting ? "Mulai" : "Lanjut";
-    const result = await Swal.fire({
-      title: isApproved
-        ? isStarting
-          ? "Mulai proses rekrutmen?"
-          : "Lanjutkan ke tahap selanjutnya?"
-        : "Tolak pelamar?",
-      text: isStarting
-        ? "Pelamar akan masuk ke tahap Cek CV."
-        : undefined,
-      input: "textarea",
-      inputLabel: "Catatan tahapan (opsional)",
-      inputPlaceholder: "Tambahkan catatan bila diperlukan",
-      inputValue: getStageNotes(latestStage),
-      icon: "question",
-      showCancelButton: true,
-      confirmButtonColor: isApproved ? "#22c55e" : "#ef4444",
-      cancelButtonColor: "#64748b",
-      confirmButtonText: isApproved ? processLabel : "Tolak",
-      cancelButtonText: "Batal",
-    });
-
-    if (!result.isConfirmed) return;
-
-    try {
-      setIsProcessing(true);
-      await processApplicationStage({
-        application,
-        status,
-        notes: result.value?.trim() || "",
+  const handleDetail = useCallback(
+    (application) => {
+      navigate(`detail/${application.application_id}`, {
+        state: { data: application },
       });
-      Swal.fire("Berhasil!", "Pelamar berhasil diproses.", "success");
-      fetchData(pageIndex, pageSize, search, selectedDepartmentId, filters);
-    } catch (error) {
-      Swal.fire("Error!", getErrorMessage(error), "error");
-    } finally {
-      setIsProcessing(false);
-    }
-  }, [fetchData, filters, pageIndex, pageSize, search, selectedDepartmentId]);
+    },
+    [navigate],
+  );
+
+  const handleDecision = useCallback(
+    async (application, status) => {
+      const latestStage = getLatestApplicationStage(application);
+      const isApproved = status === "approved";
+      const isStarting = isApproved && !latestStage;
+      const processLabel = isStarting ? "Mulai" : "Lanjut";
+      const result = await Swal.fire({
+        title: isApproved
+          ? isStarting
+            ? "Mulai proses rekrutmen?"
+            : "Lanjutkan ke tahap selanjutnya?"
+          : "Tolak pelamar?",
+        text: isStarting ? "Pelamar akan masuk ke tahap Cek CV." : undefined,
+        input: "textarea",
+        inputLabel: "Catatan tahapan (opsional)",
+        inputPlaceholder: "Tambahkan catatan bila diperlukan",
+        inputValue: getStageNotes(latestStage),
+        icon: "question",
+        showCancelButton: true,
+        confirmButtonColor: isApproved ? "#22c55e" : "#ef4444",
+        cancelButtonColor: "#64748b",
+        confirmButtonText: isApproved ? processLabel : "Tolak",
+        cancelButtonText: "Batal",
+      });
+
+      if (!result.isConfirmed) return;
+
+      try {
+        setIsProcessing(true);
+        await processApplicationStage({
+          application,
+          status,
+          notes: result.value?.trim() || "",
+        });
+        showToast("Berhasil!", "Pelamar berhasil diproses.", "success");
+        fetchData(pageIndex, pageSize, search, selectedDepartmentId, filters);
+      } catch (error) {
+        showToast("Error!", getErrorMessage(error), "error");
+      } finally {
+        setIsProcessing(false);
+      }
+    },
+    [fetchData, filters, pageIndex, pageSize, search, selectedDepartmentId],
+  );
 
   const actions = useMemo(
     () => [
@@ -924,130 +1010,138 @@ const Rekruitmen = () => {
     [handleDecision, handleDetail],
   );
 
-  const columns = useMemo(() => [
-    {
-      Header: "Nama",
-      accessor: "name",
-      Cell: (row) => (
-        <CenterCell>
-          <div className="min-w-0 break-words font-semibold text-slate-900 dark:text-white">
-            {displayText(row?.cell?.value)}
-          </div>
-        </CenterCell>
-      ),
-    },
-    {
-      Header: "Loker",
-      accessor: "job_title",
-      Cell: (row) => (
-        <CenterCell>
-          <span className="break-words text-slate-700 dark:text-slate-200">
-            {displayText(row?.cell?.value)}
-          </span>
-        </CenterCell>
-      ),
-    },
-    {
-      Header: "Cabang",
-      accessor: "branch_name",
-      Cell: (row) => (
-        <CenterCell>
-          <RecruitmentBadge className="bg-cyan-50 text-cyan-700 ring-cyan-100 dark:bg-cyan-500/10 dark:text-cyan-200 dark:ring-cyan-500/20">
-            {displayText(row?.cell?.value)}
-          </RecruitmentBadge>
-        </CenterCell>
-      ),
-    },
-    {
-      Header: "Gender",
-      accessor: "gender_display",
-      Cell: (row) => (
-        <CenterCell>
-          <RecruitmentBadge
-            className={getGenderBadgeClass(row?.row?.original?.gender)}
-          >
-            {displayText(row?.cell?.value)}
-          </RecruitmentBadge>
-        </CenterCell>
-      ),
-    },
-    {
-      Header: "Pendidikan",
-      accessor: "education_level_display",
-      Cell: (row) => (
-        <CenterCell>
-          <RecruitmentBadge className="bg-violet-50 text-violet-700 ring-violet-100 dark:bg-violet-500/10 dark:text-violet-200 dark:ring-violet-500/20">
-            {displayText(row?.cell?.value)}
-          </RecruitmentBadge>
-        </CenterCell>
-      ),
-    },
-    {
-      Header: "Status Pekerjaan",
-      accessor: "contract_system_display",
-      Cell: (row) => (
-        <CenterCell>
-          <RecruitmentBadge className="bg-emerald-50 text-emerald-700 ring-emerald-100 dark:bg-emerald-500/10 dark:text-emerald-200 dark:ring-emerald-500/20">
-            {displayText(getApplicationWorkStatusDisplay(row?.row?.original))}
-          </RecruitmentBadge>
-        </CenterCell>
-      ),
-    },
-    {
-      Header: "Tahap",
-      accessor: "stages",
-      Cell: (row) => {
-        const application = row?.row?.original || {};
-        const latestStage = getLatestApplicationStage(application);
-        const statusDisplay = getApplicationStageStatusDisplay(
-          application,
-          latestStage,
-        );
-        const stageBadge = getStageBadgeMeta(statusDisplay);
-
-        return (
+  const columns = useMemo(
+    () => [
+      {
+        Header: "Nama",
+        accessor: "name",
+        Cell: (row) => (
           <CenterCell>
-            <RecruitmentBadge
-              className={stageBadge.className}
-              icon={stageBadge.icon}
-            >
-              {displayText(statusDisplay, "Belum diproses")}
+            <div className="min-w-0 break-words font-semibold text-slate-900 dark:text-white">
+              {displayText(row?.cell?.value)}
+            </div>
+          </CenterCell>
+        ),
+      },
+      {
+        Header: "Loker",
+        accessor: "job_title",
+        Cell: (row) => (
+          <CenterCell>
+            <span className="break-words text-slate-700 dark:text-slate-200">
+              {displayText(row?.cell?.value)}
+            </span>
+          </CenterCell>
+        ),
+      },
+      {
+        Header: "Cabang",
+        accessor: "branch_name",
+        Cell: (row) => (
+          <CenterCell>
+            <RecruitmentBadge className="bg-cyan-50 text-cyan-700 ring-cyan-100 dark:bg-cyan-500/10 dark:text-cyan-200 dark:ring-cyan-500/20">
+              {displayText(row?.cell?.value)}
             </RecruitmentBadge>
           </CenterCell>
-        );
+        ),
       },
-    },
-    {
-      Header: "action",
-      accessor: "action",
-      id: "action",
-      sticky: "right",
-      Cell: (row) => {
-        const latestStage = getLatestApplicationStage(row?.row?.original);
-        const rowActions = isRejectedStage(latestStage)
-          ? [actions[0]]
-          : [
-              actions[0],
-              latestStage
-                ? actions[1]
-                : {
-                    ...actions[1],
-                    name: "Mulai",
-                    icon: "heroicons-outline:play-circle",
-                  },
-              actions[2],
-            ];
+      {
+        Header: "Gender",
+        accessor: "gender_display",
+        Cell: (row) => (
+          <CenterCell>
+            <RecruitmentBadge
+              className={getGenderBadgeClass(
+                row?.row?.original?.gender,
+                row?.cell?.value,
+              )}
+            >
+              {displayText(row?.cell?.value)}
+            </RecruitmentBadge>
+          </CenterCell>
+        ),
+      },
+      {
+        Header: "Pendidikan",
+        accessor: "education_level_display",
+        Cell: (row) => (
+          <CenterCell>
+            <EducationDetails application={row?.row?.original} />
+          </CenterCell>
+        ),
+      },
+      {
+        Header: "Status Pekerjaan",
+        accessor: "contract_system_display",
+        Cell: (row) => (
+          <CenterCell>
+            <RecruitmentBadge className="bg-emerald-50 text-emerald-700 ring-emerald-100 dark:bg-emerald-500/10 dark:text-emerald-200 dark:ring-emerald-500/20">
+              {displayText(getApplicationWorkStatusDisplay(row?.row?.original))}
+            </RecruitmentBadge>
+          </CenterCell>
+        ),
+      },
+      {
+        Header: "Tahap",
+        accessor: "stages",
+        Cell: (row) => {
+          const application = row?.row?.original || {};
+          const latestStage = getLatestApplicationStage(application);
+          const statusDisplay = getApplicationStageStatusDisplay(
+            application,
+            latestStage,
+          );
+          const stageBadge = getStageBadgeMeta(statusDisplay);
 
-        return (
-          <div className="flex justify-center gap-1">
-            {rowActions.map((action, index) => (
-              <TableAction key={action.id || index} action={action} row={row} />
-            ))}
-          </div>
-        );
+          return (
+            <CenterCell>
+              <RecruitmentBadge
+                className={stageBadge.className}
+                icon={stageBadge.icon}
+              >
+                {displayText(statusDisplay, "Belum diproses")}
+              </RecruitmentBadge>
+            </CenterCell>
+          );
+        },
       },
-    },
-  ], [actions]);
+      {
+        Header: "action",
+        accessor: "action",
+        id: "action",
+        sticky: "right",
+        Cell: (row) => {
+          const latestStage = getLatestApplicationStage(row?.row?.original);
+          const rowActions = isRejectedStage(latestStage)
+            ? [actions[0]]
+            : [
+                actions[0],
+                latestStage
+                  ? actions[1]
+                  : {
+                      ...actions[1],
+                      name: "Mulai",
+                      icon: "heroicons-outline:play-circle",
+                    },
+                actions[2],
+              ];
+
+          return (
+            <div className="flex justify-center gap-1">
+              {rowActions.map((action, index) => (
+                <TableAction
+                  key={action.id || index}
+                  action={action}
+                  row={row}
+                />
+              ))}
+            </div>
+          );
+        },
+      },
+    ],
+    [actions],
+  );
 
   const pageCount = Math.ceil((displayedListData?.count || 0) / pageSize);
   const isRecruitmentLoading = isLoading;
@@ -1057,7 +1151,10 @@ const Rekruitmen = () => {
 
   return (
     <div className="grid grid-cols-1 gap-4 xl:grid-cols-[276px_minmax(0,1fr)] 2xl:grid-cols-[288px_minmax(0,1fr)] xl:items-start">
-      <Card bodyClass="p-0" className="overflow-hidden xl:sticky xl:top-5 xl:self-start">
+      <Card
+        bodyClass="p-0"
+        className="overflow-hidden xl:sticky xl:top-5 xl:self-start"
+      >
         <div className="border-b border-slate-200 px-4 py-3 dark:border-slate-700">
           <div className="flex items-center justify-between gap-3">
             <div>
@@ -1087,7 +1184,9 @@ const Rekruitmen = () => {
           <FilterSelect
             label="Department"
             placeholder={
-              isInitialFilterLoading ? "Memuat department..." : "Pilih department"
+              isInitialFilterLoading
+                ? "Memuat department..."
+                : "Pilih department"
             }
             value={selectedDepartmentId}
             required
@@ -1098,7 +1197,9 @@ const Rekruitmen = () => {
 
           <div className="flex items-center justify-between gap-3 rounded-md border border-slate-200 px-3 py-2 dark:border-slate-700 xl:hidden">
             <span className="text-xs font-semibold uppercase text-slate-500">
-              {activeFilterCount ? `${activeFilterCount} filter aktif` : "Filter tambahan"}
+              {activeFilterCount
+                ? `${activeFilterCount} filter aktif`
+                : "Filter tambahan"}
             </span>
             <button
               type="button"
@@ -1106,7 +1207,11 @@ const Rekruitmen = () => {
               onClick={() => setIsFilterOpen((current) => !current)}
             >
               <Icon
-                icon={isFilterOpen ? "heroicons-outline:chevron-up" : "heroicons-outline:adjustments-horizontal"}
+                icon={
+                  isFilterOpen
+                    ? "heroicons-outline:chevron-up"
+                    : "heroicons-outline:adjustments-horizontal"
+                }
                 width={16}
               />
               {isFilterOpen ? "Tutup" : "Filter"}
@@ -1146,18 +1251,26 @@ const Rekruitmen = () => {
                 { value: "false", label: "Tidak Bekerja" },
               ]}
               onChange={(event) =>
-                handleSingleFilterChange("filter_is_working", event.target.value)
+                handleSingleFilterChange(
+                  "filter_is_working",
+                  event.target.value,
+                )
               }
             />
 
             <FilterSelect
               label="Tahapan"
-              placeholder={isStageLoading ? "Memuat tahapan..." : "Semua tahapan"}
+              placeholder={
+                isStageLoading ? "Memuat tahapan..." : "Semua tahapan"
+              }
               value={filters.filter_stage_order}
               disabled={!selectedDepartmentId || isStageLoading}
               options={stageOptions}
               onChange={(event) =>
-                handleSingleFilterChange("filter_stage_order", event.target.value)
+                handleSingleFilterChange(
+                  "filter_stage_order",
+                  event.target.value,
+                )
               }
             />
 

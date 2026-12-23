@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import Swal from "sweetalert2";
+import { showToast } from "@/utils/showToast";
 import Card from "@/components/ui/Card";
 import Button from "@/components/ui/Button";
 import Select from "@/components/ui/Select";
@@ -82,7 +83,7 @@ const Loker = () => {
       setBranches(extractResults(branchResponse));
     } catch (error) {
       console.error("Error fetching loker dropdowns", error);
-      Swal.fire("Error!", "Gagal memuat data department atau cabang.", "error");
+      showToast("Error!", "Gagal memuat data department atau cabang.", "error");
     } finally {
       setIsDropdownLoading(false);
     }
@@ -110,7 +111,7 @@ const Loker = () => {
       setListData(res?.data || { count: 0, results: [] });
     } catch (error) {
       console.error("Error fetching jobs", error);
-      Swal.fire("Error!", "Gagal mengambil data loker.", "error");
+      showToast("Error!", "Gagal mengambil data loker.", "error");
     } finally {
       setIsLoading(false);
     }
@@ -178,11 +179,11 @@ const Loker = () => {
       try {
         const res = await UpdateJobStatus(job.job_id, nextStatus);
         if (res?.status) {
-          Swal.fire("Updated!", "Status loker berhasil diubah.", "success");
+          showToast("Updated!", "Status loker berhasil diubah.", "success");
           fetchData(pageIndex, pageSize, filters);
         }
       } catch (error) {
-        Swal.fire("Error!", "Gagal mengubah status loker.", "error");
+        showToast("Error!", "Gagal mengubah status loker.", "error");
       }
     });
   };
@@ -202,11 +203,11 @@ const Loker = () => {
       try {
         const res = await DeleteJob(job.job_id);
         if (res?.status) {
-          Swal.fire("Deleted!", "Loker berhasil dihapus.", "success");
+          showToast("Deleted!", "Loker berhasil dihapus.", "success");
           fetchData(pageIndex, pageSize, filters);
         }
       } catch (error) {
-        Swal.fire("Error!", "Gagal menghapus loker.", "error");
+        showToast("Error!", "Gagal menghapus loker.", "error");
       }
     });
   };

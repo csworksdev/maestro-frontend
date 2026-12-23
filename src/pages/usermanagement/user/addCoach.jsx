@@ -8,7 +8,7 @@ import Button from "@/components/ui/Button";
 import Modal from "@/components/ui/Modal";
 import { Icon } from "@iconify/react";
 import React, { useEffect, useState } from "react";
-import Swal from "sweetalert2";
+import { showToast } from "@/utils/showToast";
 
 const actions = [
   // {
@@ -89,12 +89,12 @@ const AddCoach = ({ handleSelectTrainer }) => {
     register(updatedData)
       .then((res) => {
         if (res) {
-          Swal.fire("Edited!", "User has been edited.", "success");
+          showToast("Edited!", "User has been edited.", "success");
           fetchDataNewTrainer(pageIndex, pageSize, searchQuery);
         }
       })
       .catch((error) => {
-        Swal.fire("Error!", "There was an error editing the user.", "error");
+        showToast("Error!", "There was an error editing the user.", "error");
       })
       .finally(closeModal());
   };

@@ -21,7 +21,19 @@ describe("roleMenuPreviewStorage", () => {
       expect.arrayContaining([
         expect.objectContaining({ isHeadr: true, title: "Dashboard" }),
         expect.objectContaining({ title: "Daily", link: "daily" }),
+      ]),
+    );
+    expect(opxMenus).not.toEqual(
+      expect.arrayContaining([
         expect.objectContaining({ title: "Order", link: "order" }),
+      ]),
+    );
+    expect(opxMenus).not.toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          title: "Rekap Bulanan",
+          link: "rekap-bulanan",
+        }),
       ]),
     );
     expect(dashboardDivider).toMatchObject({ menu_type: "DIVIDER" });
@@ -32,7 +44,9 @@ describe("roleMenuPreviewStorage", () => {
     const opxDailyMenu = previewState.menus.find(
       (menu) => menu.name === "Daily" && menu.role_id === "7",
     );
-    const adminMenus = previewState.menus.filter((menu) => menu.role_id === "1");
+    const adminMenus = previewState.menus.filter(
+      (menu) => menu.role_id === "1",
+    );
 
     expect(opxDailyMenu).toBeTruthy();
     expect(adminMenus.some((menu) => menu.name === "Daily")).toBe(false);
@@ -64,13 +78,14 @@ describe("roleMenuPreviewStorage", () => {
     });
 
     expect(getRoleMenuRouteAlias("/cabang/kolam", "Opx")).toBe("/kolam");
-    expect(getRoleMenuRouteAlias("/cabang/kolam/add", "Opx")).toBe("/kolam/add");
+    expect(getRoleMenuRouteAlias("/cabang/kolam/add", "Opx")).toBe(
+      "/kolam/add",
+    );
     expect(getRoleMenuRouteAlias("/cabang", "Opx")).toBe("");
     expect(
       roleMenuTreeToSidebarMenus(
-        JSON.parse(
-          window.localStorage.getItem(ROLE_MENU_PREVIEW_STORAGE_KEY),
-        ).roleMenus["7"],
+        JSON.parse(window.localStorage.getItem(ROLE_MENU_PREVIEW_STORAGE_KEY))
+          .roleMenus["7"],
       )[0].child[0],
     ).toMatchObject({
       childlink: "cabang/kolam",

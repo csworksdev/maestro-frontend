@@ -49,7 +49,7 @@ const serializeCookie = (name, value, options = {}) => {
     segments.push("Secure");
   } else if (requestedSecure && !httpsContext && import.meta.env?.DEV) {
     console.warn(
-      `Skipping Secure flag for cookie "${name}" because HTTPS is not enabled.`
+      `Skipping Secure flag for cookie "${name}" because HTTPS is not enabled.`,
     );
   }
 
@@ -60,7 +60,7 @@ export const setCookie = (
   name,
   value,
   days = COOKIE_LIFETIME_DAYS,
-  options = {}
+  options = {},
 ) => {
   if (!isBrowser()) return;
 
@@ -79,7 +79,9 @@ export const setCookie = (
 export const getCookie = (name) => {
   if (!isBrowser()) return null;
   const match = document.cookie.match(
-    new RegExp(`(?:^|; )${name.replace(/([.$?*|{}()[\]\/+^])/g, "\\$1")}=([^;]*)`)
+    new RegExp(
+      `(?:^|; )${name.replace(/([.$?*|{}()[\]\/+^])/g, "\\$1")}=([^;]*)`,
+    ),
   );
   return match ? decodeURIComponent(match[1]) : null;
 };
@@ -165,10 +167,7 @@ export const getRememberMeCookie = () => {
   return value === "1";
 };
 
-export const setRememberMeCookie = (
-  remember,
-  days = COOKIE_LIFETIME_DAYS
-) => {
+export const setRememberMeCookie = (remember, days = COOKIE_LIFETIME_DAYS) => {
   if (!isBrowser()) return;
   const options = { sameSite: "Strict", secure: true };
   if (remember) {
@@ -204,7 +203,7 @@ export const setAuthCookies = ({ access, refresh, data }, options = {}) => {
 
 export const clearAuthCookies = () => {
   Object.values(AUTH_COOKIE_KEYS).forEach((key) =>
-    deleteCookie(key, { sameSite: "Strict", secure: true })
+    deleteCookie(key, { sameSite: "Strict", secure: true }),
   );
   deleteCookie(REMEMBER_ME_COOKIE, { sameSite: "Strict", secure: true });
   clearStoredAuth();

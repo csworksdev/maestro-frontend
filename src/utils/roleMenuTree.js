@@ -112,10 +112,7 @@ const hydrateRoleMenuNode = (item = {}, catalogMap = new Map()) => {
   const catalogMenu = getCatalogMenu(item, catalogMap);
   const menuType = getRoleMenuType(item, catalogMenu);
   const menuId =
-    getMenuId(item) ??
-    catalogMenu?.menu_id ??
-    catalogMenu?.id ??
-    item?.menu_id;
+    getMenuId(item) ?? catalogMenu?.menu_id ?? catalogMenu?.id ?? item?.menu_id;
 
   return {
     ...item,
@@ -129,9 +126,9 @@ const hydrateRoleMenuNode = (item = {}, catalogMap = new Map()) => {
     original_route:
       menuType === "DIVIDER"
         ? null
-        : getCatalogNodeValue(item, catalogMenu, "original_route") ??
+        : (getCatalogNodeValue(item, catalogMenu, "original_route") ??
           catalogMenu?.route ??
-          item?.route,
+          item?.route),
     icon:
       menuType === "DIVIDER"
         ? null
@@ -169,8 +166,7 @@ export const getRoleMenuType = (item = {}, catalogMenu = {}) => {
 export const isRoleMenuDividerNode = (item) =>
   getRoleMenuType(item) === "DIVIDER";
 
-export const isRoleMenuGroupNode = (item) =>
-  getRoleMenuType(item) === "GROUP";
+export const isRoleMenuGroupNode = (item) => getRoleMenuType(item) === "GROUP";
 
 const normalizeRoutePath = (route) => {
   const value = String(route || "").trim();
@@ -200,7 +196,9 @@ const getRouteSegment = (item) => {
 
 const joinRoutePath = (parentRoute, segment) => {
   const parent = normalizeRoutePath(parentRoute);
-  const child = String(segment || "").trim().replace(/^\/+|\/+$/g, "");
+  const child = String(segment || "")
+    .trim()
+    .replace(/^\/+|\/+$/g, "");
 
   if (!child) return parent;
   if (!parent) return normalizeRoutePath(child);

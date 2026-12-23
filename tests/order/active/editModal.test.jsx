@@ -124,17 +124,20 @@ describe("Edit order modal", () => {
       />,
     );
 
+    expect(screen.queryByRole("heading", { name: "Ganti Hari" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Ganti Jam" })).not.toBeInTheDocument();
+
     await waitFor(() => {
       expect(mockGetKolamByBranch).toHaveBeenCalledWith(3);
       expect(mockGetProdukPool).toHaveBeenCalledWith(9);
     });
   });
 
-  it("updates kolam when selection changes", async () => {
+  it("updates kolam after confirmation", async () => {
     mockGetKolamByBranch.mockResolvedValue({ data: { results: [] } });
     mockGetProdukPool.mockResolvedValue({ data: { results: [] } });
     mockMigrasiOrderById.mockResolvedValue({ status: true });
-    mockSwalFire.mockResolvedValue({});
+    mockSwalFire.mockResolvedValueOnce({ isConfirmed: true });
 
     render(
       <EditModal
@@ -153,6 +156,9 @@ describe("Edit order modal", () => {
     await user.click(screen.getByRole("button", { name: "Select Kolam" }));
     await user.click(screen.getByRole("button", { name: "Ganti" }));
 
+    expect(mockSwalFire).toHaveBeenCalledWith(
+      expect.objectContaining({ title: "Ganti kolam?", showCancelButton: true }),
+    );
     await waitFor(() => {
       expect(mockMigrasiOrderById).toHaveBeenCalledWith(1, "pool", 2);
     });

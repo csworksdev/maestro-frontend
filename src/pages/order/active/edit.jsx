@@ -3,7 +3,7 @@ import { useLocation, useNavigate } from "react-router-dom";
 import { yupResolver } from "@hookform/resolvers/yup";
 import * as yup from "yup";
 import { useForm } from "react-hook-form";
-import Swal from "sweetalert2";
+import { showToast } from "@/utils/showToast";
 import AsyncSelect from "react-select/async";
 import Select from "@/components/ui/Select";
 import Flatpickr from "react-flatpickr";
@@ -100,32 +100,14 @@ const Edit = ({ state, onClose = null }) => {
         }));
         setBranchOption(branchOptions);
 
-        // setvalue branch
-        setValue("branch", data.branch);
-        handleBranchChange({ target: { value: data.branch } });
-
-        // setvalue pool
-        setValue("pool", data.pool);
-        handlePoolChange({ target: { value: data.pool } });
+        const pools = await handleBranchChange({ target: { value: data.branch } }, true);
+        await handlePoolChange({ target: { value: data.pool } }, true, pools);
 
         setValue("day", data.day);
         handleHariOption({ target: { value: data.day } });
         setValue("jam", data.time);
         handleJamOption({ target: { value: data.time } });
-
         setSelectGenderOption(data.trainer_gender);
-        if (data.pool) {
-          const productResponse = await getProdukPool(data.pool);
-          const productResults = productResponse.data.results;
-          const productOptions = productResults.map((item) => ({
-            value: item.product_id,
-            label: item.name,
-            price: item.price,
-          }));
-          setProductOption(productOptions);
-          setProductData(productResults);
-          handleProductChange({ target: { value: data.product } }, productResults);
-        }
 
         setValue("promo", data.promo);
         const transformedStudents = data.students.map((student) => ({
@@ -163,7 +145,7 @@ const Edit = ({ state, onClose = null }) => {
       .then((res) => {
         if (res.status) {
           onClose();
-          Swal.fire({
+          showToast({
             title: "Edited!",
             text: "Your order has been updated.",
             icon: "success",
@@ -173,14 +155,16 @@ const Edit = ({ state, onClose = null }) => {
         }
       })
       .catch((error) => {
-        Swal.fire("Error", "Failed to update order.", "error");
+        showToast("Error", "Failed to update order.", "error");
       });
   };
 
   const onSubmit = (newData) => {
-    const product = productData.find(
-      (item) => item.product_id === selectProductOption
-    );
+    const product = productData.find((item) => item.product_id === newData.product);
+    if (!product) {
+      showToast("Pilih produk", "Pilih produk untuk kolam yang dipilih.", "warning");
+      return;
+    }
     const trainer = trainerList.find((i) => i.trainer_id === newData.trainer);
     const updatedData = {
       // ...data,
@@ -219,8 +203,18 @@ const Edit = ({ state, onClose = null }) => {
     handleUpdate(updatedData);
   };
 
-  const handleBranchChange = async (e) => {
+  const handleBranchChange = async (e, keepOrderPool = false) => {
     const branch_id = e.target.value;
+    setValue("branch", branch_id);
+    if (!keepOrderPool) {
+      setValue("pool", "");
+      setValue("product", "");
+      setSelectProductOption("");
+      setProductOption([]);
+      setProductData([]);
+      setFilterTrainerByPool("");
+      setPoolNotes(null);
+    }
     setFilterTrainerByBranch(branch_id);
     try {
       const params = {
@@ -234,6 +228,10 @@ const Edit = ({ state, onClose = null }) => {
         label: item.name,
         notes: item.notes,
       }));
+
+      if (branch_id === data.branch && data.pool && !kolamOption.some(({ value }) => value === data.pool)) {
+        kolamOption.push({ value: data.pool, label: data.pool_name ?? "Kolam order saat ini" });
+      }
 
       const studentOptions = studentResponse.data.results.map((item) => ({
         value: item.student_id,
@@ -251,22 +249,11 @@ const Edit = ({ state, onClose = null }) => {
       setStudentOption(studentOptions);
       setDefaultStudentOptions(studentOptions.slice(0, 10));
 
-      if (data.pool) {
-        setProductOption([]);
-        const productResponse = await getProdukPool(data.pool);
-        setProductData(productResponse.data.results);
-        const productOptions = productResponse.data.results.map((item) => ({
-          value: item.product_id,
-          label: item.name,
-          price: item.price,
-        }));
-        setProductOption(productOptions);
-      }
+      return kolamOption;
     } catch (error) {
       setLoadingError(error);
-      Swal.fire("Error", "Failed to load branch data.", "error");
-    } finally {
-      setLoading(false);
+      showToast("Error", "Failed to load branch data.", "error");
+      return [];
     }
   };
 
@@ -281,28 +268,42 @@ const Edit = ({ state, onClose = null }) => {
     createDetail(findData);
   };
 
-  const handlePoolChange = async (e) => {
-    if (kolamOption) {
-      setProductOption([]);
-      try {
-        const productResponse = await getProdukPool(e.target.value);
-        setProductData(productResponse.data.results);
-        const productOptions = productResponse.data.results.map((item) => ({
-          value: item.product_id,
-          label: item.name,
-          price: item.price,
-        }));
-        setProductOption(productOptions);
-        setFilterTrainerByPool(e.target.value);
-      } catch (error) {
-        setLoadingError(error);
-        Swal.fire("Error", "Failed to load pool data.", "error");
+  const handlePoolChange = async (e, keepOrderProduct = false, pools = kolamOption) => {
+    const poolId = e.target.value;
+    setValue("pool", poolId);
+    setValue("product", "");
+    setSelectProductOption("");
+    setProductOption([]);
+    setProductData([]);
+    setFilterTrainerByPool(poolId);
+    setPoolNotes(pools.find((item) => item.value === poolId)?.notes ?? null);
+    if (!poolId) return;
+
+    try {
+      const response = await getProdukPool(poolId);
+      const products = [...(response.data.results ?? [])];
+      if (poolId === data.pool && data.product && !products.some(({ product_id }) => product_id === data.product)) {
+        products.push({
+          product_id: data.product,
+          name: data.product_name ?? "Produk order saat ini",
+          price: data.price,
+          package: data.package,
+          max_student: data.package_student ?? data.students.length,
+        });
       }
-      setPoolNotes("");
-      const pool_notes = kolamOption.find(
-        (item) => item.value === e.target.value
-      );
-      setPoolNotes(pool_notes ? pool_notes.notes : null);
+
+      setProductData(products);
+      setProductOption(products.map((item) => ({
+        value: item.product_id,
+        label: item.name,
+        price: item.price,
+      })));
+      if (keepOrderProduct && data.product) {
+        handleProductChange({ target: { value: data.product } }, products);
+      }
+    } catch (error) {
+      setLoadingError(error);
+      showToast("Error", "Failed to load pool data.", "error");
     }
   };
 
@@ -324,9 +325,7 @@ const Edit = ({ state, onClose = null }) => {
       ...prevParams,
       pool_id: filterTrainerByPool,
     }));
-    setValue("price", "");
-    setValue("product", "");
-  }, [filterTrainerByPool, setValue]);
+  }, [filterTrainerByPool]);
 
   useEffect(() => {
     setFilterTrainerParams((prevParams) => ({
@@ -359,7 +358,7 @@ const Edit = ({ state, onClose = null }) => {
           setTrainerOption(trainerOptions);
         } catch (error) {
           setTrainerLoadingError(error);
-          Swal.fire("Error", "Failed to load trainers.", "error");
+          showToast("Error", "Failed to load trainers.", "error");
         }
       };
       filterTrainer();
@@ -396,7 +395,7 @@ const Edit = ({ state, onClose = null }) => {
       if (selectedOptions.length <= maxStudents) {
         setSelectedStudents(selectedOptions);
       } else {
-        Swal.fire(
+        showToast(
           "Limit Exceeded",
           `You can only select up to ${maxStudents} students.`,
           "warning"
@@ -416,7 +415,7 @@ const Edit = ({ state, onClose = null }) => {
       callback(students);
     } catch (error) {
       setStudentLoadingError(error);
-      Swal.fire("Error", "Failed to load student options.", "error");
+      showToast("Error", "Failed to load student options.", "error");
       callback([]);
     }
   };
@@ -434,7 +433,7 @@ const Edit = ({ state, onClose = null }) => {
       setDefaultStudentOptions(students);
     } catch (error) {
       setStudentLoadingError(error);
-      Swal.fire("Error", "Failed to load default students.", "error");
+      showToast("Error", "Failed to load default students.", "error");
     }
   };
 

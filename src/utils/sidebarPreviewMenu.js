@@ -74,7 +74,8 @@ const hasSpecialMenuLink = (menus = [], link) =>
 
 const hasPreviewItem = (menus = [], item = {}) => {
   if (item.link && hasSpecialMenuLink(menus, item.link)) return true;
-  if (item.title && menus.some((menu) => menu?.title === item.title)) return true;
+  if (item.title && menus.some((menu) => menu?.title === item.title))
+    return true;
 
   return (item.child || []).some((child) =>
     hasSpecialMenuLink(menus, child.childlink),
@@ -127,13 +128,15 @@ export const isSuperuserRole = (roles, roleIds = []) => {
   return values.some((role) => {
     if (role && typeof role === "object") {
       return (
-        role.name ||
-        role.role_name ||
-        role.codename ||
-        role.code ||
-        role.label ||
-        ""
-      ).toLowerCase() === "superuser";
+        (
+          role.name ||
+          role.role_name ||
+          role.codename ||
+          role.code ||
+          role.label ||
+          ""
+        ).toLowerCase() === "superuser"
+      );
     }
 
     return String(role || "").toLowerCase() === "superuser";

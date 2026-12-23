@@ -18,8 +18,8 @@ const HorizentalMenu = () => {
               item.child
                 ? "menu-item-has-children"
                 : "" || item.megamenu
-                ? "menu-item-has-children has-megamenu"
-                : ""
+                  ? "menu-item-has-children has-megamenu"
+                  : ""
             }
           >
             {/* Single menu*/}

@@ -35,11 +35,7 @@ const getMenuChildren = (item) => [
 const collectMenuRoutePairs = (menus = []) =>
   menus.flatMap((item) => {
     const current =
-      item?.link ||
-      item?.childlink ||
-      item?.multiLink ||
-      item?.route ||
-      "";
+      item?.link || item?.childlink || item?.multiLink || item?.route || "";
     const original =
       item?.originalLink ||
       item?.original_childlink ||
@@ -96,7 +92,8 @@ const findRouteAliasBySuffix = (pathname, routeAliases = []) => {
       }))
       .filter(
         ({ path }) =>
-          path && (normalizedPath === path || normalizedPath.endsWith(`/${path}`)),
+          path &&
+          (normalizedPath === path || normalizedPath.endsWith(`/${path}`)),
       )
       .sort((first, second) => second.path.length - first.path.length)[0]
       ?.routeAlias || null

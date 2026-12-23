@@ -3,7 +3,7 @@ import { useLocation, useNavigate } from "react-router-dom";
 import { useForm } from "react-hook-form";
 import { yupResolver } from "@hookform/resolvers/yup";
 import * as yup from "yup";
-import Swal from "sweetalert2";
+import { showToast } from "@/utils/showToast";
 import { DateTime } from "luxon";
 
 import Card from "@/components/ui/Card";
@@ -97,7 +97,7 @@ const LeaveForm = () => {
 
     createTrainerLeave(user_id, payload).then((res) => {
       if (res.status) {
-        Swal.fire({
+        showToast({
           title: "Berhasil",
           text: "Pengajuan izin berhasil dikirim",
           icon: "success",

@@ -3,7 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { useForm } from "react-hook-form";
 import { yupResolver } from "@hookform/resolvers/yup";
 import * as yup from "yup";
-import Swal from "sweetalert2";
+import { showToast } from "@/utils/showToast";
 
 import Card from "@/components/ui/Card";
 import Textinput from "@/components/ui/Textinput";
@@ -72,11 +72,11 @@ const AddExpensePage = () => {
     try {
       const res = await createExpense(values);
       if (res?.data?.status) {
-        Swal.fire("Berhasil", "Pengeluaran berhasil ditambahkan", "success");
+        showToast("Berhasil", "Pengeluaran berhasil ditambahkan", "success");
         navigate(-1);
       }
     } catch (error) {
-      Swal.fire("Gagal", "Pengeluaran gagal disimpan", "error");
+      showToast("Gagal", "Pengeluaran gagal disimpan", "error");
     }
   };
 

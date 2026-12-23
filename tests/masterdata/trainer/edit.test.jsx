@@ -2,6 +2,7 @@ import React from "react";
 import { render, screen, cleanup } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi, beforeEach, afterEach } from "vitest";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 import Edit from "../../../src/pages/masterdata/trainer/edit";
 
@@ -42,11 +43,25 @@ vi.mock("@/components/ui/Button", () => ({
 }));
 
 vi.mock("../../../src/pages/masterdata/trainer/biodata", () => ({
-  default: () => <div>Biodata</div>,
+  default: ({ isupdate, updatedData }) => (
+    <div>
+      <span>Biodata-{isupdate}</span>
+      <button
+        type="button"
+        onClick={() => updatedData({ trainer_id: 27, fullname: "Trainer Baru" })}
+      >
+        Simulate Create
+      </button>
+    </div>
+  ),
 }));
 
 vi.mock("../../../src/pages/masterdata/trainer/jadwal-baru", () => ({
-  default: () => <div>JadwalBaru</div>,
+  default: ({ data }) => <div>JadwalBaru-{data?.trainer_id ?? "empty"}</div>,
+}));
+
+vi.mock("../../../src/pages/masterdata/trainer/dokumen", () => ({
+  default: ({ trainerId }) => <div>Dokumen-{trainerId ?? "empty"}</div>,
 }));
 
 vi.mock("@/pages/referensi/trainerSpesialisasi/index", () => ({
@@ -79,6 +94,27 @@ vi.mock("@/pages/referensi/trainerSpesialisasi/edit", () => ({
   ),
 }));
 
+vi.mock("@/axios/masterdata/trainer", () => ({
+  getTrainerDocuments: vi.fn().mockResolvedValue({ data: { data: {} } }),
+  uploadTrainerDocuments: vi.fn(),
+}));
+
+const renderEdit = () => {
+  const queryClient = new QueryClient({
+    defaultOptions: {
+      queries: {
+        retry: false,
+      },
+    },
+  });
+
+  return render(
+    <QueryClientProvider client={queryClient}>
+      <Edit />
+    </QueryClientProvider>,
+  );
+};
+
 describe("Trainer edit page", () => {
   beforeEach(() => {
     mockNavigate.mockReset();
@@ -89,7 +125,7 @@ describe("Trainer edit page", () => {
   });
 
   it("navigates back when clicking kembali", async () => {
-    render(<Edit />);
+    renderEdit();
 
     const user = userEvent.setup();
     await user.click(screen.getByRole("button", { name: "Kembali" }));
@@ -98,7 +134,7 @@ describe("Trainer edit page", () => {
   });
 
   it("switches specialization mode", async () => {
-    render(<Edit />);
+    renderEdit();
 
     const user = userEvent.setup();
     expect(screen.getByText("SpecList")).toBeInTheDocument();
@@ -108,5 +144,19 @@ describe("Trainer edit page", () => {
 
     await user.click(screen.getByRole("button", { name: "Cancel Spec" }));
     expect(screen.getByText("SpecList")).toBeInTheDocument();
+  });
+
+  it("sends the newly created trainer to the schedule tab", async () => {
+    mockLocation.state = { isupdate: "false", data: {} };
+    renderEdit();
+
+    expect(screen.getByText("Biodata-false")).toBeInTheDocument();
+    expect(screen.getByText("JadwalBaru-empty")).toBeInTheDocument();
+
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: "Simulate Create" }));
+
+    expect(screen.getByText("Biodata-true")).toBeInTheDocument();
+    expect(screen.getByText("JadwalBaru-27")).toBeInTheDocument();
   });
 });

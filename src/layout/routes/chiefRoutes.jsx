@@ -18,12 +18,16 @@ const ExpenseAddPage = lazy(() => import("@/pages/finance/expense/add"));
 const ExpenseEditPage = lazy(() => import("@/pages/finance/expense/edit"));
 const NotificationPage = lazy(() => import("@/pages/utility/notifications"));
 const ErrorPage = lazy(() => import("@/pages/404"));
-const RoleMenuBuilder = lazy(() => import("@/pages/usermanagement/role-menu"));
+const RoleMenuBuilder = lazy(() => import("@/pages/usermanagement/menu"));
 const RoleUser = lazy(() => import("@/pages/usermanagement/role"));
 const EditRoleUser = lazy(() => import("@/pages/usermanagement/role/edit"));
-const PermissionBuilder = lazy(() => import("@/pages/usermanagement/permission"));
+const PermissionBuilder = lazy(
+  () => import("@/pages/usermanagement/permission"),
+);
 const Department = lazy(() => import("@/pages/usermanagement/department"));
-const EditDepartment = lazy(() => import("@/pages/usermanagement/department/edit"));
+const EditDepartment = lazy(
+  () => import("@/pages/usermanagement/department/edit"),
+);
 const Loker = lazy(() => import("@/pages/usermanagement/loker"));
 const EditLoker = lazy(() => import("@/pages/usermanagement/loker/edit"));
 const Rekruitmen = lazy(() => import("@/pages/usermanagement/rekruitmen"));
@@ -37,7 +41,10 @@ import { RECRUITMENT_STAGE_DEFINITIONS } from "@/pages/usermanagement/rekruitmen
 
 const recruitmentStageRouteAliases = RECRUITMENT_STAGE_DEFINITIONS.flatMap(
   (stage) => [
-    { path: stage.route, element: <RecruitmentStagePage stageKey={stage.key} /> },
+    {
+      path: stage.route,
+      element: <RecruitmentStagePage stageKey={stage.key} />,
+    },
     {
       path: `tahapan/${stage.route}`,
       element: <RecruitmentStagePage stageKey={stage.key} />,
@@ -99,13 +106,13 @@ const ChiefRoutes = () => {
       >
         <Route index element={<Navigate to="dashboard" replace />} />
         <Route path="dashboard">
-        <Route index element={<CEODashboard />} />
-        <Route path="cfo" element={<CFODashboard />} />
+          <Route index element={<CEODashboard />} />
+          <Route path="cfo" element={<CFODashboard />} />
         </Route>
         <Route path="finance/expense" element={<ExpensePage />} />
         <Route path="finance/expense/add" element={<ExpenseAddPage />} />
         <Route path="finance/expense/edit" element={<ExpenseEditPage />} />
-        <Route index path="notifications" element={<NotificationPage />} />
+        <Route path="notifications" element={<NotificationPage />} />
         <Route path="role-menu" element={<RoleMenuBuilder />} />
         <Route path="role-user">
           <Route index element={<RoleUser />} />

@@ -33,8 +33,7 @@ const SUPERUSER_ALLOWED_PATHS = [
 
 const isSuperuserAllowedPath = (path) =>
   SUPERUSER_ALLOWED_PATHS.some(
-    (allowedPath) =>
-      path === allowedPath || path.startsWith(`${allowedPath}/`),
+    (allowedPath) => path === allowedPath || path.startsWith(`${allowedPath}/`),
   );
 
 const AccessRouteGuard = ({ children }) => {

@@ -2,7 +2,11 @@ import { axiosAccessMutationConfig } from "../config";
 
 const STAGE_BASE_URL = "/api/career/stages/";
 
-export const getStagesByDepartment = async (departmentId, params, config = {}) => {
+export const getStagesByDepartment = async (
+  departmentId,
+  params,
+  config = {},
+) => {
   const response = await axiosAccessMutationConfig.get(
     `${STAGE_BASE_URL}${departmentId}/`,
     { params, ...config },

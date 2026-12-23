@@ -3,8 +3,12 @@ import { useNavigate } from "react-router-dom";
 import { yupResolver } from "@hookform/resolvers/yup";
 import * as yup from "yup";
 import { useForm } from "react-hook-form";
-import Swal from "sweetalert2";
-import { AddTrainer, EditTrainer } from "@/axios/masterdata/trainer";
+import { showToast } from "@/utils/showToast";
+import {
+  AddTrainer,
+  EditTrainer,
+  getTrainerAll,
+} from "@/axios/masterdata/trainer";
 import Select from "@/components/ui/Select";
 import Flatpickr from "react-flatpickr";
 import "flatpickr/dist/themes/material_green.css";
@@ -13,6 +17,7 @@ import Radio from "@/components/ui/Radio";
 import { getCabangAll } from "@/axios/referensi/cabang";
 import Card from "@/components/ui/Card";
 import Textinput from "@/components/ui/Textinput";
+import Button from "@/components/ui/Button";
 
 const contractTypeOptions = [
   { value: "fulltime", label: "Fulltime" },
@@ -39,6 +44,126 @@ const normalizeContractType = (value, fallback = "freelance") => {
       : "hybrid";
 };
 
+export const createTrainerNickname = (fullname = "") => {
+  const firstName = String(fullname).trim().split(/\s+/)[0];
+
+  return firstName ? `C. ${firstName.toUpperCase()}` : "";
+};
+
+export const getTrainerSubmitError = (error) => {
+  const responseData = error?.response?.data;
+  const candidate =
+    responseData?.message ??
+    responseData?.detail ??
+    responseData?.error ??
+    responseData;
+
+  if (typeof candidate === "string" && candidate.trim()) {
+    return candidate;
+  }
+
+  if (candidate && typeof candidate === "object") {
+    const fieldMessages = Object.entries(candidate).flatMap(([field, value]) => {
+      const messages = Array.isArray(value) ? value : [value];
+      return messages
+        .filter((message) => typeof message === "string" && message.trim())
+        .map((message) => `${field}: ${message}`);
+    });
+    if (fieldMessages.length) return fieldMessages.join("\n");
+  }
+
+  return error?.message || "Terjadi kesalahan. Silakan coba kembali.";
+};
+
+export const getCreatedTrainer = (response, submittedData) => {
+  const responseData = response?.data;
+  const candidates = [
+    responseData?.data,
+    responseData?.result,
+    responseData?.trainer,
+    responseData,
+  ];
+  const createdTrainer = candidates.find(
+    (candidate) =>
+      candidate &&
+      typeof candidate === "object" &&
+      !Array.isArray(candidate) &&
+      (candidate.trainer_id != null || candidate.id != null),
+  );
+
+  if (!createdTrainer) {
+    const location = response?.headers?.location ?? response?.headers?.Location;
+    const locationId = String(location ?? "").match(/\/trainer\/([^/]+)\/?$/)?.[1];
+
+    return locationId
+      ? { ...submittedData, trainer_id: decodeURIComponent(locationId) }
+      : submittedData;
+  }
+
+  return {
+    ...submittedData,
+    ...createdTrainer,
+    trainer_id: createdTrainer.trainer_id ?? createdTrainer.id,
+  };
+};
+
+const getTrainerList = (response) => {
+  const payload = response?.data;
+  if (Array.isArray(payload)) return payload;
+  if (Array.isArray(payload?.results)) return payload.results;
+  if (Array.isArray(payload?.data)) return payload.data;
+  if (Array.isArray(payload?.data?.results)) return payload.data.results;
+  return [];
+};
+
+export const resolveCreatedTrainer = async (response, submittedData) => {
+  const trainerFromResponse = getCreatedTrainer(response, submittedData);
+  if (trainerFromResponse?.trainer_id != null) return trainerFromResponse;
+
+  const lookupValues = [submittedData.username, submittedData.email].filter(
+    Boolean,
+  );
+
+  for (const search of lookupValues) {
+    const lookupResponse = await getTrainerAll({
+      page: 1,
+      page_size: 20,
+      search,
+    });
+    const normalizedUsername = String(submittedData.username ?? "")
+      .trim()
+      .toLowerCase();
+    const normalizedEmail = String(submittedData.email ?? "")
+      .trim()
+      .toLowerCase();
+    const trainer = getTrainerList(lookupResponse).find((item) => {
+      const username = String(
+        item?.username ?? item?.user?.username ?? item?.user_username ?? "",
+      )
+        .trim()
+        .toLowerCase();
+      const email = String(item?.email ?? item?.user?.email ?? "")
+        .trim()
+        .toLowerCase();
+
+      return (
+        (normalizedUsername && username === normalizedUsername) ||
+        (normalizedEmail && email === normalizedEmail)
+      );
+    });
+
+    if (trainer) {
+      return {
+        ...submittedData,
+        ...trainer,
+        trainer_id: trainer.trainer_id ?? trainer.id,
+      };
+    }
+  }
+
+  return trainerFromResponse;
+};
+
 const Biodata = ({ isupdate = "false", data = {}, updatedData }) => {
   const navigate = useNavigate();
   const isUpdate = isupdate === "true";
@@ -47,11 +172,21 @@ const Biodata = ({ isupdate = "false", data = {}, updatedData }) => {
   const [contractTypeOption, setContractTypeOption] = useState("freelance");
   const [branchOption, setBranchOption] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState("");
 
   const FormValidationSchema = yup
     .object({
       fullname: yup.string().required("Nama Trainer is required"),
-      nickname: yup.string().required("Panggilan is required"),
+      nickname: yup.string().required("Nama Akuntansi is required"),
+      username: isUpdate
+        ? yup.string().notRequired()
+        : yup.string().required("Username/Nama Panggilan is required"),
+      email: yup
+        .string()
+        .trim()
+        .email("Format email tidak valid")
+        .required("Email is required"),
       gender: yup.string().required("Jenis Kelamin is required"),
       precentage_fee: yup.number().required("Bagi Hasil is required"),
     })
@@ -62,10 +197,23 @@ const Biodata = ({ isupdate = "false", data = {}, updatedData }) => {
     handleSubmit,
     formState: { errors },
     setValue,
+    watch,
   } = useForm({
     resolver: yupResolver(FormValidationSchema),
     mode: "all",
   });
+
+  const fullname = watch("fullname", isUpdate ? data.fullname ?? "" : "");
+  const nickname = watch(
+    "nickname",
+    isUpdate ? data.nickname ?? createTrainerNickname(data.fullname) : "",
+  );
+
+  useEffect(() => {
+    setValue("nickname", createTrainerNickname(fullname), {
+      shouldValidate: Boolean(fullname),
+    });
+  }, [fullname, setValue]);
 
   useEffect(() => {
     const params = {
@@ -141,18 +289,30 @@ const Biodata = ({ isupdate = "false", data = {}, updatedData }) => {
 
   const handleAdd = async (data) => {
     const res = await AddTrainer(data);
-    if (res.status) {
-      await Swal.fire("Added!", "Your file has been added.", "success");
-      updatedData?.(data);
+    const isSuccess =
+      res?.status === true || (res?.status >= 200 && res?.status < 300);
+    if (!isSuccess) {
+      throw new Error("Trainer gagal ditambahkan.");
     }
+    const createdTrainer = await resolveCreatedTrainer(res, data);
+    if (createdTrainer?.trainer_id == null) {
+      throw new Error(
+        "Trainer berhasil dibuat, tetapi ID pelatih belum dapat disinkronkan. Silakan kembali ke daftar pelatih lalu buka kembali data ini.",
+      );
+    }
+    await showToast("Berhasil!", "Trainer berhasil ditambahkan.", "success");
+    updatedData?.(createdTrainer);
   };
 
   const handleUpdate = async (data) => {
     const res = await EditTrainer(data.trainer_id, data);
-    if (res.status) {
-      await Swal.fire("Edited!", "Your file has been edited.", "success");
-      updatedData?.(data);
+    const isSuccess =
+      res?.status === true || (res?.status >= 200 && res?.status < 300);
+    if (!isSuccess) {
+      throw new Error("Trainer gagal diperbarui.");
     }
+    await showToast("Berhasil!", "Data trainer berhasil diperbarui.", "success");
+    updatedData?.(data);
   };
 
   const handleOption = (e) => {
@@ -165,7 +325,9 @@ const Biodata = ({ isupdate = "false", data = {}, updatedData }) => {
     setContractTypeOption(e.target.value);
   };
 
-  const onSubmit = (newData) => {
+  const onSubmit = async (newData) => {
+    setSubmitError("");
+    setIsSubmitting(true);
     const contractType = normalizeContractType(
       contractTypeOption,
       mobileOption,
@@ -173,6 +335,7 @@ const Biodata = ({ isupdate = "false", data = {}, updatedData }) => {
     const updatedData = {
       ...data,
       fullname: newData.fullname,
+      email: newData.email.trim(),
       dob: newData.dob
         ? DateTime.fromJSDate(newData.dob).toFormat("yyyy-MM-dd")
         : "",
@@ -185,6 +348,9 @@ const Biodata = ({ isupdate = "false", data = {}, updatedData }) => {
       contract_type_display: contractType,
       is_active: selectOption,
       nickname: newData.nickname,
+      username: isUpdate
+        ? data.username ?? data.user?.username ?? data.user_username ?? ""
+        : newData.username,
       bank_account: newData.bank_account,
       reg_date: newData.reg_date
         ? DateTime.fromJSDate(newData.reg_date).toFormat("yyyy-MM-dd")
@@ -193,11 +359,23 @@ const Biodata = ({ isupdate = "false", data = {}, updatedData }) => {
       nik: "-",
     };
 
-    if (isUpdate) {
-      handleUpdate(updatedData);
-    } else {
-      handleAdd(updatedData);
+    try {
+      if (isUpdate) {
+        await handleUpdate(updatedData);
+      } else {
+        await handleAdd(updatedData);
+      }
+    } catch (error) {
+      const message = getTrainerSubmitError(error);
+      setSubmitError(message);
+      await showToast("Gagal!", message, "error");
+    } finally {
+      setIsSubmitting(false);
     }
+  };
+
+  const onInvalid = () => {
+    setSubmitError("Periksa kembali data yang wajib diisi atau belum valid.");
   };
 
   if (loading) {
@@ -210,7 +388,7 @@ const Biodata = ({ isupdate = "false", data = {}, updatedData }) => {
 
   return (
     <Card title="Biodata">
-      <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+      <form onSubmit={handleSubmit(onSubmit, onInvalid)} className="space-y-4">
         <Textinput
           name="fullname"
           label="Nama Trainer"
@@ -218,17 +396,44 @@ const Biodata = ({ isupdate = "false", data = {}, updatedData }) => {
           placeholder="Masukan Nama Trainer"
           register={register}
           error={errors.fullname?.message}
+          showValidationIcon={false}
           defaultValue={isUpdate ? data.fullname : ""}
           disabled={loading}
         />
         <Textinput
           name="nickname"
-          label="Panggilan"
+          label="Nama Akuntansi (Untuk keperluan rekapan)"
+          classLabel="form-label normal-case"
           type="text"
-          placeholder="Masukan Panggilan"
+          placeholder="Masukan Nama Akuntansi"
           register={register}
           error={errors.nickname?.message}
-          defaultValue={isUpdate ? data.nickname : ""}
+          value={nickname}
+          disabled={loading}
+        />
+        <Textinput
+          name="username"
+          label="Username/Nama Panggilan"
+          type="text"
+          placeholder="Masukan Username atau Nama Panggilan"
+          register={register}
+          error={errors.username?.message}
+          defaultValue={
+            isUpdate
+              ? data.username ?? data.user?.username ?? data.user_username ?? ""
+              : ""
+          }
+          disabled={loading || isUpdate}
+          className={isUpdate ? "cursor-not-allowed bg-slate-100" : ""}
+        />
+        <Textinput
+          name="email"
+          label="Email"
+          type="email"
+          placeholder="Masukan email pelatih"
+          register={register}
+          error={errors.email?.message}
+          defaultValue={isUpdate ? data.email ?? "" : ""}
           disabled={loading}
         />
         <Textinput
@@ -367,22 +572,32 @@ const Biodata = ({ isupdate = "false", data = {}, updatedData }) => {
             />
           ))}
         </div>
+        {submitError && (
+          <div
+            role="alert"
+            aria-live="assertive"
+            className="whitespace-pre-line rounded-md bg-danger-500 bg-opacity-10 px-4 py-3 text-sm text-danger-500"
+          >
+            {submitError}
+          </div>
+        )}
         <div className="ltr:text-right rtl:text-left space-x-3">
           <button
             type="button"
             className="btn text-center"
             onClick={handleCancel}
-            disabled={loading}
+            disabled={loading || isSubmitting}
           >
             Batal
           </button>
-          <button
+          <Button
             type="submit"
-            className="btn btn-dark text-center"
-            disabled={loading}
-          >
-            {isUpdate ? "Update" : "Add"} Trainer
-          </button>
+            text={`${isUpdate ? "Update" : "Add"} Trainer`}
+            isLoading={isSubmitting}
+            disabled={loading || isSubmitting}
+            className="btn-dark text-white"
+            loadingClass="text-white"
+          />
         </div>
       </form>
     </Card>

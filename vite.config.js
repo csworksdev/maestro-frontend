@@ -4,36 +4,28 @@ import path from "path";
 import replace from "@rollup/plugin-replace";
 import viteCompression from "vite-plugin-compression";
 import { visualizer } from "rollup-plugin-visualizer";
+import { validateApiBaseUrl } from "./src/utils/apiUrl.js";
 
-export default defineConfig(({ mode }) => {
+export default defineConfig(({ mode = "production", command }) => {
+  // Vite 3 derives JSX's production flag from NODE_ENV or mode. A static DEV
+  // deployment uses development env files, but still needs production React/JSX.
+  if (command === "build") {
+    process.env.NODE_ENV = "production";
+  }
   const env = loadEnv(mode, process.cwd(), "");
-  const isDevelopment = mode !== "production";
-  const apiTarget = isDevelopment
-    ? env.VITE_DEV_API_URL || env.VITE_API_URL
-    : env.VITE_API_URL;
-  const accessApiTarget = isDevelopment
-    ? env.VITE_DEV_ACCESS_API_URL || apiTarget
-    : env.VITE_ACCESS_API_URL || apiTarget;
-  const backendProxy = apiTarget
-    ? {
-        target: apiTarget,
-        changeOrigin: true,
-        secure: true,
-        headers: {
-          "ngrok-skip-browser-warning": "true",
-        },
-      }
-    : undefined;
-  const accessBackendProxy = accessApiTarget
-    ? {
-        target: accessApiTarget,
-        changeOrigin: true,
-        secure: true,
-        headers: {
-          "ngrok-skip-browser-warning": "true",
-        },
-      }
-    : undefined;
+  const isDevelopmentServer = command === "serve" && mode !== "production";
+  if (command === "build") {
+    validateApiBaseUrl(env.VITE_API_URL);
+    validateApiBaseUrl(env.VITE_ACCESS_API_URL || env.VITE_API_URL, "VITE_ACCESS_API_URL");
+    if (mode === "development" && [env.VITE_API_URL, env.VITE_ACCESS_API_URL].some(
+      (value) => value && new URL(value).hostname !== "api-dev.maestroswim.com",
+    )) {
+      throw new Error("Development deployment must use api-dev.maestroswim.com");
+    }
+  }
+  const apiProxyTarget = env.VITE_API_URL;
+  const storageProxyTarget = env.VITE_API_URL;
+  const careerExportProxyTarget = env.VITE_API_URL;
 
   return {
     resolve: {
@@ -45,8 +37,8 @@ export default defineConfig(({ mode }) => {
       replace({
         preventAssignment: true,
         values: {
-          __DEV__: JSON.stringify(mode !== "production"),
-          "process.env.NODE_ENV": JSON.stringify(mode),
+          __DEV__: JSON.stringify(isDevelopmentServer),
+          "process.env.NODE_ENV": JSON.stringify(isDevelopmentServer ? "development" : "production"),
         },
       }),
       react(),
@@ -61,35 +53,63 @@ export default defineConfig(({ mode }) => {
         : []),
     ],
     server: {
-      host: true,
+      host: "127.0.0.1",
       port: 3001,
       open: false,
       strictPort: true,
-      proxy: backendProxy
-        ? {
-            "/__api": {
-              ...backendProxy,
-              rewrite: (requestPath) => requestPath.replace(/^\/__api/, ""),
-            },
-            ...(accessBackendProxy
-              ? {
-                  "/__access-api": {
-                    ...accessBackendProxy,
-                    rewrite: (requestPath) =>
-                      requestPath.replace(/^\/__access-api/, ""),
-                  },
-                }
-              : {}),
-            "/api": backendProxy,
-            "/auth": backendProxy,
-            "/hydro": backendProxy,
-            "/opx": backendProxy,
-            "/report": backendProxy,
-            "/wati": backendProxy,
-            "/xendit": backendProxy,
-            "/orderdetail": backendProxy,
-          }
-        : undefined,
+      proxy: {
+        "/__api": {
+          target: apiProxyTarget,
+          changeOrigin: true,
+          rewrite: (proxyPath) => proxyPath.replace(/^\/__api/, ""),
+        },
+        "/__access-api": {
+          target: env.VITE_ACCESS_API_URL || apiProxyTarget,
+          changeOrigin: true,
+          rewrite: (proxyPath) => proxyPath.replace(/^\/__access-api/, ""),
+        },
+        "/__storage_api": {
+          target: storageProxyTarget,
+          changeOrigin: true,
+          secure: true,
+          rewrite: (proxyPath) => proxyPath.replace(/^\/__storage_api/, ""),
+          configure: (proxy) => {
+            proxy.on("proxyReq", (proxyRequest) => {
+              proxyRequest.setHeader("ngrok-skip-browser-warning", "true");
+            });
+          },
+        },
+        "/__career_export_api": {
+          target: careerExportProxyTarget,
+          changeOrigin: true,
+          secure: true,
+          rewrite: (proxyPath) =>
+            proxyPath.replace(/^\/__career_export_api/, ""),
+          configure: (proxy) => {
+            proxy.on("proxyReq", (proxyRequest) => {
+              proxyRequest.setHeader("ngrok-skip-browser-warning", "true");
+            });
+          },
+        },
+        "/__blog_api": {
+          target: apiProxyTarget,
+          changeOrigin: true,
+          secure: true,
+          rewrite: (proxyPath) => proxyPath.replace(/^\/__blog_api/, ""),
+          configure: (proxy) => {
+            proxy.on("proxyReq", (proxyRequest) => {
+              proxyRequest.setHeader("ngrok-skip-browser-warning", "true");
+            });
+          },
+        },
+        "/__trainer_document_files": {
+          target: "https://media.maestroswim.com",
+          changeOrigin: true,
+          secure: true,
+          rewrite: (proxyPath) =>
+            proxyPath.replace(/^\/__trainer_document_files/, ""),
+        },
+      },
       watch: {
         usePolling: true,
         interval: 500,

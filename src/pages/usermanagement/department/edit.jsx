@@ -3,7 +3,7 @@ import { useLocation, useNavigate } from "react-router-dom";
 import { yupResolver } from "@hookform/resolvers/yup";
 import * as yup from "yup";
 import { useForm } from "react-hook-form";
-import Swal from "sweetalert2";
+import { showToast } from "@/utils/showToast";
 import Card from "@/components/ui/Card";
 import Textinput from "@/components/ui/Textinput";
 import Textarea from "@/components/ui/Textarea";
@@ -42,7 +42,10 @@ const Edit = () => {
             )
             .map((role) => ({
               value: role.role_id ?? role.id,
-              label: role.role_name || role.name || `Role ${role.role_id ?? role.id}`,
+              label:
+                role.role_name ||
+                role.name ||
+                `Role ${role.role_id ?? role.id}`,
             })),
         );
       } catch (error) {
@@ -92,14 +95,14 @@ const Edit = () => {
         : await AddDepartment(payload);
 
       if (res?.status) {
-        Swal.fire(
+        showToast(
           "Berhasil!",
           `Department berhasil ${isUpdate ? "diperbarui" : "ditambahkan"}.`,
           "success",
         ).then(() => navigate(-1));
       }
     } catch (error) {
-      Swal.fire("Error!", "Gagal menyimpan department.", "error");
+      showToast("Error!", "Gagal menyimpan department.", "error");
     }
   };
 
