@@ -100,9 +100,11 @@ function ManagementSession({ userId }) {
     };
     refresh();
     window.addEventListener("focus", refresh);
+    window.addEventListener("maestro:access-changed", refresh);
     return () => {
       current = false;
       window.removeEventListener("focus", refresh);
+      window.removeEventListener("maestro:access-changed", refresh);
     };
   }, [attempt]);
 

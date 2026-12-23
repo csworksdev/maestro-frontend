@@ -64,6 +64,17 @@ function registry(role) {
   return routes;
 }
 
+export function menuRouteChecker(role) {
+  const routes = registry(role);
+  return (menu) => {
+    if (menu.menu_type !== "LINK") return true;
+    const [mapped] = availableMenus(mapBackendMenuToSidebar([menu]));
+    const link = mapped?.link?.replace(/\/+$/, "").toLowerCase();
+    const path = aliases.get(link) || link;
+    return routes.has(path) && !path.includes(":");
+  };
+}
+
 export function buildWorkspace(group, permissions) {
   const role = group.role_name;
   const routes = registry(role);

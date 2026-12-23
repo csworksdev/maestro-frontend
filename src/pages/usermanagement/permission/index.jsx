@@ -5,6 +5,7 @@ import React, {
   useRef,
   useState,
 } from "react";
+import { Link, useSearchParams } from "react-router-dom";
 import Swal from "sweetalert2";
 import { showToast } from "@/utils/showToast";
 import Card from "@/components/ui/Card";
@@ -14,8 +15,8 @@ import Loading from "@/components/Loading";
 import {
   createPermission,
   deletePermission,
-  getAppRolePermissionsByRoleId,
-  getAppRoles,
+
+  loadCatalog,
   getAccessRoles,
   getPermissionCatalog,
   getRolePermissionsByRoleId,
@@ -23,17 +24,10 @@ import {
   updatePermission,
 } from "@/axios/userManagement/access";
 import { useAuthStore } from "@/redux/slicers/authSlice";
-import { extractList, hasAnyPermission } from "@/utils/accessControl";
+import { hasAnyPermission } from "@/utils/accessControl";
 import { isSuperuserRole } from "@/utils/sidebarPreviewMenu";
 
-const LIST_PARAMS = {
-  page: 1,
-  page_size: 100,
-};
-const PERMISSION_LIST_PARAMS = {
-  page: 1,
-  page_size: 10,
-};
+
 const PERMISSION_ACTIONS = [
   { key: "view", label: "View", icon: "heroicons-outline:eye" },
   { key: "add", label: "Add", icon: "heroicons-outline:plus" },
@@ -96,40 +90,6 @@ const assertJsonResponse = (response, resourceName) => {
         : `${resourceName} mengembalikan HTML, bukan JSON.`,
     );
   }
-};
-
-const getNextPage = (response) => {
-  const payload = getResponsePayload(response);
-  return (
-    payload?.next ??
-    payload?.data?.next ??
-    payload?.pagination?.next ??
-    payload?.data?.pagination?.next ??
-    null
-  );
-};
-
-const extractResponseList = (response, resourceKey) => {
-  const payload = getResponsePayload(response);
-
-  if (Array.isArray(payload?.results)) return payload.results;
-  if (Array.isArray(payload?.data?.results)) return payload.data.results;
-  if (Array.isArray(payload?.data?.data?.results))
-    return payload.data.data.results;
-  if (resourceKey && Array.isArray(payload?.[resourceKey])) {
-    return payload[resourceKey];
-  }
-  if (resourceKey && Array.isArray(payload?.data?.[resourceKey])) {
-    return payload.data[resourceKey];
-  }
-  if (resourceKey && Array.isArray(payload?.data?.data?.[resourceKey])) {
-    return payload.data.data[resourceKey];
-  }
-  if (Array.isArray(payload?.data)) return payload.data;
-  if (Array.isArray(payload?.data?.data)) return payload.data.data;
-  if (Array.isArray(payload)) return payload;
-
-  return extractList(payload);
 };
 
 const formatModuleName = (value) =>
@@ -214,113 +174,15 @@ const normalizePermissionIdForPayload = (id) => {
   return /^\d+$/.test(value) ? Number(value) : value;
 };
 
-const requestRoles = async () => {
-  let primaryError;
-
-  try {
-    const response = await getAccessRoles(LIST_PARAMS);
-    assertJsonResponse(response, "Role");
-    return response;
-  } catch (error) {
-    primaryError = error;
-  }
-
-  try {
-    const response = await getAppRoles(LIST_PARAMS);
-    assertJsonResponse(response, "Role");
-    return response;
-  } catch {
-    throw primaryError;
-  }
-};
-
-const requestPermissionPage = async (page) => {
-  let lastError;
-  for (let attempt = 1; attempt <= 3; attempt += 1) {
-    try {
-      const response = await getPermissionCatalog({
-        ...PERMISSION_LIST_PARAMS,
-        page,
-      });
-      assertJsonResponse(response, "Katalog permission");
-      return response;
-    } catch (error) {
-      lastError = error;
-      if (attempt < 3) {
-        await new Promise((resolve) => setTimeout(resolve, attempt * 300));
-      }
-    }
-  }
-  throw lastError;
-};
-
-const requestRolePermissionPage = async (roleId, page) => {
-  let primaryError;
-
-  for (let attempt = 1; attempt <= 3; attempt += 1) {
-    try {
-      const response = await getRolePermissionsByRoleId(roleId, {
-        ...PERMISSION_LIST_PARAMS,
-        page,
-      });
-      assertJsonResponse(response, "Permission role");
-      return response;
-    } catch (error) {
-      primaryError = error;
-      if (attempt < 3) {
-        await new Promise((resolve) => setTimeout(resolve, attempt * 300));
-      }
-    }
-  }
-
-  const fallbackResponse = await getAppRolePermissionsByRoleId(roleId, {
-    ...PERMISSION_LIST_PARAMS,
-    page,
-  });
-  assertJsonResponse(fallbackResponse, "Permission role");
-  return fallbackResponse;
-};
-
-const loadAllPermissionCatalog = async ({
-  startPage = 1,
-  initialItems = [],
-} = {}) => {
-  const items = [...initialItems];
-  let page = startPage;
-  let failedPage = null;
-
-  while (page <= 100) {
-    let response;
-    try {
-      response = await requestPermissionPage(page);
-      assertJsonResponse(response, "Katalog permission");
-    } catch {
-      failedPage = page;
-      break;
-    }
-    const pageItems = extractResponseList(response, "permissions");
-    items.push(...pageItems);
-    if (!pageItems.length) break;
-    if (!getNextPage(response)) break;
-    page += 1;
-  }
-
-  return { items, failedPage };
-};
-
 const loadAllRolePermissions = async (roleId) => {
-  const items = [];
-  let page = PERMISSION_LIST_PARAMS.page;
-
-  while (page <= 100) {
-    const response = await requestRolePermissionPage(roleId, page);
-    const pageItems = extractResponseList(response, "permissions");
-    items.push(...pageItems);
-    if (!pageItems.length || !getNextPage(response)) break;
-    page += 1;
+  const response = await getRolePermissionsByRoleId(roleId);
+  assertJsonResponse(response, "Hak akses role");
+  const items = response.data?.data;
+  if (!Array.isArray(items) || items.some((item) => !item?.id)) {
+    throw new Error("Daftar hak akses tidak lengkap.");
   }
-
-  return items;
+  // Sync replaces the entire set. Keep IDs not listed in the active catalog.
+  return uniq(items.map((item) => item.id));
 };
 
 const buildModuleGroups = (permissions = []) => {
@@ -344,21 +206,6 @@ const buildModuleGroups = (permissions = []) => {
   });
 
   return [...groups.values()].sort((a, b) => a.label.localeCompare(b.label));
-};
-
-const getPermissionReferenceId = (permission) => {
-  if (typeof permission === "string" || typeof permission === "number") {
-    return permission;
-  }
-
-  return (
-    permission?.permission_id ??
-    permission?.permission?.id ??
-    permission?.permission?.permission_id ??
-    permission?.id ??
-    permission?.pk ??
-    ""
-  );
 };
 
 const PermissionToggle = ({
@@ -462,6 +309,8 @@ const PermissionToggle = ({
 };
 
 const Permissions = () => {
+  const [params, setParams] = useSearchParams();
+  const requestedRole = params.get("role");
   const userData = useAuthStore((state) => state.data);
   const rolesValue = useAuthStore((state) => state.data?.roles);
   const rawRolesValue = useAuthStore((state) => state.data?.raw_roles);
@@ -479,7 +328,6 @@ const Permissions = () => {
   const [selectedRoleId, setSelectedRoleId] = useState("");
   const [selectedIds, setSelectedIds] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
-  const [isCatalogLoadingMore, setIsCatalogLoadingMore] = useState(false);
   const [isRolePermissionsLoading, setIsRolePermissionsLoading] =
     useState(false);
   const [loadError, setLoadError] = useState("");
@@ -524,7 +372,8 @@ const Permissions = () => {
     !shouldEnforcePermissions ||
     hasAnyPermission(permissionCodes, PERMISSION_BUILDER_PERMISSIONS.change);
   const isPermissionInteractionDisabled =
-    isRolePermissionsLoading || !canChangePermission;
+    isLoading || isSaving || Boolean(loadError) ||
+    isRolePermissionsLoading || !selectedRoleId || !canChangePermission;
 
   const allPermissions = useMemo(
     () =>
@@ -574,44 +423,6 @@ const Permissions = () => {
       .filter((group) => group.permissions.length);
   }, [moduleGroups, moduleFilter, searchQuery]);
 
-  const resolveRolePermissionIds = useCallback(
-    async (roleId, normalizedCatalog) => {
-      if (!roleId) {
-        return [];
-      }
-
-      const rolePermissions = await loadAllRolePermissions(roleId);
-      const catalogByCode = new Map(
-        normalizedCatalog.map((permission) => [
-          getPermissionCode(permission).toLowerCase(),
-          permission,
-        ]),
-      );
-      const catalogById = new Map(
-        normalizedCatalog.map((permission) => [
-          String(permission.id),
-          permission,
-        ]),
-      );
-      const nextIds = rolePermissions
-        .map((permission) => {
-          const permissionData =
-            permission?.permission && typeof permission.permission === "object"
-              ? permission.permission
-              : permission;
-          const normalizedPermission = normalizePermissionItem(permissionData);
-          const code = getPermissionCode(normalizedPermission).toLowerCase();
-          const matchByCode = code ? catalogByCode.get(code) : null;
-          if (matchByCode) return matchByCode.id;
-
-          const referenceId = String(getPermissionReferenceId(permission));
-          return catalogById.get(referenceId)?.id;
-        })
-        .filter(Boolean);
-      return uniq(nextIds);
-    },
-    [],
-  );
 
   useEffect(() => {
     let isMounted = true;
@@ -621,55 +432,13 @@ const Permissions = () => {
       setLoadError("");
 
       try {
-        const [rolesResponse, firstPermissionResponse] = await Promise.all([
-          requestRoles(),
-          requestPermissionPage(PERMISSION_LIST_PARAMS.page),
+        const [nextRoles, permissions] = await Promise.all([
+          loadCatalog(getAccessRoles),
+          loadCatalog(getPermissionCatalog),
         ]);
-
         if (!isMounted) return;
-
-        assertJsonResponse(rolesResponse, "Role");
-        assertJsonResponse(firstPermissionResponse, "Katalog permission");
-        const nextRoles = extractResponseList(rolesResponse, "roles");
-        const firstPageItems = extractResponseList(
-          firstPermissionResponse,
-          "permissions",
-        );
-        const nextCatalog = firstPageItems.map(normalizePermissionItem);
-
         setRoles(nextRoles);
-        setCatalog(nextCatalog);
-        setIsLoading(false);
-        setIsCatalogLoadingMore(true);
-
-        loadAllPermissionCatalog({
-          startPage: PERMISSION_LIST_PARAMS.page + 1,
-          initialItems: firstPageItems,
-        })
-          .then((catalogResult) => {
-            if (!isMounted) return;
-            const completeCatalog = catalogResult.items.map(
-              normalizePermissionItem,
-            );
-            setCatalog(completeCatalog);
-            if (catalogResult.failedPage) {
-              setLoadError(
-                `Sebagian katalog permission gagal dimuat dari backend (halaman ${catalogResult.failedPage}). Data yang berhasil tetap ditampilkan.`,
-              );
-            }
-          })
-          .catch((error) => {
-            if (!isMounted) return;
-            setLoadError(
-              getErrorMessage(
-                error,
-                "Sebagian katalog permission gagal dimuat dari backend.",
-              ),
-            );
-          })
-          .finally(() => {
-            if (isMounted) setIsCatalogLoadingMore(false);
-          });
+        setCatalog(permissions.map(normalizePermissionItem));
       } catch (error) {
         if (isMounted) {
           setLoadError(
@@ -700,6 +469,10 @@ const Permissions = () => {
   useEffect(() => {
     if (!roles.length) return;
 
+    if (requestedRole) {
+      setSelectedRoleId(roles.some((role) => normalizeRoleId(role) === requestedRole) ? requestedRole : "");
+      return;
+    }
     const preferredRoleIds = uniq([
       roleMenuPreviewRoleId,
       ...(roleIds || []),
@@ -717,7 +490,7 @@ const Permissions = () => {
       );
       return preferredRoleId || normalizeRoleId(roles[0]);
     });
-  }, [roleIds, roleMenuPreviewRoleId, roles, userRoleIds]);
+  }, [requestedRole, roleIds, roleMenuPreviewRoleId, roles, userRoleIds]);
 
   useEffect(() => {
     if (!selectedRoleId) {
@@ -728,7 +501,7 @@ const Permissions = () => {
       return undefined;
     }
 
-    if (!catalog.length) {
+    if (isLoading || !roles.length) {
       return undefined;
     }
 
@@ -749,7 +522,7 @@ const Permissions = () => {
     setIsRolePermissionsLoading(true);
     setLoadError("");
 
-    resolveRolePermissionIds(selectedRoleId, catalog)
+    loadAllRolePermissions(selectedRoleId)
       .then((nextIds) => {
         if (!isMounted || rolePermissionRequestRef.current !== requestId)
           return;
@@ -781,7 +554,7 @@ const Permissions = () => {
     return () => {
       isMounted = false;
     };
-  }, [catalog, resolveRolePermissionIds, selectedRoleId]);
+  }, [catalog, selectedRoleId, isLoading, roles]);
 
   const updateSelectedIds = (updater) => {
     setSelectedIds((current) => {
@@ -798,14 +571,13 @@ const Permissions = () => {
   };
 
   const refreshPermissionCatalog = async () => {
-    const catalogResult = await loadAllPermissionCatalog();
-    const nextCatalog = catalogResult.items.map(normalizePermissionItem);
+    const nextCatalog = (await loadCatalog(getPermissionCatalog)).map(normalizePermissionItem);
     setCatalog(nextCatalog);
     return nextCatalog;
   };
 
   const refreshRolePermissions = useCallback(
-    async (roleId = selectedRoleId, normalizedCatalog = catalog) => {
+    async (roleId = selectedRoleId) => {
       if (!roleId) {
         setSelectedIds([]);
         isDirtyRef.current = false;
@@ -818,10 +590,7 @@ const Permissions = () => {
       setIsRolePermissionsLoading(true);
 
       try {
-        const nextIds = await resolveRolePermissionIds(
-          roleId,
-          normalizedCatalog,
-        );
+        const nextIds = await loadAllRolePermissions(roleId);
         if (rolePermissionRequestRef.current === requestId) {
           setSelectedIds(nextIds);
           isDirtyRef.current = false;
@@ -835,7 +604,7 @@ const Permissions = () => {
         }
       }
     },
-    [catalog, resolveRolePermissionIds, selectedRoleId],
+    [catalog, selectedRoleId],
   );
 
   const handlePermissionEdit = (permission) => {
@@ -854,6 +623,7 @@ const Permissions = () => {
 
   const handlePermissionSubmit = async (event) => {
     event.preventDefault();
+    if (isDirty) return showToast("Simpan hak akses terlebih dahulu.", "", "warning");
     if (isSaving) return;
 
     const payload = {
@@ -887,8 +657,7 @@ const Permissions = () => {
           "success",
         );
       }
-      const nextCatalog = await refreshPermissionCatalog();
-      await refreshRolePermissions(selectedRoleId, nextCatalog);
+      await refreshPermissionCatalog();
       resetPermissionForm();
     } catch (error) {
       showToast(
@@ -904,6 +673,7 @@ const Permissions = () => {
   };
 
   const handlePermissionDelete = async (permission) => {
+    if (isDirty) return showToast("Simpan hak akses terlebih dahulu.", "", "warning");
     const permissionId = permission?.id;
     if (!permissionId || isSaving) return;
 
@@ -920,8 +690,7 @@ const Permissions = () => {
     setIsSaving(true);
     try {
       await deletePermission(permissionId);
-      const nextCatalog = await refreshPermissionCatalog();
-      await refreshRolePermissions(selectedRoleId, nextCatalog);
+      await refreshPermissionCatalog();
       setSelectedIds((current) =>
         current.filter((id) => String(id) !== String(permissionId)),
       );
@@ -967,7 +736,7 @@ const Permissions = () => {
   };
 
   const handleSavePermissions = async () => {
-    if (!selectedRoleId) return;
+    if (!isDirty || isPermissionInteractionDisabled) return;
 
     setIsSaving(true);
     try {
@@ -977,7 +746,8 @@ const Permissions = () => {
           .map(normalizePermissionIdForPayload)
           .filter((id) => id !== null),
       );
-      await refreshRolePermissions(selectedRoleId, catalog);
+      window.dispatchEvent(new Event("maestro:access-changed"));
+      await refreshRolePermissions(selectedRoleId);
       setIsDirty(false);
       showToast(
         "Saved!",
@@ -1002,7 +772,7 @@ const Permissions = () => {
 
   const handleResetPermissions = () => {
     setIsRolePermissionsLoading(true);
-    refreshRolePermissions(selectedRoleId, catalog)
+    refreshRolePermissions(selectedRoleId)
       .then(() => {
         setIsDirty(false);
         setLoadError("");
@@ -1023,28 +793,24 @@ const Permissions = () => {
     <div className="grid grid-cols-1">
       <Card
         bodyClass="overflow-hidden p-0"
-        title="User Permission Builder"
-        subtitle={"Atur permission per role langsung dari data backend."}
+        title="Hak akses per role"
+        subtitle="Pilih tindakan yang diizinkan, lalu simpan perubahan."
         headerslot={
           <div className="flex flex-col gap-2 sm:flex-row">
+            <Link className="btn btn-outline-dark" to="/role-user">Semua role</Link>
             <Button
               text="Reset"
               icon="heroicons-outline:arrow-path"
               className="btn-outline-secondary"
-              disabled={isLoading || isRolePermissionsLoading}
+              disabled={!selectedRoleId || isSaving || isLoading || isRolePermissionsLoading}
               onClick={handleResetPermissions}
             />
             <Button
-              text={isDirty ? "Sync Permission" : "Synced"}
+              text={isDirty ? "Simpan hak akses" : "Tersimpan"}
               icon="heroicons-outline:check"
               className="btn-primary"
               isLoading={isSaving}
-              disabled={
-                isLoading ||
-                isRolePermissionsLoading ||
-                isSaving ||
-                !canChangePermission
-              }
+              disabled={!isDirty || isPermissionInteractionDisabled}
               onClick={handleSavePermissions}
             />
           </div>
@@ -1121,10 +887,14 @@ const Permissions = () => {
               <select
                 className="form-control w-full"
                 value={selectedRoleId}
-                disabled={isLoading || !roles.length}
-                onChange={(event) => setSelectedRoleId(event.target.value)}
+                aria-label="Role aktif"
+                disabled={isLoading || isSaving || !roles.length}
+                onChange={(event) => {
+                  if (isDirty && !window.confirm("Buang perubahan hak akses yang belum disimpan?")) return;
+                  setParams({ role: event.target.value });
+                }}
               >
-                {!roles.length && <option value="">Tidak ada role</option>}
+                {!selectedRoleId && <option value="">Pilih role</option>}
                 {roles.map((role) => (
                   <option
                     key={normalizeRoleId(role)}
@@ -1135,8 +905,7 @@ const Permissions = () => {
                 ))}
               </select>
               <div className="mt-2 text-xs text-slate-500 dark:text-slate-400">
-                Role ini menjadi dasar data permission yang diambil dari
-                backend.
+                {selectedRoleId && <Link className="text-primary-600" to={`/role-menu?role=${selectedRoleId}`}>Atur menu role ini</Link>}
               </div>
             </div>
 
@@ -1215,16 +984,10 @@ const Permissions = () => {
                       {getRoleName(selectedRole)}
                     </span>
                     <span className="ml-2">
-                      {selectedIds.length}/{allPermissions.length} permission
-                      aktif
+                      {allPermissions.filter((item) => selectedSet.has(item.id)).length}/{allPermissions.length} izin katalog aktif
                     </span>
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
-                    {isCatalogLoadingMore && (
-                      <span className="rounded bg-primary-50 px-2 py-1 text-primary-600 dark:bg-primary-500/10 dark:text-primary-200">
-                        Memuat katalog lengkap
-                      </span>
-                    )}
                     {isRolePermissionsLoading && (
                       <span className="rounded bg-warning-50 px-2 py-1 text-warning-600 dark:bg-warning-500/10 dark:text-warning-200">
                         Memuat role permission

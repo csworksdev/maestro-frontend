@@ -143,7 +143,7 @@ export const deleteRoleMenuByRoleId = async (roleId, groupMenuId) => {
 export const reorderRoleMenusByRoleId = async (roleId, items) => {
   const response = await axiosAccessMutationConfig.post(
     `/auth/roles/${roleId}/menus/reorder/`,
-    items,
+    { items },
   );
   return response;
 };
@@ -157,3 +157,14 @@ export const syncRolePermissionsByRoleId = async (roleId, permissionIds) => {
   );
   return response;
 };
+export async function loadCatalog(request) {
+  const results = [];
+  for (let page = 1; ; page++) {
+    const { data } = await request({ page, page_size: 100 });
+    if (!Array.isArray(data?.results) || (data.next && !data.results.length)) {
+      throw new Error("Katalog tidak lengkap. Muat ulang sebelum mengubah akses.");
+    }
+    results.push(...data.results);
+    if (!data.next) return results;
+  }
+}
