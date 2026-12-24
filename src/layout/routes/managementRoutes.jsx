@@ -23,7 +23,7 @@ async function loadWorkspaces() {
       item.role_id === group.role_id && item.role_name === group.role_name
     );
     if (!Array.isArray(grant?.permissions)) return [];
-    const workspace = buildWorkspace(group, grant.permissions);
+    const workspace = buildWorkspace(group, grant.permissions, grant.branch_scope_version);
     return workspace ? [workspace] : [];
   });
 }
@@ -59,7 +59,7 @@ function Workspace({ workspace, multiple }) {
     // Legacy pages read a single role; do not mix grants from different groups.
     const { role, id, menus, permissions, codes } = workspace;
     useAuthStore.setState((state) => ({
-      data: { ...state.data, roles: role, raw_roles: role, role_id: id, role_ids: [id] },
+      data: { ...state.data, roles: role, raw_roles: role, role_id: id, role_ids: [id], branchScoped: Boolean(workspace.scopeVersion) },
       roleIds: [id], menus, permissions, permissionCodes: codes,
       accessLoaded: true, accessLoading: false, accessError: null,
     }));
@@ -153,7 +153,7 @@ function ManagementSession({ userId }) {
       </Status>
     );
   }
-  return <Workspace key={JSON.stringify([active.id, active.role, active.codes])} workspace={active} multiple={multiple} />;
+  return <Workspace key={JSON.stringify([active.id, active.role, active.codes, active.scopeVersion])} workspace={active} multiple={multiple} />;
 }
 
 export default function ManagementRoutes() {

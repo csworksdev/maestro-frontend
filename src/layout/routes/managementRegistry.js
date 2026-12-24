@@ -1,3 +1,4 @@
+import { createElement, lazy } from "react";
 import { orderPrefix } from "@/utils/authRoles";
 import { createRoutesFromElements } from "react-router-dom";
 import { routeElements as admin } from "./adminRoutes";
@@ -40,6 +41,9 @@ const aliases = new Map(Object.entries({
   "dashboard-cfo": "dashboard/cfo", "dashboard-karir": "karir/dashboard",
   "hydro-chart": "dashboard/chart", okupansi: "dashboard/operasional/okupansi",
 }));
+const Audit = lazy(() => import("@/pages/usermanagement/AccessAudit"));
+const scopedPages = new Set(["cabang", "kolam", "pool", "siswa", "student", "trainer",
+  "broadcast", "order", "finishedorder", "rekap-bulanan", "rekap-pelatih", "notifications"]);
 const managementOnly = /^(user|role-user|role-menu|permissions)(\/|$)/;
 function registry(role) {
   const routes = new Map();
@@ -49,6 +53,7 @@ function registry(role) {
     if (/^order(\/|$)/.test(key) && !orderPrefix(role)) return;
     if (!routes.has(key)) routes.set(key, { path, element });
   };
+  add({ path: "audit-logs", element: createElement(Audit) });
   // Conflicting paths must resolve in the active workspace, never by role order.
   for (const page of byRole.get(role) || []) add(page);
   for (const list of byRole.values()) {
@@ -75,7 +80,7 @@ export function menuRouteChecker(role) {
   };
 }
 
-export function buildWorkspace(group, permissions) {
+export function buildWorkspace(group, permissions, scopeVersion = null) {
   const role = group.role_name;
   const routes = registry(role);
   // Never interpret a display name or a disabled permission as a grant.
@@ -84,7 +89,9 @@ export function buildWorkspace(group, permissions) {
   ));
   const paths = new Set();
   function allowed(path) {
-    if (role === "Superuser") return true;
+    if (scopeVersion && !scopedPages.has(path.split("/")[0])) return false;
+    if (!scopeVersion && role === "Superuser") return true;
+    if (path === "audit-logs") return codes.includes("view_auditlog");
     if (path === "list-izin" && !["Admin", "Opx"].includes(role)) return false;
     if (/^(follow-up|dashboard-follow-up)$/.test(path) && role !== "Admin") return false;
     const candidates = getRoutePermissionCandidates(path);
@@ -107,8 +114,8 @@ export function buildWorkspace(group, permissions) {
     });
   }
   const menus = filterMenu(availableMenus(mapBackendMenuToSidebar(group.menus)));
-  if (role === "Superuser") {
-    for (const [link, title] of [["role-user", "Role"], ["role-menu", "Menu per role"], ["permissions", "Hak akses"]]) {
+  if (!scopeVersion && role === "Superuser") {
+    for (const [link, title] of [["role-user", "Role"], ["role-menu", "Menu per role"], ["permissions", "Hak akses"], ["audit-logs", "Log Akses"]]) {
       if (!paths.has(link)) menus.push({ title, link, icon: "heroicons-outline:lock-closed" });
       paths.add(link);
     }
@@ -127,5 +134,5 @@ export function buildWorkspace(group, permissions) {
     if (path.startsWith("dashboard/operasional/okupansi/")) return paths.has("dashboard/operasional/okupansi");
     return false;
   }).map(([, page]) => page);
-  return { role, id: String(group.role_id), menus, permissions, codes, home, routes: visible };
+  return { role, scopeVersion, id: String(group.role_id), menus, permissions, codes, home, routes: visible };
 }

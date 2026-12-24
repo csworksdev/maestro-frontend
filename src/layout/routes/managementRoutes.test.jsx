@@ -136,7 +136,7 @@ it("limits settings to Superuser and keeps unsupported links out of navigation",
   const links = ["user", "role-user", "role-menu", "permissions", "unknown", "invoices"];
   expect(buildWorkspace(group(1, "Opx", ...links), [])).toBeNull();
   const workspace = buildWorkspace(group(2, "Superuser", ...links), []);
-  expect(workspace.menus.map((menu) => menu.link)).toEqual(links.slice(0, 4));
+  expect(workspace.menus.map((menu) => menu.link)).toEqual([...links.slice(0, 4), "audit-logs"]);
 });
 
 it.each([
@@ -180,4 +180,15 @@ it("does not use display names, disabled grants or standalone form menus", () =>
   const grants = [{ name: "view_pool" }, { permission: "pool.view_pool", is_active: false }];
   expect(buildWorkspace(group(1, "Admin", "kolam"), grants)).toBeNull();
   expect(buildWorkspace(group(1, "Admin", "kolam/add"), [{ permission: "pool.add_pool" }])).toBeNull();
+});
+
+it("requires the audit grant and rejects global pages for branch-scoped workspaces", () => {
+  const admin = group(1, "Admin", "audit-logs");
+  expect(buildWorkspace(admin, [])).toBeNull();
+  const grants = [{ permission: "auditlog.view_auditlog" }];
+  expect(buildWorkspace(admin, grants).home).toBe("audit-logs");
+  expect(buildWorkspace(admin, grants, "scope")).toBeNull();
+  const scoped = buildWorkspace(group(2, "Superuser", "kolam", "role-user", "dashboard"),
+    [{ permission: "pool.view_pool" }], "scope");
+  expect(scoped.menus.map((item) => item.link)).toEqual(["kolam"]);
 });

@@ -3,6 +3,7 @@ import { hasAnyPermission } from "@/utils/accessControl";
 const ALWAYS_ALLOWED_PATHS = new Set(["", "dashboard", "notifications"]);
 
 const ROUTE_MODELS = [
+  { path: "audit-logs", model: "auditlog" },
   ...["dashboard", "dashboard-penjualan", "dashboard-ceo", "dashboard-keuangan",
     "dashboard-hydro", "operational"].map((path) => ({ path, model: "order" })),
   { path: "blogs/categories", model: "category" },
